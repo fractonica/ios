@@ -1,8 +1,10 @@
 import SwiftUI
 
-/// The four sigils of the navigation (DESIGN.md §8), drawn with the same 1 pt
+/// The sigils of the navigation (DESIGN.md §8), drawn with the same 1 pt
 /// line as everything else: ring-with-planet (NOW), rungs (LADDER), reticle
-/// (LENS), two half-arcs (WAVE). No bar, no background, no badge.
+/// (LENS), two half-arcs (WAVE), a ring of seven arcs (SEQUENCE: the seven
+/// ζ of a Nuclide, eleven names each), a small flower with its anchor's bead
+/// (NUCLIDE). No bar, no background, no badge.
 enum SigilRenderer {
     static func draw(_ screen: Screen, center: CGPoint, color: Color, in ink: inout Ink) {
         let width = ink.theme.line.sigil
@@ -29,6 +31,26 @@ enum SigilRenderer {
             path.addArc(center: CGPoint(x: x - 4.5, y: y), radius: 4.5, startAngle: .pi, endAngle: 0, clockwise: false)
             path.addArc(center: CGPoint(x: x + 4.5, y: y), radius: 4.5, startAngle: .pi, endAngle: 0, clockwise: true)
             ink.stroke(path, color, width: width)
+        case .sequence:
+            // Seven arcs round a circle, a small gap between each, the first
+            // starting at the top.
+            let gap: CGFloat = 0.32
+            for arc in 0 ..< 7 {
+                let start = -CGFloat.pi / 2 + CGFloat(arc) * 2 * .pi / 7 + gap / 2
+                let path = CGMutablePath()
+                path.addArc(center: center, radius: 7.5, startAngle: start, endAngle: start + 2 * .pi / 7 - gap,
+                            clockwise: false)
+                ink.stroke(path, color, width: width)
+            }
+        case .nuclide:
+            // The flower's outline on seven points of a rim (the screen's has
+            // thirteen): a rib from the anchor, five petals, a rib back; the
+            // anchor's bead at the top.
+            let scale: CGFloat = 4.6
+            let place = CGAffineTransform(translationX: x, y: y + 0.8).scaledBy(x: scale, y: scale)
+            ink.stroke(NuclideFlower.path(NuclideFlower.whole(7, first: 1, last: 5), closed: true, transform: place),
+                       color, width: width)
+            ink.circle(CGPoint(x: x, y: y + 0.8 - scale), radius: 1.6, fill: color)
         }
     }
 }

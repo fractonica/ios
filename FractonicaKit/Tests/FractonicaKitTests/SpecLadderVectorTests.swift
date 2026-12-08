@@ -1,7 +1,7 @@
 import FractonicaKit
 import XCTest
 
-/// SPEC.md §16.5 typed in literally, plus the tables of §16.2 and §16.3.
+/// SPEC.md §16.5 typed in literally, plus the tables of §16.1, §16.2 and §16.3.
 final class SpecLadderVectorTests: XCTestCase {
     private let blink = Level.blink // level 12, ν
     private let xi = Level(13)!
@@ -15,6 +15,91 @@ final class SpecLadderVectorTests: XCTestCase {
     ) {
         let expected = numerator / denominator
         XCTAssertEqual(value, expected, accuracy: abs(expected) * 1e-14, file: file, line: line)
+    }
+
+    /// The table of §16.1 typed in literally (SPEC 3.0.0): level, name,
+    /// siblings, period, frequency, band and light in vacuum, four digits, on
+    /// the 2010–2028 interval. The rungs the sequence of 3.0.0 moved (L mod 8
+    /// = 2 or 3: γ 2.885 y, δ 210.7 d, λ 20.21 s, μ 4.042 s …) are in it, and
+    /// μ1 (level 35) is X-ray now: the gamma-ray band begins at ν1.
+    private let section16_1: [(level: Int, name: String, siblings: Int, period: String, frequency: String,
+                               band: Band, light: String)] = [
+        (0, "α", 0, "72.12 y", "439.4 pHz", .noBand, "682.3 Pm"),
+        (1, "β", 5, "14.42 y", "2.197 nHz", .noBand, "136.5 Pm"),
+        (2, "γ", 5, "2.885 y", "10.98 nHz", .noBand, "27.29 Pm"),
+        (3, "δ", 5, "210.7 d", "54.92 nHz", .noBand, "5.458 Pm"),
+        (4, "ε", 13, "16.21 d", "714.0 nHz", .noBand, "419.9 Tm"),
+        (5, "ζ", 7, "2.316 d", "4.998 µHz", .noBand, "59.98 Tm"),
+        (6, "η", 11, "5.052 h", "54.98 µHz", .noBand, "5.453 Tm"),
+        (7, "θ", 9, "33.68 min", "494.8 µHz", .noBand, "605.9 Gm"),
+        (8, "ι", 4, "8.421 min", "1.979 mHz", .noBand, "151.5 Gm"),
+        (9, "κ", 5, "1.684 min", "9.896 mHz", .noBand, "30.29 Gm"),
+        (10, "λ", 5, "20.21 s", "49.48 mHz", .noBand, "6.059 Gm"),
+        (11, "μ", 5, "4.042 s", "247.4 mHz", .noBand, "1.212 Gm"),
+        (12, "ν", 13, "310.9 ms", "3.216 Hz", .noBand, "93.21 Mm"),
+        (13, "ξ", 7, "44.42 ms", "22.51 Hz", .audible, "13.32 Mm"),
+        (14, "ο", 11, "4.038 ms", "247.7 Hz", .audible, "1.211 Mm"),
+        (15, "π", 9, "448.7 µs", "2.229 kHz", .audible, "134.5 km"),
+        (16, "ρ", 4, "112.2 µs", "8.915 kHz", .audible, "33.63 km"),
+        (17, "σ", 5, "22.43 µs", "44.58 kHz", .radio, "6.725 km"),
+        (18, "τ", 5, "4.487 µs", "222.9 kHz", .radio, "1.345 km"),
+        (19, "υ", 5, "897.3 ns", "1.114 MHz", .radio, "269.0 m"),
+        (20, "φ", 13, "69.02 ns", "14.49 MHz", .radio, "20.69 m"),
+        (21, "χ", 7, "9.861 ns", "101.4 MHz", .radio, "2.956 m"),
+        (22, "ψ", 11, "896.4 ps", "1.116 GHz", .microwave, "268.7 mm"),
+        (23, "ω", 9, "99.60 ps", "10.04 GHz", .microwave, "29.86 mm"),
+        (24, "α1", 4, "24.90 ps", "40.16 GHz", .microwave, "7.465 mm"),
+        (25, "β1", 5, "4.980 ps", "200.8 GHz", .microwave, "1.493 mm"),
+        (26, "γ1", 5, "996.0 fs", "1.004 THz", .infrared, "298.6 µm"),
+        (27, "δ1", 5, "199.2 fs", "5.020 THz", .infrared, "59.72 µm"),
+        (28, "ε1", 13, "15.32 fs", "65.26 THz", .infrared, "4.594 µm"),
+        (29, "ζ1", 7, "2.189 fs", "456.8 THz", .visible, "656.3 nm"),
+        (30, "η1", 11, "199.0 as", "5.025 PHz", .ultraviolet, "59.66 nm"),
+        (31, "θ1", 9, "22.11 as", "45.22 PHz", .xray, "6.629 nm"),
+        (32, "ι1", 4, "5.528 as", "180.9 PHz", .xray, "1.657 nm"),
+        (33, "κ1", 5, "1.106 as", "904.5 PHz", .xray, "331.4 pm"),
+        (34, "λ1", 5, "221.1 zs", "4.522 EHz", .xray, "66.29 pm"),
+        (35, "μ1", 5, "44.22 zs", "22.61 EHz", .xray, "13.26 pm"),
+        (36, "ν1", 13, "3.402 zs", "294.0 EHz", .gamma, "1.020 pm"),
+        (37, "ξ1", 7, "486.0 ys", "2.058 ZHz", .gamma, "145.7 fm"),
+        (38, "ο1", 11, "44.18 ys", "22.63 ZHz", .gamma, "13.24 fm"),
+        (39, "π1", 9, "4.909 ys", "203.7 ZHz", .gamma, "1.472 fm"),
+        (40, "ρ1", 4, "1.227 ys", "814.9 ZHz", .gamma, "367.9 am"),
+        (41, "σ1", 5, "2.454 × 10⁻²⁵ s", "4.074 YHz", .gamma, "73.58 am"),
+        (42, "τ1", 5, "4.909 × 10⁻²⁶ s", "20.37 YHz", .gamma, "14.72 am"),
+        (43, "υ1", 5, "9.818 × 10⁻²⁷ s", "101.9 YHz", .gamma, "2.943 am"),
+        (44, "φ1", 13, "7.552 × 10⁻²⁸ s", "1.324 × 10²⁷ Hz", .gamma, "226.4 zm"),
+        (45, "χ1", 7, "1.079 × 10⁻²⁸ s", "9.269 × 10²⁷ Hz", .gamma, "32.34 zm"),
+        (46, "ψ1", 11, "9.808 × 10⁻³⁰ s", "1.020 × 10²⁹ Hz", .gamma, "2.940 zm"),
+        (47, "ω1", 9, "1.090 × 10⁻³⁰ s", "9.176 × 10²⁹ Hz", .noBand, "326.7 ym"),
+        (48, "α2", 4, "2.724 × 10⁻³¹ s", "3.671 × 10³⁰ Hz", .noBand, "81.68 ym"),
+        (49, "β2", 5, "5.449 × 10⁻³² s", "1.835 × 10³¹ Hz", .noBand, "16.34 ym"),
+        (50, "γ2", 5, "1.090 × 10⁻³² s", "9.176 × 10³¹ Hz", .noBand, "3.267 ym"),
+        (51, "δ2", 5, "2.180 × 10⁻³³ s", "4.588 × 10³² Hz", .noBand, "6.534 × 10⁻²⁵ m"),
+        (52, "ε2", 13, "1.677 × 10⁻³⁴ s", "5.965 × 10³³ Hz", .noBand, "5.026 × 10⁻²⁶ m"),
+        (53, "ζ2", 7, "2.395 × 10⁻³⁵ s", "4.175 × 10³⁴ Hz", .noBand, "7.180 × 10⁻²⁷ m"),
+        (54, "η2", 11, "2.177 × 10⁻³⁶ s", "4.593 × 10³⁵ Hz", .noBand, "6.528 × 10⁻²⁸ m"),
+        (55, "θ2", 9, "2.419 × 10⁻³⁷ s", "4.133 × 10³⁶ Hz", .noBand, "7.253 × 10⁻²⁹ m"),
+        (56, "ι2", 4, "6.048 × 10⁻³⁸ s", "1.653 × 10³⁷ Hz", .noBand, "1.813 × 10⁻²⁹ m"),
+        (57, "κ2", 5, "1.210 × 10⁻³⁸ s", "8.267 × 10³⁷ Hz", .noBand, "3.626 × 10⁻³⁰ m"),
+        (58, "λ2", 5, "2.419 × 10⁻³⁹ s", "4.133 × 10³⁸ Hz", .noBand, "7.253 × 10⁻³¹ m"),
+        (59, "μ2", 5, "4.839 × 10⁻⁴⁰ s", "2.067 × 10³⁹ Hz", .noBand, "1.451 × 10⁻³¹ m"),
+        (60, "ν2", 13, "3.722 × 10⁻⁴¹ s", "2.687 × 10⁴⁰ Hz", .noBand, "1.116 × 10⁻³² m"),
+        (61, "ξ2", 7, "5.317 × 10⁻⁴² s", "1.881 × 10⁴¹ Hz", .noBand, "1.594 × 10⁻³³ m"),
+        (62, "ο2", 11, "4.834 × 10⁻⁴³ s", "2.069 × 10⁴² Hz", .noBand, "1.449 × 10⁻³⁴ m"),
+    ]
+
+    func testSection16_1Table() throws {
+        XCTAssertEqual(section16_1.count, Level.count)
+        for row in section16_1 {
+            let level = try XCTUnwrap(Level(row.level))
+            XCTAssertEqual(level.name, row.name, "\(row.level)")
+            XCTAssertEqual(level.siblings, row.siblings, "\(row.level)")
+            XCTAssertEqual(level.periodText(), row.period, "\(row.level)")
+            XCTAssertEqual(level.frequencyText(), row.frequency, "\(row.level)")
+            XCTAssertEqual(level.band(), row.band, "\(row.level)")
+            XCTAssertEqual(level.lengthText(), row.light, "\(row.level)")
+        }
     }
 
     func testReferenceInterval() {

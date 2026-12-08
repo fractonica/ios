@@ -19,7 +19,7 @@ enum LensSpeech {
         return (steps + [reading.prefix.last ?? ""]).joined(separator: ", ")
     }
 
-    /// The four thresholds: `Peak −20ι 21λ, …, next End +6ι 43λ`.
+    /// The four thresholds: `Peak −20ι 8λ, …, next End +6ι 16λ`.
     static func ring(_ ring: LensReading.Ring, outOfCatalogue: String) -> String {
         guard ring.instrument.live != nil else { return outOfCatalogue }
         return ring.thresholds.map { row in

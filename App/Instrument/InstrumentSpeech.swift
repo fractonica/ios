@@ -14,7 +14,7 @@ enum InstrumentSpeech {
         "\(reading.spokenName) ring"
     }
 
-    /// `ε#5 34η, End in 6ι 43λ` (Earth mode adds `, Earth 12:56:12`).
+    /// `ε#7 34η, End in 6ι 16λ` (Earth mode adds `, Earth 12:56:12`).
     static func heroValue(_ reading: InstrumentReading, outOfCatalogue: String, zone: TimeZone?) -> String {
         guard let live = reading.live else { return outOfCatalogue }
         var value = "\(live.cycle.name), \(live.nextThreshold.quarter.name) in \(live.nextSpan)"
@@ -29,7 +29,7 @@ enum InstrumentSpeech {
         "\(counter.level.unit?.name ?? counter.level.word) ring"
     }
 
-    /// `Delta Trifracton, End`.
+    /// `Delta Difracton, Node`.
     static func counterValue(_ counter: CounterReading, outOfCatalogue: String) -> String {
         guard let live = counter.live else { return outOfCatalogue }
         return "\(live.cycle.name), \(live.cycle.quarter.name)"

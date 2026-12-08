@@ -5,7 +5,7 @@ import CFractonica
 /// **position**, never in seconds, so they stay exact across eclipses.
 ///
 ///     let next = try clock.nextThreshold(.helion, after: now)
-///     try clock.span(from: now, to: next.instant!).text()      // "6ι 43λ"
+///     try clock.span(from: now, to: next.instant!).text()      // "6ι 16λ"
 ///     Level.helion.span.text()                                 // "1η"
 ///
 /// This is how pure mode says every countdown, offset and period.
@@ -55,7 +55,7 @@ public struct Span: Hashable, Sendable {
         }
     }
 
-    /// The span as text (`frc_format_span`): `"6ι 43λ"`, `"3η 5λ"` (zero
+    /// The span as text (`frc_format_span`): `"6ι 16λ"`, `"3η 5λ"` (zero
     /// parts skipped), `"−2ε 5η"`; led by the Blink and shorter than 10
     /// Blinks it keeps a decimal, `"2.6ν"`, `"0.14ν"`.
     /// - Parameter maxParts: how many non-zero parts; `nil` is the default
@@ -67,7 +67,7 @@ public struct Span: Hashable, Sendable {
     }
 
     /// The span with its direction always said (`frc_format_span_signed`):
-    /// `"+6ι 43λ"`, `"−20ι 21λ"`. A text that shows no digit of the span,
+    /// `"+6ι 16λ"`, `"−20ι 8λ"`. A text that shows no digit of the span,
     /// `"0ν"` or `"<0.001ν"`, has no sign. Parts as ``text(maxParts:)``.
     public func signedText(maxParts: Int? = nil) -> String {
         var raw = self.raw

@@ -21,7 +21,7 @@ BUNDLE=org.fractonica.clock
 mkdir -p "$OUT"
 xcrun simctl bootstatus "$UDID" -b >/dev/null
 xcrun simctl install "$UDID" "$APP"
-for screen in now ladder lens wave; do
+for screen in now ladder lens wave sequence nuclide; do
     for mode in pure earth; do
         xcrun simctl terminate "$UDID" "$BUNDLE" >/dev/null 2>&1 || true
         xcrun simctl launch "$UDID" "$BUNDLE" --t 1791460800 --zone UTC --screen "$screen" --mode "$mode" "$@" >/dev/null

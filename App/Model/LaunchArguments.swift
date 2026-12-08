@@ -7,7 +7,7 @@ import FractonicaKit
 ///     --t <unix seconds>     freezes time at that instant (SPEC vector A: 1791460800)
 ///     --cursor <unix seconds> a scrubbed cursor: the moment shown, away from now (clamped to the catalogue)
 ///     --mode pure|earth
-///     --screen now|ladder|lens|wave
+///     --screen now|ladder|lens|wave|sequence|nuclide
 ///     --focus <level>        0...13 (level, not depth: the Helion is 6)
 ///     --rung <level>         0...62: the rung the lens inspects and the ladder is turned to
 ///     --theme astrolabe|basalt

@@ -18,31 +18,65 @@ enum NowPieces {
         ink.text(words, at: CGPoint(x: wordsX, y: baseline), ink.theme.engraved(wordSize, sol))
     }
 
-    /// The reading: `ε#5 34η 29ι` large, `21λ 3ν` at half size in ash.
+    /// The reading: `ε#7 34η 29ι` large, `8λ 8ν` at half size in ash.
     /// - Parameters:
     ///   - size: the large size (38 phone, 50 desktop); the small is `trail`.
     ///   - gap: the space between large terms; `trailGap` between small ones.
+    ///   - width: the room the line has; a longer one (`ε#13 77η 35ι 24λ 64ν`
+    ///     on the desktop) is set smaller, sizes and gaps alike.
     static func readingLine(
         _ terms: [String], at point: CGPoint, anchor: TextAnchor, size: CGFloat, trail: CGFloat,
-        gap: CGFloat, trailGap: CGFloat, in ink: inout Ink
+        gap: CGFloat, trailGap: CGFloat, width: CGFloat, in ink: inout Ink
     ) {
-        let theme = ink.theme
-        let large = theme.value(size, weight: theme.type.readingWeight)
-        let small = theme.value(trail, weight: theme.type.valueWeight, digits: ink.palette.ash)
-        // The Nuclide, the Helion and the Preon are the reading proper; the
-        // Flavon and the Blink trail it.
-        let pieces = terms.enumerated().map { index, term in
-            index < 3
-                ? TextPiece(text: term, style: large, gapBefore: index == 0 ? 0 : gap)
-                : TextPiece(text: term, style: small, gapBefore: index == 3 ? gap : trailGap)
+        let theme = ink.theme, ash = ink.palette.ash
+        func pieces(_ scale: CGFloat) -> [TextPiece] {
+            let large = theme.value(size * scale, weight: theme.type.readingWeight)
+            let small = theme.value(trail * scale, weight: theme.type.valueWeight, digits: ash)
+            // The Nuclide, the Helion and the Preon are the reading proper; the
+            // Flavon and the Blink trail it.
+            return terms.enumerated().map { index, term in
+                index < 3
+                    ? TextPiece(text: term, style: large, gapBefore: (index == 0 ? 0 : gap) * scale)
+                    : TextPiece(text: term, style: small, gapBefore: (index == 3 ? gap : trailGap) * scale)
+            }
         }
-        ink.line(pieces, at: point, anchor: anchor)
+        let natural = pieces(1).reduce(0) { $0 + $1.gapBefore + ink.width(of: $1.text, $1.style) }
+        ink.line(pieces(natural > width ? width / natural : 1), at: point, anchor: anchor)
     }
 
-    /// The Sun's block: its three glyphs, then SOLAR SYNC, DRIFT and the
+    /// The running Helion's name (SPEC §15.7) at the top of NOW, large in
+    /// the reading's face, and what it means in ash capitals under it
+    /// (`Jesse` over `GIFT`).
+    /// - Parameters:
+    ///   - point: the name's baseline (centred on the phone, the panel's
+    ///     left edge on the desktop).
+    ///   - width: the room the name and the meaning have; a longer one is
+    ///     set smaller.
+    ///   - meaningGap: from the name's baseline down to the meaning's.
+    static func helionTitle(
+        _ live: NowReading.Live, at point: CGPoint, anchor: TextAnchor, nameSize: CGFloat, width: CGFloat,
+        meaningSize: CGFloat, meaningGap: CGFloat, in ink: inout Ink
+    ) {
+        guard !live.helionName.isEmpty else { return }
+        let theme = ink.theme, palette = ink.palette
+        let natural = ink.width(of: live.helionName, theme.letter(nameSize, palette.bone, weight: theme.type.readingWeight))
+        let size = natural > width ? nameSize * width / natural : nameSize
+        ink.text(live.helionName, at: point, theme.letter(size, palette.bone, weight: theme.type.readingWeight),
+                 anchor: anchor)
+        guard !live.helionMeaning.isEmpty else { return }
+        let wide = ink.width(of: live.helionMeaning,
+                             theme.engraved(meaningSize, palette.ash, tracking: theme.type.dateTracking))
+        let small = wide > width ? meaningSize * width / wide : meaningSize
+        ink.text(live.helionMeaning, at: CGPoint(x: point.x, y: point.y + meaningGap),
+                 theme.engraved(small, palette.ash, tracking: theme.type.dateTracking), anchor: anchor)
+    }
+
+    /// The Sun's block: its two quinary glyphs, then SOLAR SYNC, DRIFT and the
     /// countdown to the sync's next quarter, with their Earth lines.
     /// - Parameters:
-    ///   - glyphCentre / glyphUnit: the three-glyph sync odometer.
+    ///   - glyphCentre / glyphUnit: the sync odometer; `glyphUnit` is the
+    ///     unit of the three ternary glyphs the two quinary ones replaced, so
+    ///     they stand as tall as those did.
     ///   - columns: the x of the three value columns.
     ///   - labelY / valueY / earthY: the three baselines.
     static func sunBlock(
@@ -55,8 +89,9 @@ enum NowPieces {
         // reading: the block is left out whole, never labels over nothing.
         guard let sun else { return }
         let palette = ink.palette, theme = ink.theme
-        GlyphRenderer.drawRow(sun.odometer.glyphs, center: glyphCentre, unit: glyphUnit, pitch: 6.4,
-                              color: palette.sol, glow: theme.glow.glyph * 0.85, in: &ink)
+        GlyphRenderer.drawQuinaryRow(sun.odometer.states, center: glyphCentre,
+                                     unit: glyphUnit * GlyphRenderer.quinaryScale, pitch: 6.4,
+                                     color: palette.sol, glow: theme.glow.glyph * 0.85, in: &ink)
         // The last label names the quarter the core says comes next; with
         // nothing later (the closing instant) that column is left out.
         var labels = ["Solar sync", "Drift"]

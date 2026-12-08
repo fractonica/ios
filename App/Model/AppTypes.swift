@@ -1,11 +1,13 @@
 import CoreGraphics
 
-/// The four screens (design/README.md ruling 4). The raw value is the word a
-/// launch argument and a snapshot file name use; ``word`` is what is engraved.
+/// The screens: the four of design/README.md ruling 4, SEQUENCE (the names
+/// of the Helions) and NUCLIDE (the phase of a Nuclide on its flower), the
+/// owner's additions. The raw value is the word a launch argument and a
+/// snapshot file name use; ``word`` is what is engraved.
 enum Screen: String, CaseIterable, Sendable {
-    case now, ladder, lens, wave
+    case now, ladder, lens, wave, sequence, nuclide
 
-    /// `NOW`, `LADDER`, `LENS`, `WAVE`.
+    /// `NOW`, `LADDER`, `LENS`, `WAVE`, `SEQUENCE`, `NUCLIDE`.
     var word: String { rawValue.uppercased() }
 
     /// The Mac's hover hint on its sigil: what the screen is, and its key.
@@ -16,6 +18,8 @@ enum Screen: String, CaseIterable, Sendable {
         case .ladder: return "Ladder: the spectral catalogue of all 63 rungs (⌘2)"
         case .lens: return "Lens: everything about one rung (⌘3)"
         case .wave: return "Wave: the timeline, to move through time (⌘4)"
+        case .sequence: return "Sequence: the names of a Nuclide's Helions, in a circle (⌘5)"
+        case .nuclide: return "Nuclide: the phase of a Nuclide on its flower (⌘6)"
         }
     }
 }

@@ -4,7 +4,7 @@ import FractonicaKit
 /// The right column of the NOW screen on the desktop (DESIGN.md §7,
 /// x 842 – 1224 of 1280 × 800): the Pentad line, the four major names with
 /// their quarter words, the reading, the period pair (the focus and the
-/// level under it: odometer, bead counter, countdown), the Sun, and the next
+/// level under it: quinary glyph, bead counter, countdown), the Sun, and the next
 /// thresholds across the coarser levels.
 enum NowDesktopRenderer {
     static let left: CGFloat = 842
@@ -14,6 +14,12 @@ enum NowDesktopRenderer {
         let palette = ink.palette, theme = ink.theme
         let x0 = left, x1 = right
         let e = CGFloat(earth)
+
+        // The running Helion's name at the top, with what it means under it.
+        if let live = reading.live {
+            NowPieces.helionTitle(live, at: CGPoint(x: x0 - 1, y: 46), anchor: .start, nameSize: 32, width: x1 - x0,
+                                  meaningSize: 8, meaningGap: 17, in: &ink)
+        }
 
         // The Pentad line.
         if let pentad = reading.pentad {
@@ -44,7 +50,7 @@ enum NowDesktopRenderer {
         // The reading.
         y += 44
         NowPieces.readingLine(live.terms, at: CGPoint(x: x0, y: y), anchor: .start,
-                              size: 50, trail: 24, gap: 14, trailGap: 8, in: &ink)
+                              size: 50, trail: 24, gap: 14, trailGap: 8, width: x1 - x0, in: &ink)
         if let earthLines, earth > 0 {
             ink.text(Ink.earth(earthLines.dateLine), at: CGPoint(x: x0, y: y + 26), theme.earthText(13), opacity: earth)
         }
@@ -54,8 +60,10 @@ enum NowDesktopRenderer {
         y += 62
         for (index, countdown) in live.countdowns.prefix(2).enumerated() {
             let x = x0 + CGFloat(index) * 196
-            GlyphRenderer.drawRow(countdown.odometer.glyphs, center: CGPoint(x: x + 30, y: y + 28), unit: 5.2,
-                                  color: palette.lumen, glow: theme.glow.glyph * 0.85, in: &ink)
+            // The level's quinary glyph, as tall as the pair it replaced, where the pair stood.
+            GlyphRenderer.drawQuinary(countdown.glyph.state, center: CGPoint(x: x + 30, y: y + 28),
+                                      unit: 5.2 * GlyphRenderer.quinaryScale, color: palette.lumen,
+                                      glow: theme.glow.glyph * 0.85, in: &ink)
             ink.text(countdown.level.name, at: CGPoint(x: x + 78, y: y + 8), theme.letter(20, palette.bone))
             ink.text(kindWord(countdown.level), at: CGPoint(x: x + 96, y: y + 7), theme.engraved(7.2, palette.ash))
             let count = countdown.cycle.siblings

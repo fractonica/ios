@@ -5,7 +5,7 @@ import FractonicaKit
 ///
 /// A Fractonica date is read by the core (`frc_parse_date`): everything it
 /// writes, and the ASCII shorthand `a#6 b#4 g#9 d#3 e#5 34h 29i`. A short
-/// form (`34η 29ι`, `δ#3 ε#5`) takes its coarser parts from the moment
+/// form (`34η 29ι`, `δ#2 ε#7`) takes its coarser parts from the moment
 /// shown. In Earth mode only, text the core does not read is tried as an
 /// Earth date in the device's zone.
 enum GoTo {

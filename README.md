@@ -2,18 +2,21 @@
 
 The Fractonica clock as a native SwiftUI app for iPhone, iPad and Mac.
 
-![The four screens of the app on an iPhone, drawn by the app itself: NOW, LADDER, LENS and WAVE in pure mode on the top row and in Earth mode on the bottom row. Each shows nested, glowing arcs and Greek-letter readings on a dark plate.](docs/hero.jpg)
+![The five screens of the app on an iPhone, drawn by the app itself: NOW, LADDER, LENS, WAVE and SEQUENCE in pure mode on the top row and in Earth mode on the bottom row. Each shows nested, glowing arcs and Greek-letter readings on a dark plate.](docs/hero.jpg)
 
-*NOW, LADDER, LENS and WAVE at SPEC test vector A (2026-10-08T12:00:00Z), from the app's snapshot mode: pure mode above, Earth mode below.*
+*NOW, LADDER, LENS, WAVE and SEQUENCE at SPEC test vector A (2026-10-08T12:00:00Z), from the app's snapshot mode: pure mode above, Earth mode below.*
 
 ## What it is
 
 Fractonica is an eclipse-anchored harmonic clock. Its anchor is the solar Saros series 141.
 It counts time in nested cycles, from the Alpha (about 72 years) down through the Helion to the Blink,
 and draws them as nested alternating arcs with phase glyphs.
-This app shows that clock on Apple devices. It has four screens: NOW (the
+This app shows that clock on Apple devices. It has six screens: NOW (the
 instrument), LADDER (all 63 rungs of the spectral catalogue), LENS (one rung
-in detail) and WAVE (a timeline you can drag to travel in time), and two
+in detail), WAVE (a timeline you can drag to travel in time), SEQUENCE
+(the 77 names of a Nuclide's Helions, Adam to YHWH, each with what it
+means in Hebrew, in a circle) and NUCLIDE (the phase of a Nuclide on a
+flower of 13 petals, with balanced quinary glyphs), and two
 modes: pure shows only Fractonica units, and Earth adds the Gregorian and SI
 translation beside them, marked ⊕. Every number and every word it shows comes
 from the C core; the Swift code only draws.
@@ -67,15 +70,16 @@ project.
   inside the catalogue (1613 to 2857) and are never extrapolated.
 - Phone and desktop layouts. A wide Mac window or an iPad shows the desktop
   layout; a narrow window, Split View or an iPhone shows the phone layout.
-- Tests: 92 kit tests that check the core's readings against the SPEC test
-  vectors, 58 app unit tests, and UI tests that drive the running app on the
+- Tests: 94 kit tests that check the core's readings against the SPEC test
+  vectors, 79 app unit tests, and UI tests that drive the running app on the
   iPhone and iPad simulators.
 - A snapshot mode that renders every screen, mode and layout to PNG at a
-  pinned instant (96 pictures). Most pictures in `docs/` come from it.
+  pinned instant (104 pictures). Most pictures in `docs/` come from it.
 
 ## Status
 
-Version 0.1.0, built on core 0.2.0. Both builds and the kit and app
+Version 0.1.0, built on the core's unreleased 0.3.0 (SPEC 3.0.0: a Delta
+of 13 Nuclides, a Flavon of 65 Blinks). Both builds and the kit and app
 tests pass on the Mac, the UI tests pass on the iPhone 16 Pro and iPad (A16)
 simulators, and the screens were checked by eye. It has been run by hand on a
 physical iPhone, but no test has run on a device and no physical iPad has

@@ -36,7 +36,7 @@ struct WaveReading: Equatable, Sendable {
         /// The thresholds of the cycle under the hairline.
         let points: CyclePoints
         let next: Threshold
-        /// The span to it: `6ι 43λ`.
+        /// The span to it: `6ι 16λ`.
         let nextSpan: String
         /// `nil` in the partial syncs at the catalogue's edges.
         let sun: SunLane?
@@ -56,7 +56,7 @@ struct WaveReading: Equatable, Sendable {
         /// Cycles from the one under the hairline: −1 is the one before it.
         let offset: Int
         let cycle: Cycle
-        /// What is written where it starts: `34η`, `δ#3`.
+        /// What is written where it starts: `34η`, `δ#2`.
         var name: String { cycle.shortName }
     }
 
@@ -65,7 +65,7 @@ struct WaveReading: Equatable, Sendable {
         let sync: Sync
         /// `4 820`.
         let number: String
-        /// The drift against civil days in whole Flavons: `−6 235λ`.
+        /// The drift against civil days in whole Flavons: `−2 398λ`.
         let drift: String
         /// The Pentads of the sync, in order.
         let pentads: [PentadMark]

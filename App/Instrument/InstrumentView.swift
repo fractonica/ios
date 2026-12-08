@@ -55,7 +55,7 @@ struct InstrumentView: View {
                     var blend = InstrumentRenderer.Blend.settled
                     blend.earth = motion.earth
                     if let previous, previous.focus == focus {
-                        blend.previousDigits = previous.digits
+                        blend.previousGlyph = previous.glyph
                         blend.glyph = fades.glyph.progress(at: motion.glyph)
                         blend.previousQuarter = previous.quarter
                         blend.threshold = fades.threshold.progress(at: motion.threshold)
@@ -114,7 +114,7 @@ struct InstrumentView: View {
             return
         }
         previous = old
-        if old.digits != new.digits {
+        if old.glyph != new.glyph {
             let to = glyphFade.advance()
             withAnimation(Motion.glyph.animation(reduceMotion: reduceMotion)) { motion.glyph = to }
         }

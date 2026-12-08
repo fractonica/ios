@@ -24,17 +24,25 @@ final class HierarchyTests: XCTestCase {
     }
 
     func testFactorsAndPrefixes() throws {
-        // S = [5, 13, 5, 5, 7, 11, 9, 4], repeating; siblings(L) = S[(L − 1) mod 8].
-        let sequence = [5, 13, 5, 5, 7, 11, 9, 4]
+        // S = [5, 5, 5, 13, 7, 11, 9, 4] (SPEC 3.0.0), repeating; siblings(L) = S[(L − 1) mod 8].
+        let sequence = [5, 5, 5, 13, 7, 11, 9, 4]
         for level in Level.all {
             XCTAssertEqual(level.factor, sequence[level.index % 8], "\(level)")
             XCTAssertEqual(level.siblings, level.index == 0 ? 0 : sequence[(level.index - 1) % 8], "\(level)")
             XCTAssertEqual(level.siblings, level.parent?.factor ?? 0)
         }
+        // P(L) and the siblings of depths 1 to 14, the table of §3.3.
+        XCTAssertEqual(Level.all.prefix(14).map(\.prefix), [
+            1, 5, 25, 125, 1625, 11375, 125_125, 1_126_125, 4_504_500, 22_522_500, 112_612_500, 563_062_500,
+            7_319_812_500, 51_238_687_500,
+        ])
+        XCTAssertEqual(Level.all.prefix(14).map(\.siblings), [0, 5, 5, 5, 13, 7, 11, 9, 4, 5, 5, 5, 13, 7])
         // P(L), from the list of §16.4.
         XCTAssertEqual(Level.alpha.prefix, 1)
         XCTAssertEqual(Level.helion.prefix, 125_125)
         XCTAssertEqual(Level.blink.prefix, 7_319_812_500)
+        XCTAssertEqual(Level(18)?.prefix, 507_263_006_250_000)
+        XCTAssertEqual(Level(19)?.prefix, 2_536_315_031_250_000)
         XCTAssertEqual(Level(21)?.prefix, 230_804_667_843_750_000)
         XCTAssertEqual(Level(22)?.prefix, 2_538_851_346_281_250_000)
         XCTAssertNil(try XCTUnwrap(Level(23)).prefix) // does not fit 64 bits
@@ -81,13 +89,15 @@ final class HierarchyTests: XCTestCase {
         XCTAssertEqual(Unit.helion.name(plural: true), "Helions")
         // Depths 1 2 3 4 5 7 9 11 13.
         XCTAssertEqual(Unit.allCases.map(\.level.depth), [1, 2, 3, 4, 5, 7, 9, 11, 13])
-        // "Made of": 5 Beta, 13 Gamma, 5 Delta, 5 Nuclide, 77 Helion, 36 Preon, 65 Flavon, 25 Blink.
-        XCTAssertEqual(Unit.allCases.map(\.parts), [5, 13, 5, 5, 77, 36, 65, 25, 0])
+        // "Made of": 5 Beta, 5 Gamma, 5 Delta, 13 Nuclide, 77 Helion, 36 Preon, 25 Flavon, 65 Blink.
+        XCTAssertEqual(Unit.allCases.map(\.parts), [5, 5, 5, 13, 77, 36, 25, 65, 0])
         XCTAssertEqual(Unit.blink.blinks, 1)
-        XCTAssertEqual(Unit.flavon.blinks, 25)
+        XCTAssertEqual(Unit.flavon.blinks, 65)
         XCTAssertEqual(Unit.preon.blinks, 1625)
         XCTAssertEqual(Unit.helion.blinks, 58500)
         XCTAssertEqual(Unit.nuclide.blinks, 4_504_500)
+        XCTAssertEqual(Unit.delta.blinks, 58_558_500)
+        XCTAssertEqual(Unit.gamma.blinks, 292_792_500)
         XCTAssertEqual(Unit.alpha.blinks, 7_319_812_500)
         for unit in Unit.allCases {
             XCTAssertEqual(unit.level.unit, unit)

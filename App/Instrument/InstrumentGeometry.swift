@@ -30,8 +30,8 @@ struct InstrumentGeometry: Equatable, Sendable {
     /// Radius of the first counter ring: 1.37 R, or more when the hero's
     /// outward arcs, with everything nested on them, reach further out.
     let firstRingRadius: CGFloat
-    /// Points per design unit of the centre glyphs: the metrics' unit, shrunk
-    /// with the bezel so that the pair always fits inside it.
+    /// Points per design unit of the centre: the metrics' unit (the pair's),
+    /// shrunk with the bezel so that the glyph always fits inside it.
     let glyphUnit: CGFloat
 
     /// The counter rings are never pressed closer together than this share

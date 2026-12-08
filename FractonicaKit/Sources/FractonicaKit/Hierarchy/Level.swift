@@ -89,7 +89,7 @@ public struct Level: Hashable, Comparable, Sendable, CustomStringConvertible {
     }
 
     /// How many cycles of the next finer level one cycle of this level
-    /// contains (`frc_factor`): 5, 13, 5, 5, 7, 11, 9, 4, repeating.
+    /// contains (`frc_factor`): 5, 5, 5, 13, 7, 11, 9, 4, repeating.
     public var factor: Int { Int(frc_factor(raw)) }
 
     /// How many cycles of this level one cycle of its parent contains

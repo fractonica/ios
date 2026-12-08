@@ -6,7 +6,7 @@ public enum Fractonica {
     /// Version of the C core this kit is linked with, e.g. `"0.2.0"`.
     public static var coreVersion: String { FRC_VERSION }
 
-    /// Version of SPEC.md the core implements, e.g. `"2.2.0"`.
+    /// Version of SPEC.md the core implements, e.g. `"3.0.0"`.
     public static var specVersion: String { FRC_SPEC_VERSION }
 
     /// Fracton ordinal (SPEC §15.2): `"Monofracton"` (1) ... `"Icosafracton"`

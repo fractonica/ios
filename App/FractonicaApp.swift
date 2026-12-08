@@ -64,7 +64,7 @@ struct FractonicaApp: App {
     }
 }
 
-/// The keyboard: ← → turn the limb, ⌘1 – ⌘4 choose a screen, ⌘E switches
+/// The keyboard: ← → turn the limb, ⌘1 – ⌘6 choose a screen, ⌘E switches
 /// between pure and Earth, ⌘0 returns to now, ⌘↩ focuses the instrument on
 /// the rung the ladder or the lens is turned to.
 struct InstrumentCommands: Commands {

@@ -35,7 +35,8 @@ struct RootView: View {
         .focusable()
         .focusEffectDisabled()
         .focused($hasKeyboard)
-        // On the ladder they turn the wheel (↑ ↓ too), on the lens its limb.
+        // On the ladder and the sequence they turn the wheel (↑ ↓ too), on
+        // the lens its limb.
         // On the wave ↑ ↓ step the selected tumbler of the stamp (↑: the
         // value above) and ⌥← ⌥→ select the tumbler beside it.
         .onKeyPress(keys: [.leftArrow, .rightArrow]) { press in
@@ -95,6 +96,8 @@ struct RootView: View {
         case .ladder: LadderScreen()
         case .lens: LensScreen()
         case .wave: WaveScreen()
+        case .sequence: SequenceScreen()
+        case .nuclide: NuclideScreen()
         }
     }
 }

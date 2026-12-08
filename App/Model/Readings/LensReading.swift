@@ -6,9 +6,9 @@ import FractonicaKit
 /// (0...13) inside the catalogue, its running cycle with the four thresholds.
 ///
 /// No arithmetic of its own. Counts, spans, rates, light-spans, `9 θ`,
-/// `+6ι 43λ`, `8 of 9`, the factor chain and the glyph of a threshold are
-/// the core's; what the core does not have yet goes through `ShimCoreGaps`
-/// (whether a period is legible, a device's wording). Earth texts are built
+/// `+6ι 16λ`, `8 of 9` and the factor chain are the core's; what the core
+/// does not have yet goes through `ShimCoreGaps` (whether a period is
+/// legible, a device's wording, the quinary glyph state from a threshold on). Earth texts are built
 /// only when `zone` is given, that is, in Earth mode.
 struct LensReading: Equatable, Sendable {
     let rung: RungReading
@@ -22,7 +22,7 @@ struct LensReading: Equatable, Sendable {
     /// The levels from the Alpha down to this rung: the lineage strip.
     let lineage: [Level]
     /// `Exact P(6)` and its value, longest wording first:
-    /// `125 125 = 5 · 13 · 5 · 5 · 7 · 11`, then `125 125`.
+    /// `125 125 = 5 · 5 · 5 · 13 · 7 · 11`, then `125 125`.
     let prefixLabel: String
     let prefix: [String]
     /// The data rows, top to bottom.
@@ -62,7 +62,7 @@ struct LensReading: Equatable, Sendable {
         /// Where the length falls between the slowest and the fastest medium,
         /// 0...1 on a logarithmic rule (a drawing position, unitless).
         let place: Double
-        /// The length as a span of light, `24ι 1λ`, and the word that
+        /// The length as a span of light, `24ι 26ν`, and the word that
         /// follows it, `light` (design/README.md ruling 2).
         let span: String
         let word: String
@@ -80,9 +80,11 @@ struct LensReading: Equatable, Sendable {
 
     struct ThresholdRow: Equatable, Sendable {
         let quarter: Quarter
-        /// The glyph state the cycle reaches there (SPEC §4).
-        let glyph: Glyph?
-        /// How far it is from the moment shown, signed: `−20ι 21λ`, `+6ι 43λ`.
+        /// The quinary glyph state the cycle shows from there on (12, 24,
+        /// 36, 0 of 48: `ShimCoreGaps.quinaryState(at:)`), as the centre's
+        /// glyph counts them.
+        let glyph: ShimCoreGaps.QuinaryState
+        /// How far it is from the moment shown, signed: `−20ι 8λ`, `+6ι 16λ`.
         /// `nil` outside the catalogue.
         let span: String?
         /// Whether it is the next one to come.
@@ -240,7 +242,7 @@ struct LensReading: Equatable, Sendable {
             var earth: String?
             if let zone, let at { earth = EarthText.when(at, from: instant, zone: zone) }
             return ThresholdRow(
-                quarter: quarter, glyph: try? Glyph(at: quarter),
+                quarter: quarter, glyph: ShimCoreGaps.quinaryState(at: quarter),
                 span: span, isNext: quarter == next, earth: earth
             )
         }

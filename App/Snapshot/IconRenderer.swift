@@ -12,7 +12,7 @@ import FractonicaKit
 /// The picture is the hero ring of a Helion on the plate: the same
 /// `InstrumentRenderer`, bare (no orrery, no words), reading SPEC vector A
 /// from the core unless `--t` says otherwise. Nothing in it is invented: the
-/// arcs lit, the beads and the two glyphs are that instant's.
+/// arcs lit, the beads and the centre glyph are that instant's.
 @MainActor
 enum IconRenderer {
     /// The icon's side in pixels.

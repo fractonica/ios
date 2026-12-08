@@ -8,7 +8,7 @@ public struct TimeLapseRate: Hashable, Sendable {
     public let unit: Unit
     /// How many of it; 0 for real time.
     public let count: Int
-    /// Displayed time per real time: 1, 5, 25, 325, 1 625 ...
+    /// Displayed time per real time: 1, 13, 65, 325, 1 625 ...
     public let factor: UInt64
 
     init(_ raw: frc_rate_t) {
@@ -17,7 +17,7 @@ public struct TimeLapseRate: Hashable, Sendable {
         factor = raw.factor
     }
 
-    /// The eleven presets in order: real time, 5ν, λ, 13λ, ι, 4ι, η, 11η, ε,
+    /// The eleven presets in order: real time, 13ν, λ, 5λ, ι, 4ι, η, 11η, ε,
     /// δ, γ per Blink (`frc_rate_preset`).
     public static let presets: [TimeLapseRate] = (0 ..< UInt8(FRC_RATE_COUNT)).compactMap { index in
         var raw = frc_rate_t()

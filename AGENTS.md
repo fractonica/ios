@@ -11,7 +11,11 @@ you where everything is and what you must not break. Read it before the code.
   `../design/README.md` and `../design/astrolabe/DESIGN.md` (the look, binding)
   → this repository. `../core/AGENTS.md` has an "I need X → call Y" table for
   the core.
-- **Status:** version 0.1.0 of the app (built against core 0.2.0), all six stages are done: `FractonicaKit`
+- **Status:** version 0.1.0 of the app, built against the core's working
+  tree: core 0.3.0 (unreleased; `FRC_VERSION` still reads "0.2.0") and
+  SPEC 3.0.0, the factor sequence 5 5 5 13 7 11 9 4 (a Beta of 5 Gammas, a
+  Delta of 13 Nuclides, a Preon of 25 Flavons, a Flavon of 65 Blinks; was
+  5 13 5 5 7 11 9 4), adopted 2026-12-08 (§8). All six stages are done: `FractonicaKit`
   (the Swift face of the core); the app shell: tokens, model, drawing
   primitives, the instrument, the limb, navigation, accessibility, snapshot
   mode; all four screens, NOW, LADDER, LENS and WAVE (the timeline, with
@@ -26,8 +30,40 @@ you where everything is and what you must not break. Read it before the code.
   past-zero signed spans are scheduled), U+2212 before a negative civil
   year, an offset text of a day or more refused, the stricter civil parser,
   and a level's kind said only in the core's words (`major` `unit`
-  `between` `sub-Blink`).
-  `App/Screens/ScreenKit.swift` is the contract of a screen; the four are
+  `between` `sub-Blink`). On 2026-12-04 NOW gained the running Helion's
+  name, large at the top with what it means in Hebrew under it (`Jesse`,
+  `GIFT`; SPEC 2.3.0 §15.7,
+  `frc_format_helion_name`): the core function is in the core's working
+  tree, unreleased (its next release, 0.3.0), so this app needs that core.
+  The same day a fifth screen, SEQUENCE, came: the 77 Helion names of a
+  Nuclide with their numbers, in its seven ζ of eleven, on the LADDER's
+  wheel turned into a circle without end, each name with its meaning,
+  where `YHWH` (the 77th entry, shown in place of Jesus, in red) closes it
+  and Adam follows (§6, `Screens/Sequence/`).
+  On 2026-12-08 a sixth screen, NUCLIDE (⌘6), came from the web lab
+  (`../web/lab/nuclide-phase`, the owner's flower of 2026-12-07): the
+  phase of a Nuclide on a flower of 13 petals at the moment shown, its 13
+  stops numbered with two-stroke balanced quinary glyphs 0 to 12, the
+  reading ε ζ η θ ι under it, and the 48-state quinary glyph of the period
+  picked (tap a line). The 13 stops are the core's: the Nuclides of a
+  Delta under SPEC 3.0.0 (`nuclide.local` of `nuclide.siblings`, its
+  `placeText`, the Delta's own phase); the figure's rule (anchor, filling
+  and clearing, the running bin) and the quinary glyphs are shims
+  (`ShimCoreGaps`, §6, `Screens/Nuclide/`).
+  The same day, at the owner's word ("replace a pair of ternary glyphs with
+  a single 2-digit quinary everywhere", as the web did), every pair of
+  two-stroke ternary glyphs became ONE two-stroke balanced quinary glyph
+  of 48 states: the instrument's centre, the LENS ring's centre and its
+  four threshold glyphs (12, 24, 36, 0), the desktop NOW's two countdowns.
+  Its state and next change are the shim's (`quinaryGlyph`, from the core's
+  phase and `frc_time_at_phase`), drawn as tall as the pair was
+  (`GlyphRenderer.drawQuinary`, `quinaryScale`). Then, at the owner's word,
+  the Sun's three ternary glyphs became TWO quinary glyphs: the sync's phase
+  in 48 × 48 = 2 304 states, about 2.5 minutes each
+  (`ShimCoreGaps.quinarySyncOdometer`, from the core's sync phase and
+  `frc_time_at_sync_phase`; `GlyphRenderer.drawQuinaryRow`), as tall as the
+  three were and centred where they stood. No ternary glyph is drawn any more.
+  `App/Screens/ScreenKit.swift` is the contract of a screen; the six are
   worked examples of it.
 - **In a hurry:** section 6 is the map of the app ("I need X → it is in Y"),
   section 4 the commands, section 8 what has and has not been verified.
@@ -48,11 +84,12 @@ you where everything is and what you must not break. Read it before the code.
    anywhere, including accessibility labels and values, tooltips, window
    titles and menus. Earth mode adds the translations exactly where
    DESIGN.md §9 says, led by the Earth sign. No percentages in either mode.
-   Nothing blinks or pulses. Words: screens NOW, LADDER, LENS, WAVE; toggle
-   PURE / EARTH.
+   Nothing blinks or pulses. Words: screens NOW, LADDER, LENS, WAVE,
+   SEQUENCE, NUCLIDE; toggle PURE / EARTH.
 4. **Time is `Instant`:** Unix **microseconds**. Redraw when something visible
    changes, scheduled from the instants the kit returns (`Odometer.nextChange`,
-   `Threshold.instant`, `Sync.next.instant`; `nil` = nothing later). Never
+   `Threshold.instant`, `Sync.next.instant`; the shim's
+   `QuinaryGlyph.nextChange`; `nil` = nothing later). Never
    poll. Continuous arc fill may animate at a modest frame rate (DESIGN.md §10).
 5. **Outside the catalogue** every reading throws `FractonicaError.outOfRange`.
    Follow design/README.md ruling 7: the instrument stays engraved, the
@@ -70,8 +107,16 @@ you where everything is and what you must not break. Read it before the code.
    cannot provide yet and the app composes itself. What is left in it:
    whether a sub-Blink period is legible (`spanIsLegible`), a rung's place
    in its band (`placeInBand`), the device wordings (`timerTicks`,
-   `oscillatorStep`), the Sun's drift in seconds (`seconds`), and the
-   calendar walks (`civilHours`, `step(_:field:by:zone:)`). Its header lists
+   `oscillatorStep`), the Sun's drift in seconds (`seconds`), the
+   calendar walks (`civilHours`, `step(_:field:by:zone:)`), and the word
+   that closes the circle of Helion names and its meaning, shown in place
+   of the last name on NOW and in SEQUENCE (`isClosing`, `closingName`
+   `YHWH`, `closingMeaning`, `shownMeaning`), and what
+   the 77 names mean (`helionMeaning`); NUCLIDE's figure and the balanced
+   quinary glyphs, among them the 48-state glyph that replaced every pair
+   of ternary glyphs (`quinaryGlyph`: the state of a level at an instant and
+   its next change; `quinaryState(at:)`: the state from a threshold on),
+   until the core writes them. Its header lists
    which are pure-safe and the core function that should replace each.
    **Add nothing of this kind anywhere else** (no `split` of a core text, no
    `local + 1`, no hand-made `"\(n) in \(x)"`): put it in the shim and ask for
@@ -128,9 +173,10 @@ The kit contains **no arithmetic of its own**. A file wraps one corner of
 | `Clock/Odometer.swift` | `Odometer` (digits + `nextChange`) | `frc_odometer_at`, `frc_odometer_of_phase` |
 | `Clock/Sync.swift` | `Sync` (`.helion`: the running Helion's place 0…18), `Catalogue.syncOdometer`, `clock.instant(sync:atPhase:)` | `frc_sync_*`, `frc_time_at_sync_phase` |
 | `Clock/Pentad.swift` | `Pentad` (`.first`: its first Helion's place 0 5 10 15; `.numeral` `II`), `PentadForm` (`.numeral`) | `frc_pentad_*`, `frc_format_pentad` (`FRC_PENTAD_NUMERAL`) |
-| `Notation/FractonicaDate.swift` | `FractonicaDate`, `DateForm`, parse, date ↔ instant; `date.term(_:)`, `date.terms` (`ε#5`, `34η`) | `frc_date_at`, `frc_date_to_time`, `frc_format_date`, `frc_format_date_term`, `frc_parse_date` |
+| `Notation/FractonicaDate.swift` | `FractonicaDate`, `DateForm`, parse, date ↔ instant; `date.term(_:)`, `date.terms` (`ε#7`, `34η`) | `frc_date_at`, `frc_date_to_time`, `frc_format_date`, `frc_format_date_term`, `frc_parse_date` |
+| `Notation/HelionName.swift` | `Fractonica.helionName(_:)` (`Jesse` for 34; `nil` outside 1…77), `date.helionName` (SPEC §15.7) | `frc_format_helion_name` |
 | `Notation/DateStepping.swift` | `Catalogue.instant(byStepping:by:from:)` (the stamp's tumblers) | a composition of the above |
-| `Notation/Span.swift` | `Span` (`.text()`, `.signedText()` `+6ι 43λ`, `.text(in: unit)` `−6 235λ`), `SpanPart`, `Catalogue.span(from:to:)`, `Catalogue.spanNextChange(from:to:)` (a span that shrinks), `Catalogue.spanNextChange(since:at:)` (a span that grows), `Level.span` | `frc_span_*`, `frc_format_span`, `frc_format_span_signed`, `frc_format_span_in_unit`, `frc_span_next_change`, `frc_span_next_change_since` |
+| `Notation/Span.swift` | `Span` (`.text()`, `.signedText()` `+6ι 16λ`, `.text(in: unit)` `−2 398λ`), `SpanPart`, `Catalogue.span(from:to:)`, `Catalogue.spanNextChange(from:to:)` (a span that shrinks), `Catalogue.spanNextChange(since:at:)` (a span that grows), `Level.span` | `frc_span_*`, `frc_format_span`, `frc_format_span_signed`, `frc_format_span_in_unit`, `frc_span_next_change`, `frc_span_next_change_since` |
 | `Notation/Rate.swift` | `TimeLapseRate` (presets), `BlinkRate` (pB), `Level.cyclesPerBlink()` | `frc_rate_preset`, `frc_format_rate`, `frc_level_per_blink`, `frc_format_per_blink` |
 | `Notation/PureWording.swift` | pure-mode texts: `Fractonica.count`, `.count(signed:)`, `.lightWord`; `Level.countText(in:)`, `.childrenText` (`9 θ`), `.inParentText` (`11 in ζ`), `.prefixFactorsText`, `.rateText`, `.lightSpanText`; `Unit.inParentText` (`77 in ε`) | `frc_format_count`, `frc_format_count_signed`, `frc_format_light_word`, `frc_format_level_in_unit`, `frc_format_level_children`, `frc_format_level_in_parent`, `frc_format_unit_in_parent`, `frc_format_prefix_factors`, `frc_format_level_rate`, `frc_format_light_span` |
 | `Ladder/SarosInterval.swift` | `SarosInterval` (`.reference`, mean, at an instant) | `frc_interval_*` |
@@ -152,9 +198,9 @@ The kit contains **no arithmetic of its own**. A file wraps one corner of
 | the clock | `let clock = Catalogue.saros141` |
 | now | `Instant.now`; a `Date`: `Instant(date)` |
 | is the clock defined there | `clock.contains(instant)`; clamp: `clock.clamped(instant)` |
-| the reading `ε#5 34η 29ι 21λ 3ν` | `try clock.date(at:)` then `.text(.shortLetters, finest: .blink)` and friends; the stamp: `.stamp` |
-| `DELTA TRIFRACTON · END` | `clock.cycle(.delta, at:)` → `.name` and `.quarter.name` (uppercase in the view) |
-| the two centre glyphs | `try clock.odometer(focus, at:)` → `.glyphs`, redraw at `.nextChange` |
+| the reading `ε#7 34η 29ι 8λ 8ν` | `try clock.date(at:)` then `.text(.shortLetters, finest: .blink)` and friends; the stamp: `.stamp` |
+| `DELTA DIFRACTON · NODE` | `clock.cycle(.delta, at:)` → `.name` and `.quarter.name` (uppercase in the view) |
+| the centre glyph (one two-stroke quinary glyph, 48 states, in place of the pair of ternary glyphs) | `try ShimCoreGaps.quinaryGlyph(clock, focus, at:)` → `.state`, redraw at `.nextChange` (until `frc_glyph5_at`); draw it with `GlyphRenderer.drawQuinary(state, center:, unit: pairUnit * GlyphRenderer.quinaryScale, …)` |
 | draw a glyph | `glyph.outline(unit: u, origin: stemTop)` → stroke `.strokes` (round caps / joins, `.lineWidth`), fill `.dots` |
 | a level's phase for lighting an arc | `clock.cycle(level, at:).phase.value` (0..<1) |
 | which half-cycle arc of the ring is lit, and how far | the CHILD level's running cycle: `.localHalfIndex`, `.halfProgress.value` |
@@ -164,18 +210,19 @@ The kit contains **no arithmetic of its own**. A file wraps one corner of
 | next threshold and its countdown | `clock.nextThreshold(level, after:)`, `clock.span(from: now, to: threshold.instant!).text()` |
 | all four thresholds of a cycle | `clock.points(of: cycle)` |
 | parent / children of a cycle | `clock.parent(of:)`, `clock.children(of:)` |
-| the Sun | `clock.sync(at:)`, `clock.syncOdometer(at:)`, `clock.pentad(at:)`; the sync number: `Fractonica.count(signed: Int64(n))`; the drift: `clock.span(from: sync.nominal, to: sync.start).text(in: .flavon)` |
+| the Sun | `clock.sync(at:)`, `ShimCoreGaps.quinarySyncOdometer(clock, at:)` (its two quinary glyphs; the core's `clock.syncOdometer(at:)` counts the ternary ones), `clock.pentad(at:)`; the sync number: `Fractonica.count(signed: Int64(n))`; the drift: `clock.span(from: sync.nominal, to: sync.start).text(in: .flavon)` |
 | the Sun's ring / lane | `clock.sync(number:)`, `clock.pentad(sync:index:)` for index 0…3; the running Helion's slot `sync.helion`, a Pentad's first slot `pentad.first`; `pentad.isHypopentad` → square, its numeral `pentad.numeral` |
 | a span as text | `span.text()` (two parts), `span.text(maxParts: 1)`, `span.parts()`; signed `span.signedText()`; in one unit `span.text(in: .flavon)` |
 | when a countdown's text changes | `clock.spanNextChange(from: now, to: boundary)` |
 | when an elapsed time's text changes, or a signed span's past its zero | `clock.spanNextChange(since: origin, at: now)` (a signed span: `spanNextChange(from:to:)` before the boundary, `since:` from it on) |
 | a term of the stamp | `date.term(.helion)`, all nine `date.terms` |
+| the running Helion's name (`Jesse` in `34η`) | `date.helionName`; by number `Fractonica.helionName(76)` (`Joseph III`); what it means: `ShimCoreGaps.helionMeaning(34)` (`gift`, until the core has it); the name shown in place of the last (`YHWH`): `ShimCoreGaps.isClosing(77)`, `closingName`, `shownMeaning(77)` (`he who is`) |
 | a rung's period in pure mode | `level.span.text()` down to the Blink; `level.countText(in: unit)`; finer: `level.rateText(digits:)` |
 | what a rung is made of / is part of | `level.childrenText` (`9 θ`), `level.inParentText` (`11 in ζ`), `unit.inParentText` (`77 in ε`), `cycle.placeText` (`8 of 9`), `level.prefixFactorsText` |
 | a length in pure mode | `level.lightSpanText(medium)`; the word alone `Fractonica.lightWord` |
 | period / frequency / length in Earth mode | `level.periodText()`, `.frequencyText()`, `.lengthText(speed:)`; numbers for a log rule: `.periodSeconds()` … |
 | a rung's band | `level.band()`, `band.name` (`no band` for `.noBand`); its edges (Earth) `band.edges` |
-| the glyph at a threshold | `Glyph(at: .node)` |
+| the glyph at a threshold | ternary: `Glyph(at: .node)`; the quinary state the app shows (12 24 36 0): `ShimCoreGaps.quinaryState(at: .node)` |
 | an instant at a phase (a scrub) | `clock.instant(level, index:, atPhase:)`; on the Sun's ring `clock.instant(sync:atPhase:)` |
 | step one term of the stamp | `clock.instant(byStepping: .helion, by: +1, from: cursor)` |
 | read a stamp back | `try FractonicaDate(parsing: text)`, `clock.instant(of: date)` |
@@ -217,8 +264,8 @@ The kit contains **no arithmetic of its own**. A file wraps one corner of
 Tools/build.sh                 # xcodegen + build for the iPhone simulator and for the Mac
 Tools/build.sh ios | mac       # one of them
 Tools/snapshot.sh [dir]        # build the Mac app, render every screen to PNG (default build/snapshots)
-Tools/test-kit.sh              # swift test for FractonicaKit (92 tests)
-Tools/test-app.sh              # the app's unit tests on the Mac (58 tests; a window opens briefly)
+Tools/test-kit.sh              # swift test for FractonicaKit (94 tests)
+Tools/test-app.sh              # the app's unit tests on the Mac (79 tests; a window opens briefly)
 Tools/test-ui.sh [simulator]   # the UI tests on a simulator (3 tests; the third runs on an iPad only)
 Tools/simulator-shots.sh [simulator] [args]   # every screen x mode on a simulator -> build/screenshots/<name>/
 Tools/icon.sh [args]           # redraw App/Resources/Assets.xcassets/AppIcon.appiconset from the instrument
@@ -258,13 +305,13 @@ the launch "pinned": nothing is written to the preferences.
 | `--t <unix seconds>` | freezes time (SPEC vector A: `1791460800`) |
 | `--cursor <unix seconds>` | a scrubbed cursor: the moment shown, away from now (clamped to the catalogue) |
 | `--mode pure\|earth` | the mode |
-| `--screen now\|ladder\|lens\|wave` | the screen |
+| `--screen now\|ladder\|lens\|wave\|sequence` | the screen |
 | `--focus <level>` | the focus, 0…13 (a level, not a depth: the Helion is 6) |
 | `--rung <level>` | the rung of interest, 0…62: what the lens inspects and the ladder is turned to (default: the focus) |
 | `--theme astrolabe\|basalt` | the token table |
 | `--layout phone\|desktop` | forces the arrangement |
 | `--zone <identifier>` | Earth mode's time zone (`UTC`, `Europe/Paris`); default: the device's |
-| `--size <W>x<H>` | a view size in points: the Mac window opens at it; with `--snapshot`, the four screens in both modes are rendered at that size instead of the usual set |
+| `--size <W>x<H>` | a view size in points: the Mac window opens at it; with `--snapshot`, every screen in both modes are rendered at that size instead of the usual set |
 | `--snapshot <dir>` | renders the pictures there and exits 0; no window |
 | `--icon <dir>` | draws the icon's two master pictures there and exits 0 (`Tools/icon.sh` cuts the sizes) |
 
@@ -284,7 +331,7 @@ rendered by `ImageRenderer`, at `--t` (default: vector A), in UTC unless
 `--zone` says otherwise.
 
 ```
-<screen>-<layout>-<mode>.png          now ladder lens wave × phone desktop × pure earth   (16 pictures)
+<screen>-<layout>-<mode>.png          now ladder lens wave sequence × phone desktop × pure earth   (20 pictures)
 now-phone-pure-focus<L>.png           L = 0 3 5 6 7 9 12 13
 ladder-<layout>-<mode>-rung<L>.png    the wheel at the top, the Helion, ζ1 and the bottom: L = 0 6 29 62
 lens-<layout>-<mode>-rung<L>.png      the lens on L = 0 6 12 13 29 30 62
@@ -292,10 +339,10 @@ wave-<layout>-<mode>-focus<L>.png     the wave re-scaled to L = 3 6 9
 <screen>-<layout>-<mode>-scrubbed.png every screen with the cursor away from now (the NOW mark shows `+3η 12ι`)
 ```
 
-96 pictures in all. Another instant: `Tools/snapshot.sh build/snapshots/B
+104 pictures in all. Another instant: `Tools/snapshot.sh build/snapshots/B
 --t 946684800` (SPEC vectors B and C are 946684800 and 2886085800; an
 instant outside the catalogue, say 100000000000, shows ruling 7). Another
-window shape: `--size 2560x1080` (8 pictures at that size). Compare `ladder-phone-*-rung29.png` with
+window shape: `--size 2560x1080` (10 pictures at that size). Compare `ladder-phone-*-rung29.png` with
 `../design/astrolabe/screen3.png` / `screen3_pure.png`,
 `lens-phone-*-rung6.png` with `screen4.png` / `screen4_pure.png`, and
 `wave-phone-pure.png` / `wave-phone-earth.png` with `screen5.png` /
@@ -312,45 +359,53 @@ them) before saying a screen is right.
 |---|---|
 | `Support.swift` | the instants of SPEC §12 (`Vector.a/.b/.c/.anchorPlusOneSecond`), `XCTAssertInstant` (SPEC's millisecond rounding), `XCTAssertThrows` |
 | `SpecClockVectorTests.swift` | SPEC §12 typed in literally: A, B, C, the anchor, Pentads |
-| `SpecNotationVectorTests.swift` | SPEC §15.6 literally; §15.2 – §15.5 examples; the pure wordings; date ↔ instant ↔ text round trips; stamp stepping |
-| `SpecLadderVectorTests.swift` | SPEC §16.5 literally; §16.2 bands, §16.3 media, §16.4 devices |
+| `SpecNotationVectorTests.swift` | SPEC §15.6 literally; §15.7 literally (the 77 names of Helions, the vectors' names, none outside 1…77); §15.2 – §15.5 examples; the pure wordings; date ↔ instant ↔ text round trips; the date's ranges of SPEC 3.0.0 (γ#6 and 25λ refused, ε#13 and 64ν read); stamp stepping (into the next Nuclide, and past the Delta's 13th into the next Delta) |
+| `SpecLadderVectorTests.swift` | SPEC §16.1 literally (all 63 rungs: name, siblings, period, frequency, band, light in vacuum); §16.5 literally; §16.2 bands, §16.3 media, §16.4 devices |
 | `GeometryTests.swift` | glyph paths against SPEC §9.1 (the table typed in); arcs against the `child()` formulas of DESIGN.md §5; CGPath builders; the half-cycle recipes |
 | `CatalogueEdgeTests.swift` | outside the catalogue, the opening and closing instants, "next" instants, tiling and nesting, a custom series, `Instant` conversions (a `Date` rounded to the nearest microsecond, within 1 µs back near 1613, clamped instead of trapping) |
-| `HierarchyTests.swift` | SPEC §3.1 factors, §3.4 names, §15.1 units, §16.4 prefixes |
+| `HierarchyTests.swift` | SPEC §3.1 factors (5 5 5 13 7 11 9 4), §3.3 P(L) and siblings of depths 1–14, §3.4 names, §15.1 units, §16.4 prefixes |
 | `CivilTimeTests.swift` | civil fields and ISO text for an offset; the offset of a time zone per instant, against Foundation's calendar; the wall clock on both sides of both daylight-saving changes; fields the core's struct cannot hold refused, not clamped |
 | `TextCoverageTests.swift` | every public String API returns text across all 63 levels (and 22 clock levels, all units / media / bands / forms); pure wordings carry no Earth unit |
-| `CoreAdditionsTests.swift` | one test per function the core gained in stage 7, against the header's examples and vector A: the word `light`, level kinds, signed counts, `8 of 9`, `9 θ`, `11 in ζ`, `77 in ε`, P with its factors, stamp terms, signed spans, a span in one unit (the drift `−6 235λ`), a countdown's next change and an elapsed span's (`<0.001ν` one microsecond after its origin), the Pentad numeral, `Sync.helion` and `Pentad.first`, the glyph at a threshold, the instant at a phase (cycle, sync), band edges, the 14 Earth forms (a year before 1 with U+2212 but in the ISO date; an offset of a day refused), durations, civil validation and parsing (tabs refused, `THU , 8 OCT 2026` read, shape before range before weekday) |
+| `CoreAdditionsTests.swift` | one test per function the core gained in stage 7, against the header's examples and vector A: the word `light`, level kinds, signed counts, `8 of 9`, `9 θ`, `11 in ζ`, `77 in ε`, P with its factors, stamp terms, signed spans, a span in one unit (the drift `−2 398λ`; under 65 Blinks `0λ`), a countdown's next change and an elapsed span's (`<0.001ν` one microsecond after its origin), the Pentad numeral, `Sync.helion` and `Pentad.first`, the glyph at a threshold, the instant at a phase (cycle, sync), band edges, the 14 Earth forms (a year before 1 with U+2212 but in the ISO date; an offset of a day refused), durations, civil validation and parsing (tabs refused, `THU , 8 OCT 2026` read, shape before range before weekday) |
 
 The app's tests (`AppTests/`, run by `Tools/test-app.sh`, `@testable import Fractonica`):
 
 | File | Holds the app against |
 |---|---|
-| `ReadingTests.swift` | vector A: the instrument's reading (beads 8 of 9, 29 of 36 graduations, ζ's ring 1 of 11, the Sun's slot 7 of 19), the NOW reading (terms, countdowns, the Sun, next thresholds), every focus 0…13, out of the catalogue, the Earth texts of the design; pure-mode speech carries no Earth text |
+| `ReadingTests.swift` | vector A: the instrument's reading (beads 8 of 9, 29 of 36 graduations, ζ's ring 1 of 11, the Sun's slot 7 of 19, the centre's quinary glyph in state 39 of 48, value −9), the shim's quinary glyph (`testQuinaryGlyphAndItsNextChange`: 39 until its next change, 40 at it; the last state's next change is the cycle's end; 12 24 36 0 from the thresholds), the NOW reading (terms, countdowns and their quinary states 39 and 15, the Sun, next thresholds), the Helion's name on NOW and its meaning (`Jesse`, `gift` at A; `Joseph III`, `he will add` at `76η`; `YHWH`, `he who is`, in place of the core's `Jesus` at `77η`; then `Adam`, `man, of the ground`, of the next Nuclide), every focus 0…13, out of the catalogue, the Earth texts of the design; pure-mode speech carries no Earth text |
 | `GeometryAndStateTests.swift` | the ring radii of DESIGN.md §5, rings fit for every focus, a nest is built for every focus, launch arguments, the model's rules (clamping, the lens), the scheduler's bounds |
-| `LadderLensTests.swift` | vector A: the ladder's 63 rungs (ζ1 the one rung of visible light, the design's figures in both modes), the band rule, the wheel's geometry (DESIGN.md §7), the lens of the Helion (rows, thresholds `−20ι 21λ … +6ι 43λ`, glyph states, the seven media) and of every rung, the Earth translations; no pure text of either screen carries an Earth unit; the rung of interest in the model (`inspect`, `step(by:)`, `closeLens`) |
+| `LadderLensTests.swift` | vector A: the ladder's 63 rungs (ζ1 the one rung of visible light, the design's figures in both modes; the rungs SPEC 3.0.0 moved: δ `13ε` and `210.7 d`, λ `65ν`, `1 per 65 Blinks` and `20.21 s`, μ `1 per 13 Blinks`, μ1 X-ray and ν1 gamma ray), the band rule, the wheel's geometry (DESIGN.md §7), the lens of the Helion (rows, thresholds `−20ι 8λ … +6ι 16λ`, their quinary states 12 24 36 0, the centre's 39, the seven media) and of every rung, the Earth translations; no pure text of either screen carries an Earth unit; the rung of interest in the model (`inspect`, `step(by:)`, `closeLens`) |
 
 | `GeometryAndStateTests.swift` (again) | the hero's arcs, with everything nested on them, stay inside the first counter ring for every focus on both instruments (`testHeroStaysInsideTheCounterRings`) |
-| `EarthAndEdgeTests.swift` | every Earth second is a wake of the scheduler, and every change of a countdown's text (`frc_span_next_change`), of an elapsed threshold's on the lens and of the NOW mark's offset on both sides of the cursor (`frc_span_next_change_since`); durations rounded before their wording (the core's); the moment cut to its second, a threshold rounded; `31 FEB` refused; far thresholds carry their day (bezel and countdowns); civil hours across Lord Howe's and Cairo's changes; day ticks placed by the core; nothing listed at the closing instant; no Sun reading in the partial syncs; `WaveTrack` agrees with the core's phase |
+| `EarthAndEdgeTests.swift` | every Earth second is a wake of the scheduler, and every change of a quinary glyph (the focus's and the level's under it, `testEveryQuinaryGlyphChangeIsAWake`), and every change of a countdown's text (`frc_span_next_change`), of an elapsed threshold's on the lens and of the NOW mark's offset on both sides of the cursor (`frc_span_next_change_since`); durations rounded before their wording (the core's); the moment cut to its second, a threshold rounded; `31 FEB` refused; far thresholds carry their day (bezel and countdowns); civil hours across Lord Howe's and Cairo's changes; day ticks placed by the core; nothing listed at the closing instant; no Sun reading in the partial syncs; `WaveTrack` agrees with the core's phase |
 | `InputAndFitTests.swift` | the pinch is not changed by a stray twist, a twist counts past 15°; a refused tumbler step says so; NOW and a typed moment stop a coasting wave; the design's own phone fitted as designed, an SE given its bands back with engraved words at 6.2 pt; the arrangement of windows and iPads; the mode toggle's one hit frame holds its word and its ring, 44 view points on every phone, clear of what lies beneath |
-| `WaveTests.swift` | vector A: the wave's reading (stamp terms, `33η 34η 35η`, the Sun's lane, the list and its design figures), every focus 0…13 and outside the catalogue, the Earth translation; `WaveTrack` is its own inverse and clamps; snapping; the lit wave meets the hairline; DESIGN.md §7's phone numbers; stepping the tumblers and their ghosts; what "go to" reads in each mode; time travel in the model; no pure text of the screen carries an Earth unit |
+| `SequenceTests.swift` | vector A: the 77 entries (numbers 1…77, every name the core's, Adam first), the running one (34η Jesse, `1 of 11`, `ζ 4 of 7`), seven ζ of eleven, the one closing entry (`Jesus`, shown as `YHWH`, `he who is`); every entry's meaning, the shim's 77 (`testEveryNameHasAMeaning`); round the circle from the running Helion each name starts where the one before ends (at A, at 77η, at 1η); the circle without ends (`entryIndex` of −78, 155); outside the catalogue the names stay and none runs; the speech in both modes; no pure text of the screen carries an Earth unit; the wheel's rows and hit frames, the dial's angles and the spine round-trip; turning it in the model |
+| `NuclideTests.swift` | vector A: the reading (`ε 7 of 13`, the core's Nuclide of its Delta, stop 6, the Delta's own phase; `ζ 4 of 7`, `η 1 of 11`, `θ 8 of 9`, `ι 2 of 4`; clearing, bin 29 so the running bin is 6; the anchor at 12); every ζ of a Nuclide (anchor two stops on, odd ζ clear) and the next Nuclide `8 of 13`; each Delta's first Nuclide is stop 0 `1 of 13` and its last stop 12 `13 of 13` (`testTheStopsAreTheDeltasNuclides`); the quinary states, digits and outlines; the flower's 36 equal bins; the ring of stops and the flower turned to its anchor; picking the period in the model; six sigils on the phone |
+| `WaveTests.swift` | vector A: the wave's reading (stamp terms, `33η 34η 35η`, the Sun's lane, the list and its design figures), every focus 0…13 and outside the catalogue, the Earth translation; `WaveTrack` is its own inverse and clamps; snapping; the lit wave meets the hairline; DESIGN.md §7's phone numbers; stepping the tumblers and their ghosts; what "go to" reads in each mode (a stamp of SPEC 2.x, `γ#9 … 21λ 3ν`, is unreadable); time travel in the model; no pure text of the screen carries an Earth unit |
 
 The UI tests (`AppUITests/InstrumentTourUITests.swift`, run by
 `Tools/test-ui.sh`) launch the real app at vector A with time frozen and
-drive it: `testTourOfTheInstrument` reads NOW, drags the limb, toggles the
+drive it: `testTourOfTheInstrument` reads NOW (the date, `Delta Difracton Node` and `34η 29ι 8λ 8ν`; the name at the top, `Jesse, gift`), drags the limb, toggles the
 mode (the Earth date appears in the spoken text and goes again), opens each
 screen from its sigil, drags the wave (the NOW mark turns into "Return to
-now"), taps it and returns to NOW; `testTheModeRingToggles` taps the mode
+now"), taps it, opens SEQUENCE (on `34η, Jesse, gift, 1 of 11, ζ 4 of 7, Now`, no
+Earth word) and drags its wheel on, opens NUCLIDE (the figure says `ε 7 of 13, ζ 4 of 7,
+η 1 of 11, θ 8 of 9, ι 2 of 4, Clearing`; the glyph `ε 13, …`, and `ζ 7, …`
+once the ζ line is tapped), and returns to NOW; `testTheModeRingToggles` taps the mode
 control on its ring (centre, top, right edge) and on its word, each tap
 toggling, and holds it at 44 points or more; `testEveryScreenOnAnIPadOnItsSide`
 turns an iPad to landscape (the desktop arrangement) and opens every screen. They
 find elements by `accessibilityIdentifier` (`now.date`, `limb`, `mode`,
 `sigil.<screen>`, `ladder.rung`, `lens.title`, `wave.moment`, `wave.track`,
-`wave.now`, `return.now`) and assert on what assistive technology would say.
+`wave.now`, `return.now`, `sequence.entry`, `now.helion`, `nuclide.figure`,
+`nuclide.phase`, `nuclide.period.<0-4>`) and assert on what assistive technology would say.
 A screenshot of each step is kept in `build/ui-tests.xcresult`
 (`xcrun xcresulttool export attachments --path … --output-path …`).
 
 Test vector A, the deterministic instant used everywhere: Unix 1791460800 s
-(2026-10-08T12:00:00Z), stamp `α#6 β#4 γ#9 δ#3 ε#5 34η 29ι 21λ 3ν`.
+(2026-10-08T12:00:00Z), stamp `α#6 β#4 γ#4 δ#2 ε#7 34η 29ι 8λ 8ν`
+(SPEC 3.0.0; it was `α#6 β#4 γ#9 δ#3 ε#5 34η 29ι 21λ 3ν` under SPEC 2.x,
+as the pictures in `docs/` still show it).
 
 ## 6. The app: what is where
 
@@ -369,27 +424,29 @@ AppModel ──instant, focus, mode──▶ Reading (kit calls) ──▶ Rende
 
 | File (`App/…`) | Holds |
 |---|---|
-| `FractonicaApp.swift` | `@main` (snapshot mode, icon mode or the app), the window, the menu (← → ⌘1–4 ⌘E ⌘0), `TextRendering` (Mac font smoothing off) |
+| `FractonicaApp.swift` | `@main` (snapshot mode, icon mode or the app), the window, the menu (← → ⌘1–6 ⌘E ⌘0), `TextRendering` (Mac font smoothing off) |
 | **Model/** | |
-| `AppModel.swift` | THE state: `clock`, `now`, `cursor`, `instant`, `mode`, `focus`, `lensLevel` (the rung of interest), `screen`, `layout`, `timeZone`; `scrub(to:)` and `returnToNow()` (both stop a coasting wave), `stopGlide()`, `setFocus`, `stepFocus(by:)`, `step(by:)` (whatever the screen in front scales by), `openLens(on:)`, `setLensLevel`, `inspect(_:)`, `focusOnRung()` (⌘↩), `closeLens()`, `setMode`; the scheduler (`start` / `stop`, paced by `movingLevel`, woken on a mode change) |
+| `AppModel.swift` | THE state: `clock`, `now`, `cursor`, `instant`, `mode`, `focus`, `lensLevel` (the rung of interest), `screen`, `layout`, `timeZone`, `sequenceEntry` (SEQUENCE's entry at the middle, counted without end), `nuclidePeriod` (the period NUCLIDE's glyph shows, 0 ε … 4 ι); `scrub(to:)` and `returnToNow()` (both stop a coasting wave), `stopGlide()`, `setFocus`, `stepFocus(by:)`, `step(by:)` (whatever the screen in front scales by), `openLens(on:)`, `setLensLevel`, `inspect(_:)`, `stepSequence(by:)`, `stepNuclidePeriod(by:)` (stops at ε and ι), `focusOnRung()` (⌘↩), `closeLens()`, `setMode`; the scheduler (`start` / `stop`, paced by `movingLevel`, woken on a mode change) |
 | `AppModel+Bindings.swift` | `focusBinding`, `lensLevelBinding` |
 | `AppModel+TimeTravel.swift` | the ways the cursor moves: `step(_:by:) -> Bool` (a tumbler; false when refused at the catalogue's edge), `stepStamp(by:)` and `selectStampField(by:)` (the keys), `scrub(alongWaveOf:from:cycles:)` (a drag), `glide(alongWaveOf:velocity:cycleWidth:)` (the coast after a flick, owned by the model), `settleOnWave(cycleWidth:)` (the snap), `stepThreshold(by:)`; `WaveSnap` |
 | `StampField.swift` | `StampField` (a term of the stamp or an Earth field), `EarthField` |
 | `GoTo.swift` | reading a typed moment: the core's parser, then (Earth mode only) an Earth date |
 | `AppTypes.swift` | `Screen` (and its hover `hint`), `DisplayMode`, `LayoutClass` (design sizes, safe bands, `fitting(_:)`: an iPad or a view 700 pt wide is the desktop on iOS; a Mac window wider than tall the desktop, a narrow one the phone arrangement) |
-| `ClockSchedule.swift` | when the next visible change is (from the core's next-change instants, the countdowns' included: `frc_span_next_change`; the signed spans that cross zero, the moving level's four thresholds and the cursor's offset: `frc_span_next_change` before, `frc_span_next_change_since` after; in Earth mode also the next Earth second, and the hundredths of a countdown under ten seconds) |
+| `ClockSchedule.swift` | when the next visible change is (from the core's next-change instants and the shim's quinary glyphs' (`quinaryGlyph`, the focus and the level under it), the countdowns' included: `frc_span_next_change`; the signed spans that cross zero, the moving level's four thresholds and the cursor's offset: `frc_span_next_change` before, `frc_span_next_change_since` after; in Earth mode also the next Earth second, and the hundredths of a countdown under ten seconds) |
 | `EarthText.swift` | Earth mode's texts (not a shim): which of the core's Earth forms each line uses (`dateLine`, `clock`, `dayClock`, `when` / `bezelWhen`, `duration`, `earthFields`), the moment cut to its second and a threshold rounded to its nearest, the zone's abbreviation (the platform's), `nextEarthSecond`, `instant(parsing:zone:)` (`frc_parse_civil`) |
 | `WaveTrack.swift` | an instant ↔ a distance in cycles of a level along a drawing of them (the wave, the Sun's lane, the day ticks on the Sun's ring): the core's index and phase, `frc_time_at_phase` back |
 | `LaunchArguments.swift`, `Preferences.swift` | pins for tests (`--t`, `--cursor`, …); what persists (mode, focus) |
-| `Readings/InstrumentReading.swift` | everything the instrument draws for a focus at an instant; `CounterReading` |
+| `Readings/InstrumentReading.swift` | everything the instrument draws for a focus at an instant (the centre: `live.glyph`, the shim's `QuinaryGlyph`); `CounterReading` |
 | `Readings/SunReading.swift` | the sync, its glyphs, the running Helion's slot, the Pentad starts |
-| `Readings/NowReading.swift` | the NOW panel: Pentad, majors, terms, countdowns, the Sun's figures, next thresholds, the out-of-catalogue line |
+| `Readings/NowReading.swift` | the NOW panel: Pentad, majors, terms, the running Helion's name (`YHWH` in `77η`) and its meaning, countdowns (each with its level's `QuinaryGlyph`), the Sun's figures, next thresholds, the out-of-catalogue line |
 | `Readings/LadderReading.swift` | `RungReading`: the static facts of one rung (name, kind, band, "n in parent", made of, length, rate; Earth: period, frequency, length); `LadderReading`: all 63 for a Saros interval |
 | `Readings/LensReading.swift` | everything the lens shows: lineage, prefix, the data rows (each a list of wordings, longest first), the seven media, and for levels 0…13 the live ring with its four thresholds |
 | `Readings/WaveReading.swift` | everything WAVE shows: the stamp's terms, the laps of the focused level around the moment, the nested running cycles, the Sun's lane (`SunLane`, `PentadMark`), the list; `StampGhosts` (a tumbler's neighbours); `WaveStepping` |
 | `Readings/WaveEarth.swift` | WAVE's Earth translations (Earth mode only): the tumbler fields, the dates under the Sun's quarters, the times under the wave's, the list's column |
+| `Readings/SequenceReading.swift` | everything SEQUENCE shows: the Helions of one Nuclide in order (the core's cycles: the Nuclide, its ζ children, theirs), each with its number, term and name from its date and what the name means (the shim's), its place (`1 of 11`) and its ζ's (`4 of 7`), when it runs next (the names before the running one in the next Nuclide, so the times go forward round the circle); the last entry carries the name it is shown by (`YHWH`) and its meaning; `entryIndex(at:)` takes a place counted without end round the circle; at the catalogue's clipped last Nuclide, the whole one before it |
 | `Readings/LevelWords.swift` | (a level's kind has no word here: it is the core's `LevelKind.text`, engraved in capitals) `Band.neighbours` (the order of `frc_band_t`), `Band.edgeTexts` (Earth: the core's edges, two digits), `Level.title`, `Level.finerUnit` |
-| `ShimCoreGaps.swift` | THE SHIM (rule 9), what the core still lacks: `spanIsLegible`, `placeInBand`, `timerTicks` / `oscillatorStep`, `seconds` (the drift in s), `civilHours`, `step(_:field:by:zone:)` (an Earth tumbler) |
+| `Readings/NuclideReading.swift` | everything NUCLIDE shows at the moment: the ζ step, the Helion (the fan's region), the date's ι (the region's bins so far, of `Unit.helion.parts`), the running Preon's phase, the 13 stops (the core's: `nuclide.siblings`, the running one `nuclide.local`), and the five periods (letter, word, place, count, phase: the Delta, the Nuclide, the ζ, the Helion, the θ, each the core's cycle's phase, each place the core's `placeText`: `7 of 13` at A); the anchor, clearing and the running bin from the shim; `wholeRegions`, `runningLevel`, `glyphState(period:states:)` |
+| `ShimCoreGaps.swift` | THE SHIM (rule 9), what the core still lacks: `spanIsLegible`, `placeInBand`, `timerTicks` / `oscillatorStep`, `seconds` (the drift in s), `civilHours`, `step(_:field:by:zone:)` (an Earth tumbler), `helionMeaning` (what each of the 77 names means; pure-safe), `isClosing` (the last of the core's names, 77), `closingName` and `closingMeaning` (`YHWH`, `he who is`, shown in place of that name on NOW and in SEQUENCE), `shownMeaning` (the meaning of the name shown); for NUCLIDE `anchorStop(stop:step:of:)` (two stops on per ζ, round the core's 13), `isClearing` (odd ζ clear), `runningBin`, `glyphState(phase:states:)`; the balanced quinary glyphs (`QuinaryState`, `quinaryState`, `quinaryDigits`, `QuinaryMeasure`, `quinaryOutline`: one- and two-stroke, the owner's settled defaults); the 48-state glyph that replaced every pair of ternary glyphs: `QuinaryGlyph` and `quinaryGlyph(_:_:at:strokes:)` (state floor(48 × phase) in integers from the core's phase, the next change at the core's first microsecond of the next state's phase or the cycle's end: `frc_glyph5_at` requested), `quinaryState(at:strokes:)` (M 2M 3M 0 from the thresholds on); the Sun's two: `QuinaryOdometer` and `quinarySyncOdometer(_:at:digits:)` (floor(48² × the sync's phase) in base 48, the next change at the core's first microsecond of its phase or the sync's end: `frc_sync_glyph5_odometer` requested); all pure-safe |
 | **Design/** | |
 | `Theme.swift`, `Theme+Astrolabe.swift`, `Theme+Basalt.swift` | the token table: `Palette`, `Typography`, `LineWeights`, `Glow`; `\.theme` |
 | `SystemFace.swift` | the system font at the display optical size, tabular figures, cached |
@@ -401,12 +458,12 @@ AppModel ──instant, focus, mode──▶ Reading (kit calls) ──▶ Rende
 | `DesignCanvas.swift` | `DesignCanvas { ink in }`, `MotionCanvas(value:) { ink, value in }` |
 | `NestRenderer.swift` | the nested alternating arcs: `build(carrier:focus:running:depth:)` (a ring), `buildHalf(carrier:level:secondHalf:stage:running:depth:)` (one half-cycle of the wave), `paint(_:heroWidth:in:)`; built nests are cached by the running cycles' indices, and only the arcs on the path to now are split again each frame |
 | `WaveArcs.swift` | the core's wave root (`Arc.waveRoot`) placed and sized on screen |
-| `GlyphRenderer.swift` | `draw(_:center:unit:color:…)`, `drawRow(…)` (an odometer); pixel snapping |
+| `GlyphRenderer.swift` | `drawQuinary(_:center:unit:color:…)` (one two-stroke quinary glyph, the shim's outline, its ink box centred), `drawQuinaryRow(…)` (a row of them: the Sun's two) and `quinaryScale` (the core's two-stroke ink height over the quinary's, 8.35 / 7.2: a pair at `unit` becomes a quinary glyph at `unit * quinaryScale`); pixel snapping |
 | `CounterRingRenderer.swift` | a slotted ring with a planet; `.style(major:…)`, `.sunStyle(…)` |
 | `SealRenderer.swift` | a level's icon: `draw(_:center:extent:color:…)` |
 | `LimbRenderer.swift` | `drawCurved(metrics:position:selectable:in:)`, `drawStraight(center:position:…)` |
 | `Marks.swift` | `nowPoint` (optionally in the Sun's colour), `beads`, `pentad` (square for the Hypopentad), `quarter`, `modeSign`, `earthSign` (heading of an Earth column), `fadingRule`, `angle(of:)` |
-| `SigilRenderer.swift`, `PlateRenderer.swift` | the four sigils; the ground (`PlateView`) |
+| `SigilRenderer.swift`, `PlateRenderer.swift` | the six sigils (SEQUENCE's: seven arcs round a circle, the ζ of a Nuclide; NUCLIDE's: the flower's outline on seven points with the anchor's bead); the ground (`PlateView`) |
 | **Instrument/** | |
 | `InstrumentView.swift` | THE HERO as a view: canvas + motion + gestures + accessibility |
 | `InstrumentRenderer.swift` | draws the whole instrument from a reading and a geometry |
@@ -420,20 +477,20 @@ AppModel ──instant, focus, mode──▶ Reading (kit calls) ──▶ Rende
 | **Screens/** | |
 | `RootView.swift` | measures the screen, shows the screen + chrome, the keys (← → ↑ ↓, Return, Escape), status bar |
 | `ScreenKit.swift` | THE CONTRACT OF A SCREEN (read it before filling one); `PlaceholderScreen` |
-| `Chrome/NavigationChrome.swift` | sigils + mode toggle (with `.help` hover hints on the Mac); `ChromePlaces` (`modeHitFrame(on:)`: one frame for the word and the ring) |
+| `Chrome/NavigationChrome.swift` | sigils (centred on their row or column, however many screens there are) + mode toggle (with `.help` hover hints on the Mac); `ChromePlaces` (`modeHitFrame(on:)`: one frame for the word and the ring) |
 | `Chrome/ReturnMark.swift` | the NOW mark while the cursor is away, with the signed offset (absent on WAVE, which has its own) |
 | `Now/NowScreen.swift` | layers of NOW; the panel's accessibility elements |
 | `Now/NowPhoneRenderer.swift`, `Now/NowDesktopRenderer.swift` | the panel in each arrangement |
-| `Now/NowPieces.swift`, `Now/NowEarth.swift` | shared blocks (also `upcomingRow`, the row of "next thresholds" that WAVE draws too); the Earth lines of NOW |
+| `Now/NowPieces.swift`, `Now/NowEarth.swift` | shared blocks (`helionTitle`: the running Helion's name large at the top, its meaning in ash capitals under it; centred between the Pentad and the mode on the phone, in the band above the outermost ring, set smaller where the design's top band is off screen; at the panel's top on the desktop; `readingLine`, the reading set smaller where it is wider than its room, as `ε#13 77η 35ι 24λ 64ν` is in the desktop's 382-point column; also `upcomingRow`, the row of "next thresholds" that WAVE draws too); the Earth lines of NOW |
 | `Ladder/LadderScreen.swift` | LADDER as a view: the wheel's motion (`LadderMotion`), drag / flick / tap / long press (a rung the instrument cannot show answers "finer than the instrument reads"), the spine scrubber, the one accessibility element |
 | `Ladder/LadderGeometry.swift` | where things are: the rim, `rowY(offset:)` and its inverse, row opacity, the columns (the desktop's pure columns spread over the width and slide to their Earth places, `blended(earth:)`), the spine (`.phone`, `.desktop`) |
-| `Ladder/LadderRenderer.swift` | title, headings, rim and band rail, a list row, the focused row with its band rule |
+| `Ladder/LadderRenderer.swift` | title, headings, rim and band rail, a list row, the focused row with its band rule; `drawRim` and `rimArc` are SEQUENCE's too |
 | `Ladder/LadderSpine.swift` | the 63 ticks, unit letters, the window bracket, the focus ring |
 | `Ladder/LadderSpeech.swift` | what a rung says aloud |
 | `Lens/LensScreen.swift` | LENS as a view: canvas, the straight limb over all 63 rungs, swipe down, accessibility elements |
 | `Lens/LensLayout.swift` | where things are (`.phone`, `.desktop`) and the frames of the spoken blocks |
 | `Lens/LensRenderer.swift` | title block, lineage strip, data rows (fits the wordings), the media with their logarithmic rule |
-| `Lens/LensRing.swift` | the live ring R 54 with beads, glyphs and the four thresholds; the engraved seal of a rung with no live ring |
+| `Lens/LensRing.swift` | the live ring R 54 with beads, its quinary glyph and the four thresholds with theirs (12 24 36 0); the engraved seal of a rung with no live ring |
 | `Lens/LensSpeech.swift` | what each block of the lens says aloud |
 | `Wave/WaveScreen.swift` | WAVE as a view: the layers, the gestures (drag the wave with inertia and snapping, drag or tap the Sun's lane, pull a tumbler, the scroll wheel), the accessibility elements |
 | `Wave/WaveLayout.swift` | where things are (`.phone` as DESIGN.md §7, `.desktop`), the slide of the lower screen in Earth mode, hit frames |
@@ -444,7 +501,15 @@ AppModel ──instant, focus, mode──▶ Reading (kit calls) ──▶ Rende
 | `Wave/WaveNowMark.swift` | NOW at the right of the stamp: lit at the present, else the signed offset; a tap returns |
 | `Wave/WaveGoToField.swift` | the "go to" field (engraving at rest with a ghosted ASCII example of the moment, a text field only while typing) |
 | `Wave/WaveSpeech.swift` | what each block of WAVE says aloud (the word `Earth`, never the sign) |
-| **Snapshot/** `SnapshotRunner.swift` | `--snapshot` (the 96 pictures, or the screens at `--size`); `rasterize`, `write` |
+| `Sequence/SequenceScreen.swift` | SEQUENCE as a view: the wheel's motion (the LADDER's `LadderMotion`, a place without end), drag / flick / tap on the rows, the spine (phone) or the dial (desktop) scrubbing on the wheel's lap, the scroll wheel and the keys (`model.step(by:)`), the one adjustable accessibility element `sequence.entry` |
+| `Sequence/SequenceGeometry.swift` | where things are: the LADDER's wheel (`LadderGeometry.phone` / `.desktop`), the rows at a place counted without end, the name and term offsets, the Earth column; the phone's spine; the desktop's `Dial` (all the entries round a circle, the seam at the top: `angle`, `index(toward:)`) |
+| `Sequence/SequenceRenderer.swift` | title (`Helion names`, `subtitle`: `Adam to YHWH · Luke 3.23–38`), the ζ rail (one arc per group, the closing entry's in red), a list row (term, name, its meaning; a group's heading beside its first; Earth: when it starts), the enlarged row (title with its place, the name, its meaning, the beads of its ζ, `NOW` on the running one; the closing entry `YHWH` in the one red, `hAlpha`, with its glow), the spine with its window bracket that wraps round, the desktop's dial (a tick and a name per entry, the hand at the middle entry) |
+| `Sequence/SequenceSpeech.swift` | what the entry at the middle says aloud (`34η, Jesse, gift, 1 of 11, ζ 4 of 7, Now`; Earth mode adds when it starts) |
+| `Nuclide/NuclideScreen.swift` | NUCLIDE as a view: the plate, the canvas, a button per line of the reading (`nuclide.period.<k>`, picks `model.nuclidePeriod`), the figure's element (`nuclide.figure`) and the glyph's adjustable one (`nuclide.phase`); the scroll wheel and the keys (`model.step(by:)`); `NuclideSpeech` (`ε 3 of 13, ζ 4 of 7, …, Clearing`; `ζ 7, 21 of 48, rising`) |
+| `Nuclide/NuclideGeometry.swift` | where things are, phone and desktop: the flower's centre and ring of stops, the marks' scale, the reading's lines and their tappable bands, the phase glyph and its caption; `stop(_:of:distance:)`, `flowerTransform` (the flower turned to its anchor) |
+| `Nuclide/NuclideFlower.swift` | the flower's shape (the lab's model.js): rim, ribs, petals, fronts, all arcs of circles; bands between two fronts; the bins of a cell equal in area (their ways found once by halving); arcs to a `CGPath` |
+| `Nuclide/NuclideRenderer.swift` | title and subtitle (`13 Nuclides of a Delta · 7 ζ · 11 η · 36 ι`), the engraving, the regions lit whole, the lit bins and the running bin (glowing as it fills, fading as it clears), the dark seams, the 13 ticks, the anchor's bead and stem, the stops' quinary numerals 0–12, the reading, the phase glyph with its caption (`ζ 7 · 21 of 48`) |
+| **Snapshot/** `SnapshotRunner.swift` | `--snapshot` (the 104 pictures, or the screens at `--size`); `rasterize`, `write` |
 | **Snapshot/** `IconRenderer.swift` | `--icon`: the app icon, drawn by `InstrumentRenderer` (the bare hero ring of a Helion on the plate) |
 | **Resources/** `Assets.xcassets` | `AppIcon` (PNGs written by `Tools/icon.sh`, committed), `LaunchPlate` (the `plate` token, the launch screen's colour) |
 | **Resources/** `Info.plist` | the one key build settings cannot express: `UILaunchScreen` → `LaunchPlate`; merged with the keys of `project.yml` |
@@ -462,6 +527,8 @@ AppModel ──instant, focus, mode──▶ Reading (kit calls) ──▶ Rende
 | a signed span (`+3η 12ι`) | `try clock.span(from:to:).signedText()` |
 | the focus / to change it | `model.focus`, `model.setFocus(_:)`, `model.stepFocus(by:)`, `model.focusBinding` |
 | a rung the instrument cannot focus (lens, ladder) | `model.lensLevel`, `model.openLens(on:)`, `model.lensLevelBinding`; move it without touching the focus: `model.inspect(_:)` |
+| the Helions of a Nuclide in order, round a circle | `SequenceReading.read(clock, at:)` (entries, `running`); a place counted without end → `entryIndex(at:)` |
+| where the Nuclide's flower stands, and the phase of ε ζ η θ ι | `NuclideReading.read(clock, at:)`; a balanced quinary glyph → `ShimCoreGaps.quinaryState` / `quinaryOutline` |
 | the facts of a rung, in either mode | `RungReading.read(level, interval:earth:)`; the interval: `LadderReading.interval(clock, at:)` |
 | everything about one rung at an instant | `LensReading.read(clock, at:level:zone:)` (`zone: nil` = pure: no Earth text is built) |
 | a value that must fit a width | give the renderer a list of wordings, longest first (`LensReading.Row`), and let it take the first that fits |
@@ -477,7 +544,7 @@ AppModel ──instant, focus, mode──▶ Reading (kit calls) ──▶ Rende
 | a small bare ring (lens) | the same with `InstrumentMetrics.inspector(center:radius:)` |
 | nested arcs on any carrier | `NestRenderer.build` + `.paint` |
 | a level's icon | `SealRenderer.draw(level, center:extent:color:in:)` |
-| glyphs | `GlyphRenderer.drawRow(odometer.glyphs, center:unit:color:in:)` |
+| glyphs | the quinary glyph: `GlyphRenderer.drawQuinary(glyph.state, center:unit:color:in:)`; the Sun's two: `GlyphRenderer.drawQuinaryRow(odometer.states, center:unit:pitch:color:in:)` |
 | bead counter | `Marks.beads(center:count:local:pitch:in:)` |
 | the limb | `LimbControl(level:selectable:shape:)` |
 | an Earth text | `EarthText` (a form of the core's `frc_format_civil_text`); what no core function writes goes into `ShimCoreGaps` (Earth mode only) with a request for one |
@@ -534,7 +601,11 @@ AppModel ──instant, focus, mode──▶ Reading (kit calls) ──▶ Rende
 - **Passing a depth.** "Depth 7" is `Level.helion` (index 6).
 - **Deriving a state from a phase.** Phases light arcs. Digits, quarters,
   counts and countdowns come from `Odometer`, `Cycle.quarter`, `Cycle.local`,
-  `FractonicaDate` and `Span`.
+  `FractonicaDate` and `Span`. The one exception, until `frc_glyph5_at`, is
+  the quinary glyph's state, counted in the shim (`quinaryGlyph`) from the
+  core's raw phase in integers, with its next change from the core.
+- **Drawing the quinary glyph at the pair's unit.** It would stand 14 %
+  short of the pair it replaced: multiply by `GlyphRenderer.quinaryScale`.
 - **Composing notation by hand** (`"\(n)η"`, grouping digits, a "+" or a unit
   letter added in a view), **or picking a core text apart** (splitting the
   stamp, `dropFirst` on a mark, counting the digits of a rate to choose a
@@ -555,7 +626,7 @@ AppModel ──instant, focus, mode──▶ Reading (kit calls) ──▶ Rende
 - **Using `Float.pi` for a carrier.** See `Arc.pi` above.
 - **Scheduling a span that grows with `spanNextChange(from:to:)`.** It
   answers `nil` once the boundary has passed. An elapsed time, a past
-  threshold on the lens (`−20ι 21λ`) and the NOW mark behind the cursor
+  threshold on the lens (`−20ι 8λ`) and the NOW mark behind the cursor
   grow: `spanNextChange(since: origin, at: now)`.
 - **Spelling a level's kind yourself** (`minor unit`, `major unit`,
   `between units`). The kind is `level.kind.text`, the core's word.
@@ -573,10 +644,15 @@ AppModel ──instant, focus, mode──▶ Reading (kit calls) ──▶ Rende
 - **Judging type weight on a Mac render with font smoothing on.** macOS
   thickens light text on dark by about a fifth; the app turns smoothing off
   for its own process (`TextRendering`), so screen and snapshots match iOS.
-- **Expecting "44λ" or "−6 236λ" at vector A.** The design's figures; the
-  core says `43λ 21ν` (spans are counted, not rounded) and the drift in
-  whole Flavons, cut, `−6 235λ` (−48 469.99 s is 6 235.6 Flavons), and the
-  app shows the core's text.
+- **Expecting the design's figures, or SPEC 2.x's, at vector A.** The
+  design drew `δ#3 ε#5 … 21λ 3ν`, `44λ` and the drift `−6 236λ` in the old
+  sequence (a Flavon of 7.773 s). Under SPEC 3.0.0 a Flavon is 20.21 s and
+  the core says `δ#2 ε#7 … 8λ 8ν`, `Delta Difracton · Node`, `16λ 56ν`
+  to θ's Node (spans are counted, not rounded: 16.87 Flavons is not `17λ`)
+  and the drift in whole Flavons, cut, `−2 398λ` (−48 469.99 s is 2 398.4
+  Flavons); the app shows the core's text. At A δ's Node is ε's (the middle
+  of the seventh of 13 Nuclides), so the list of next thresholds has
+  `4η 24ι` twice.
 - **`import Foundation` beside `import FractonicaKit`.** Foundation has its
   own `Unit`; import what you need (`import struct Foundation.TimeZone`) or
   write `FractonicaKit.Unit`.
@@ -588,6 +664,186 @@ AppModel ──instant, focus, mode──▶ Reading (kit calls) ──▶ Rende
   phase only places the cycle under the hairline.
 
 ## 8. What has been verified, and what has not
+
+By running (SPEC 3.0.0, the factor sequence 5 5 5 13 7 11 9 4, 2026-12-08,
+the same Xcode, XcodeGen and Mac; the core's working tree at its unreleased
+0.3.0, `FRC_SPEC_VERSION` "3.0.0", `FRC_VERSION` still "0.2.0"):
+
+- `Tools/test-kit.sh`: 94 tests pass. New: SPEC §3.3's prefix and sibling
+  rows for levels 0 – 13 with P(18) and P(19), `Unit.parts`
+  [5,5,5,13,77,36,25,65,0], and `testSection16_1Table`, all 63 rows of
+  §16.1 (period, frequency, band, light) read from SPEC and compared with
+  the core: every row matches. The §15.6 vectors A, B and C are SPEC's own
+  strings; a Delta step past ε#13 lands on `δ#3 ε#1`; γ 6 and λ 25 are
+  refused.
+- `Tools/test-app.sh`: 79 tests pass, again after the reading fit below (the stamp `ε#7 34η 29ι 8λ 8ν`,
+  `Delta Difracton · Node`, the drift `−2 398λ`, δ's End `22 JAN`, WAVE's
+  Earth list, go-to with the new stamp and the old one now `.unreadable`,
+  δ's Node at the same instant as ε's at A, LADDER's δ, λ and μ rows,
+  rung 35 X-ray; `NuclideTests` on the core's stops).
+- `Tools/test-ui.sh` on the iPhone 16 Pro: 2 passed
+  (`testTheModeRingToggles` 10 s, `testTourOfTheInstrument` 38 s, which now
+  hears `ε 7 of 13, ζ 4 of 7, …` on NUCLIDE), the iPad test skipped. No
+  time-outs, nothing re-run.
+- `Tools/build.sh` (both platforms, no warnings in our code), before and
+  after the reading fit below.
+- The shims `nuclideStops`, `nuclideStop`, `stopPlace` and
+  `plannedDeltaPhase` are gone: NUCLIDE reads the Nuclide's `local`,
+  `siblings` and `placeText` and the Delta's own phase from the core.
+- Looked at: `Tools/snapshot.sh build/snapshots-sequence` (A) and
+  `build/snapshots-sequence/widest --t 1800649588` (`ε#13 77η 35ι 24λ 62ν`,
+  `YHWH`, the last second of the Delta at A): NOW, LADDER, LENS, WAVE,
+  SEQUENCE and NUCLIDE, phone and desktop, pure and Earth. One overflow,
+  fixed: on the desktop the widest reading ran 24 points past NOW's
+  right column (ε has two digits now); `NowPieces.readingLine` takes a
+  width and sets a longer reading smaller. Tight but whole: WAVE's phone
+  cell `ε#13` reaches its underline's ends; LENS's phone Earth Peak label
+  ends about 7 points from the edge (as before: the spans are no longer).
+- Not done: the app icon (`Tools/icon.sh`) and the pictures in `docs/`
+  (they show the old stamp, `Delta Trifracton`, `−6 235λ`); the iPad UI
+  test; VoiceOver by ear.
+
+By running (one quinary glyph in place of every pair of ternary glyphs,
+2026-12-08, the same Xcode, XcodeGen and Mac; the core's working tree
+while its own engineer was changing the factor sequence to 5 5 5 13 7 11 9 4):
+
+- `Tools/build.sh` (both platforms, no warnings in our code).
+- `Tools/test-app.sh`: 79 tests, the new and changed ones pass
+  (`testQuinaryGlyphAndItsNextChange`, `testEveryQuinaryGlyphChangeIsAWake`,
+  the quinary states 39 / 15 at A in `ReadingTests`, 12 24 36 0 and 39 in
+  `LadderLensTests`); 34 assertions in 13 tests fail (three of those tests
+  hold the changed glyph lines, which pass), every one on a value the
+  core's new factor sequence moved (the stamp `ε#7 … 8λ 8ν`, spans in λ,
+  `Delta Difracton`, δ's End on another day, the drift `−2 398λ`,
+  `5 · 5 · 5 · 13`), none on a glyph. `Tools/test-kit.sh`: 80 failures of 93, all the same
+  cause (factors, prefixes, stamps); the kit was not touched. A mutant: with
+  the glyphs' next changes taken out of `ClockSchedule`,
+  `testEveryQuinaryGlyphChangeIsAWake` fails (κ's glyph turned mid-Blink
+  before the wake); restored, it passes. The UI tests were not run (they
+  read the old stamp).
+- Looked at: NOW phone and desktop, LENS phone and desktop, both modes, at
+  A (`Tools/snapshot.sh build/snapshots-quinary`), side by side with the
+  old pair: the glyph stands exactly as tall as the pair did, where it
+  stood, crisp, the name above it untouched; the instrument at focus 0, 3,
+  5, 7, 9, 12, 13 and scrubbed, the lens at rungs 0, 12, 13 (the glyph and
+  its dot inside every bezel); the lens's threshold glyphs read 12 (both
+  arcs left), 24 (zero bars, the dot), 36 (both arcs right), 0.
+- Not done: the app icon (`Tools/icon.sh`) draws the instrument's centre
+  and was not redrawn (it still shows the pair); the pictures in `docs/`
+  were not redrawn; NUCLIDE's own glyph code is unchanged (a later step).
+
+By running (NUCLIDE, 2026-12-08, the same Xcode, XcodeGen and Mac and the
+same core working tree):
+
+- `Tools/build.sh` (both platforms, no warnings in our code);
+  `Tools/test-app.sh` (77 passed, among them the 8 new `NuclideTests`: the
+  reading at A, `ζ 4 of 7`, `η 1 of 11`, `θ 8 of 9`, `ι 2 of 4`, clearing, bin
+  29 so the running bin is 6; every ζ of a Nuclide (anchor two stops on, odd
+  ζ clear); each Alpha's first Nuclide at stop 0 and its last at 12; the
+  quinary states, digits and outlines (all 25 two-stroke values distinct and
+  inside their box); the flower's 36 bins equal in area to 1e-9; the ring of
+  stops and the flower turned to its anchor; picking the period in the model;
+  six sigils inside the phone and 44 points wide on an SE);
+  `Tools/test-ui.sh` on the iPhone 16 Pro (2 passed, the iPad test skipped):
+  the tour opens NUCLIDE, hears the figure and the glyph, taps the ζ line and
+  hears `ζ 7, …`.
+- Looked at: the NUCLIDE snapshots at A (phone and desktop, both modes) and
+  the screen live in the iPhone 16 Pro simulator, where tapping a line moved
+  the glyph to that period. The flower matches the web lab's accepted look
+  (`../web/lab/nuclide-phase`).
+- Not done: the iPad and the Mac window by hand; VoiceOver by ear; the
+  pictures in `docs/` (README, GUIDE) still show five screens and the old
+  spacing of the phone's sigils (62 points apart now, 70 before).
+
+By running (meanings, `YHWH` and the name at NOW's top, 2026-12-04, the
+same Xcode, XcodeGen and Mac and the same core working tree):
+
+- `Tools/build.sh` (both builds, no warnings in our code),
+  `Tools/test-app.sh` (69 tests: `testEveryNameHasAMeaning` new, the
+  meanings and `YHWH` in `SequenceTests` and `ReadingTests`),
+  `Tools/test-ui.sh` on the iPhone 16 Pro (2 passed, the iPad-only one
+  skipped) and on the iPad (A16) (3 passed), no failures: the tour hears
+  `now.helion` say `Jesse, gift` and SEQUENCE `34η, Jesse, gift, 1 of 11, ζ
+  4 of 7, Now`. The kit did not change and its tests were not run again.
+  Not run from a clean state; no mutant tried.
+- Looked at: NOW at vector A on the phone (`Jesse` large, centred between
+  the Pentad and the mode, `GIFT` under it, clear of the outermost ring),
+  at 375 × 667 where the design's top band is off screen (the smaller
+  name, under the screen's top edge), on the desktop (`Jesse` and `GIFT`
+  at the panel's top, the Pentad line under them); the longest meanings
+  (`59η` Joanan, `--t 1791906594`, and `63η` Mattathias I, `--t
+  1791979346`) fit their width. SEQUENCE at A (each row's meaning under
+  its name, `GIFT` under the enlarged Jesse, the subtitle `Adam to YHWH`)
+  and at 77η (`--t 2886071400`: `YHWH` enlarged in red with `HE WHO IS`,
+  and on the desktop's dial `YHWH` in red at the seam).
+- Redrawn from these: `docs/overview.png`, the README's `hero.jpg`, every
+  snapshot picture in `docs/screens/`, the iPhone SE and out-of-catalogue
+  NOW, and `ipad-now-earth.png`. Not redrawn: `mac-window-live.png` and
+  `mac-window-narrow-live.png` (captures of the live Mac window).
+- Not done: the core has no meanings (the shim's 77, `helionMeaning`, with
+  a request for `frc_format_helion_meaning`), nor `YHWH` (the shim's
+  `closingName` and `closingMeaning`). The meanings are the usual glosses
+  of the names; several are uncertain (Admin, Arphaxad, Menna, Melea,
+  Maath, Esli). VoiceOver itself was not run.
+- Then, at the owner's word, NOW in `77η` shows `YHWH` (`HE WHO IS`) in
+  place of the core's `Jesus`, as SEQUENCE does; one rule in the shim
+  (`isClosing`) now decides it for both. Run again: `Tools/build.sh`
+  (both builds, no warnings in our code), `Tools/test-app.sh` (69 tests:
+  `testNowReadingNamesTheHelion` hears `YHWH`, `he who is` in `77η`; the
+  shim's `isClosing` holds for 77 alone). Looked at NOW in `77η`
+  (`--t 2886071400`) on the phone, at 375 × 667 and on the desktop, and
+  SEQUENCE there. The UI tests were not run again (they read vector A,
+  `34η`).
+
+By running (SEQUENCE, 2026-12-04, the same Xcode, XcodeGen and Mac and
+the same core working tree):
+
+- `Tools/build.sh` (both builds, no warnings in our code),
+  `Tools/test-kit.sh` (93 tests), `Tools/test-app.sh` (68 tests: the 9
+  new `SequenceTests`), `Tools/test-ui.sh` on the iPhone 16 Pro (2 passed,
+  the iPad-only one skipped) and on the iPad (A16) (3 passed), no
+  failures; the tour opens SEQUENCE, hears `34η, Jesse, 1 of 11, ζ 4 of 7,
+  Now` with no Earth word, and drags the wheel off Jesse; the iPad opens it
+  on its side. 104 snapshots. Not run from a clean state; no mutant tried.
+- Looked at: the SEQUENCE snapshots at vector A (Jesse at the middle, the
+  ζ rail broken between groups, the spine's labels `1η … 67η` and its red
+  closing tick; on the desktop the dial of all 77 names with the red seam
+  at the top between `JESUS · GOD` and `ADAM` and the hand on Jesse), at
+  77η (`--t 2886071400`: `Jesus · God` enlarged in red with its glow, red
+  beads and rail; Adam next, `ζ 1 of 7` beside him), at 1η (`--t
+  2886085800`), scrubbed (`+3η 12ι`, Menna at the middle), outside the
+  catalogue (Adam at the middle, nothing marked NOW), at 375 × 667 in both
+  modes; Earth mode's column goes forward round the circle from the
+  running entry. On the iPhone 16 Pro and the iPad (A16) simulators: SEQUENCE
+  in both modes at A and at 77η, and NOW in Earth mode.
+- Redrawn from these: `docs/overview.png` and the README's `hero.jpg`
+  (now five columns: NOW, LADDER, LENS, WAVE, SEQUENCE; the hero is the
+  overview at 1400/1608), every snapshot picture in `docs/screens/`, the
+  iPhone SE and out-of-catalogue NOW, and `ipad-now-earth.png` (the iPad
+  simulator, upright, at 1.5x); new: `sequence-phone-{pure,earth}.png`,
+  `sequence-desktop-earth.png`, `sequence-{phone,desktop}-pure-closing.png`.
+  Not redrawn: `mac-window-live.png` and `mac-window-narrow-live.png`
+  (captures of the live Mac window): they still show four sigils and NOW
+  without the name.
+- Not done: the core does not write the closing word (`God` was the shim's,
+  `sequenceClosingName`, since `YHWH`, `closingName`, with a request for
+  `frc_format_helion_closing`); VoiceOver itself was not run, only the
+  accessibility values the UI tests read; nothing was tried by hand on a
+  device or with a trackpad.
+
+By running (2026-12-04, the same Xcode, XcodeGen and Mac; the core's
+working tree with `frc_format_helion_name`, SPEC 2.3.0):
+
+- `Tools/build.sh` (both builds, no warnings in our code),
+  `Tools/test-kit.sh` (93 tests), `Tools/test-app.sh` (59 tests),
+  `Tools/test-ui.sh` on the iPhone 16 Pro (2 passed, the iPad-only one
+  skipped) and on the iPad (A16) (3 passed), no failures; the tour now hears
+  `Helion Jesse` in the date. Not run from a clean state.
+- Looked at: the NOW snapshots in both arrangements and modes (`η JESSE`
+  under the reading; the Earth date moved under it, the countdowns and the
+  period pair where they were), and NOW in both modes on the iPhone 16 Pro
+  and the iPad (A16) simulators, upright and (the UI test's screenshots) on
+  its side. The pictures in `docs/` were redrawn with SEQUENCE (above).
 
 By running (stage 8, 2026-11-13, the same Xcode, XcodeGen and Mac; core
 0.2.0 adopted):
@@ -698,13 +954,16 @@ control of the desktop):
 
 Where the app differs from the design, knowingly:
 
-- **The core's text wins over the design's figures:** `43λ 21ν` (design
-  `44λ`), drift `−6 235λ` (design `−6 236λ`: the core cuts, the design
-  rounded), `BETWEEN` (design `BETWEEN UNITS`, ruling 4), a level's kind in
+- **The core's text wins over the design's figures:** the design was
+  drawn under SPEC 2.x, so every figure of a level with L mod 8 = 2 or 3
+  differs (`δ#2 ε#7 … 8λ 8ν` for its `δ#3 ε#5 … 21λ 3ν`, `16λ 56ν` for its
+  `44λ`, the drift `−2 398λ` for its `−6 236λ`, the WAVE list's δ and γ),
+  `BETWEEN` (design `BETWEEN UNITS`, ruling 4), a level's kind in
   the core's word on the lens and the ladder (`DEPTH 7 · LEVEL 6 · UNIT`,
   `ALPHA · MAJOR`; design `MINOR UNIT`), WAVE (design
   TIMELINE), light-spans carry the word `light` (ruling 2). λ and μ now
-  read `1 per 25 Blinks` and `1 per 5 Blinks` (ruling 3), from the core.
+  read `1 per 65 Blinks` and `1 per 13 Blinks` (ruling 3, SPEC 3.0.0), from
+  the core.
 - **LADDER, phone:** rows add the kind and the unit name; the pure value
   column shows the length and "made of" under it; no band rail for a rung
   outside every band.

@@ -102,8 +102,9 @@ enum LadderRenderer {
         }
     }
 
-    /// The rim of the wheel, fading out towards the top and the bottom.
-    private static func drawRim(geometry g: LadderGeometry, in ink: inout Ink) {
+    /// The rim of the wheel, fading out towards the top and the bottom (the
+    /// SEQUENCE screen draws the same rim).
+    static func drawRim(geometry g: LadderGeometry, in ink: inout Ink) {
         let color = ink.palette.etch3
         let top = g.focusY - g.rimReach, bottom = g.focusY + g.rimReach
         ink.stroke(
@@ -117,7 +118,7 @@ enum LadderRenderer {
     }
 
     /// The piece of a circle concentric with the wheel between two heights.
-    private static func rimArc(geometry g: LadderGeometry, radius: CGFloat, from y0: CGFloat, to y1: CGFloat) -> CGPath {
+    static func rimArc(geometry g: LadderGeometry, radius: CGFloat, from y0: CGFloat, to y1: CGFloat) -> CGPath {
         let center = g.wheelCenter
         func angle(_ y: CGFloat) -> CGFloat { .pi - asin(min(max((y - center.y) / radius, -1), 1)) }
         let path = CGMutablePath()

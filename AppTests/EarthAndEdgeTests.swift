@@ -60,6 +60,30 @@ final class EarthAndEdgeTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(texts.count, 60) // 6.4ν, 6.3ν … 0.1ν, then <0.001ν and the like
     }
 
+    /// The quinary glyphs are never stale: the centre's (the focus) and the
+    /// desktop countdown's (the level under it) change at the shim's next
+    /// change, which is among the scheduler's candidates. At focus ι the
+    /// level under it, κ, turns a state every two seconds or so, mostly in
+    /// the middle of a Blink.
+    func testEveryQuinaryGlyphChangeIsAWake() throws {
+        let focus = Level.preon
+        let child = try XCTUnwrap(focus.child)
+        var now = a.advanced(byMicroseconds: 123_457)
+        var states: Set<Int> = []
+        while now < a.advanced(byMicroseconds: 30_000_000) {
+            let next = try XCTUnwrap(ClockSchedule.nextChange(in: clock, after: now, focus: focus, nestDepth: 2))
+            let justBefore = next.advanced(byMicroseconds: -1)
+            for level in [focus, child] {
+                XCTAssertEqual(try ShimCoreGaps.quinaryGlyph(clock, level, at: justBefore).state,
+                               try ShimCoreGaps.quinaryGlyph(clock, level, at: now).state,
+                               "level \(level.index): the glyph changed before the wake at \(next)")
+            }
+            states.insert(try ShimCoreGaps.quinaryGlyph(clock, child, at: now).state.index)
+            now = next
+        }
+        XCTAssertGreaterThanOrEqual(states.count, 5)
+    }
+
     /// A signed span past its zero is never stale: the lens lists the
     /// Helion's Peak at A as an elapsed span (`−…`), which from the Peak on
     /// grows; the scheduler wakes for each of its changes
@@ -156,9 +180,10 @@ final class EarthAndEdgeTests: XCTestCase {
             XCTAssertFalse(text.contains(":"), "\(quarter): \(text)")
         }
         XCTAssertEqual(layer.bezelTimes[.valley], "JAN 2028")
-        // At δ the thresholds are weeks away: their day.
+        // At δ the thresholds are months away (a Delta is 210.7 d, SPEC 3.0.0),
+        // within 300 days: their day. The End, 106 days on, is in the next year.
         let delta = EarthLayer.read(InstrumentReading.read(clock, at: a, focus: .delta), clock: clock, at: a, zone: utc)
-        XCTAssertEqual(delta.bezelTimes[.end], "17 OCT")
+        XCTAssertEqual(delta.bezelTimes[.end], "22 JAN")
         // The Helion's End is the same day: the design's `END 12:56`.
         let helion = EarthLayer.read(InstrumentReading.read(clock, at: a, focus: .helion), clock: clock, at: a, zone: utc)
         XCTAssertEqual(helion.bezelTimes[.end], "12:56")

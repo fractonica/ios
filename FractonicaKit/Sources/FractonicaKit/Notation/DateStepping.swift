@@ -7,7 +7,7 @@ import CFractonica
 extension Catalogue {
     /// The instant reached by moving `instant` a whole number of cycles of
     /// `unit` while keeping every finer term of the stamp as it is: stepping
-    /// the Helion of `ε#5 34η 29ι 21λ 3ν` by +1 gives `ε#5 35η 29ι 21λ 3ν`,
+    /// the Helion of `ε#7 34η 29ι 8λ 8ν` by +1 gives `ε#7 35η 29ι 8λ 8ν`,
     /// and stepping it from `77η` rolls into the next Nuclide.
     ///
     /// No arithmetic happens here. The neighbouring cycle is found by its

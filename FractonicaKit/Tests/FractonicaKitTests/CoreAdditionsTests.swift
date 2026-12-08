@@ -63,14 +63,16 @@ final class CoreAdditionsTests: XCTestCase {
     func testUnitInParent() {
         // frc_format_unit_in_parent: the parent UNIT, not the parent level.
         XCTAssertEqual(Unit.helion.inParentText, "77 in ε")
-        XCTAssertEqual(Unit.blink.inParentText, "25 in λ")
+        XCTAssertEqual(Unit.blink.inParentText, "65 in λ")
+        XCTAssertEqual(Unit.nuclide.inParentText, "13 in δ")
+        XCTAssertEqual(Unit.gamma.inParentText, "5 in β")
         XCTAssertEqual(Unit.beta.inParentText, "5 in α")
         XCTAssertNil(Unit.alpha.inParentText)
     }
 
     func testPrefixFactors() {
         // frc_format_prefix_factors: every level in full.
-        XCTAssertEqual(Level.helion.prefixFactorsText, "125\(g)125 = 5 · 13 · 5 · 5 · 7 · 11")
+        XCTAssertEqual(Level.helion.prefixFactorsText, "125\(g)125 = 5 · 5 · 5 · 13 · 7 · 11")
         XCTAssertEqual(Level.beta.prefixFactorsText, "5 = 5")
         XCTAssertEqual(Level.alpha.prefixFactorsText, "1")
         XCTAssertEqual(Level(62)!.prefixFactorsText.utf8.count, 428)
@@ -81,7 +83,7 @@ final class CoreAdditionsTests: XCTestCase {
     func testDateTerms() throws {
         // frc_format_date_term: the terms joined by spaces are the stamp.
         let date = try clock.date(at: Vector.a)
-        XCTAssertEqual(date.terms, ["α#6", "β#4", "γ#9", "δ#3", "ε#5", "34η", "29ι", "21λ", "3ν"])
+        XCTAssertEqual(date.terms, ["α#6", "β#4", "γ#4", "δ#2", "ε#7", "34η", "29ι", "8λ", "8ν"])
         XCTAssertEqual(date.term(.helion), "34η")
         XCTAssertEqual(date.terms.joined(separator: " "), date.stamp)
     }
@@ -90,8 +92,8 @@ final class CoreAdditionsTests: XCTestCase {
         // frc_format_span_signed: the Helion's thresholds around A.
         let helion = try clock.cycle(.helion, at: Vector.a)
         let points = try clock.points(of: helion)
-        XCTAssertEqual(try clock.span(from: Vector.a, to: XCTUnwrap(points.end)).signedText(), "+6ι 43λ")
-        XCTAssertEqual(try clock.span(from: Vector.a, to: XCTUnwrap(points.peak)).signedText(), "−20ι 21λ")
+        XCTAssertEqual(try clock.span(from: Vector.a, to: XCTUnwrap(points.end)).signedText(), "+6ι 16λ")
+        XCTAssertEqual(try clock.span(from: Vector.a, to: XCTUnwrap(points.peak)).signedText(), "−20ι 8λ")
         XCTAssertEqual(Span.zero.signedText(), "0ν")
         // A non-zero span below a thousandth of a Blink: no sign, never "0ν".
         let tiny = Span(isNegative: true, blinks: 0, fraction: Fraction(raw: 1))
@@ -101,12 +103,14 @@ final class CoreAdditionsTests: XCTestCase {
 
     func testSpanInUnit() throws {
         // frc_format_span_in_unit: cut toward zero. The Sun's drift at A,
-        // −48 469.99 s, is 6 235.6 Flavons of 7.773 s: "−6 235λ" (the design
-        // prints it rounded, −6 236λ).
+        // −48 469.99 s, is 2 398.4 Flavons of 20.21 s: "−2 398λ". (The
+        // design's "−6 236λ" is the same drift in the Flavons of SPEC 2.x.)
         let sync = try clock.sync(at: Vector.a)
-        XCTAssertEqual(try clock.span(from: sync.nominal, to: sync.start).text(in: .flavon), "−6\(g)235λ")
-        XCTAssertEqual(Span(blinks: 24, fraction: .half).text(in: .flavon), "0λ")
-        XCTAssertEqual(Span(isNegative: true, blinks: 24).text(in: .flavon), "0λ")
+        XCTAssertEqual(try clock.span(from: sync.nominal, to: sync.start).text(in: .flavon), "−2\(g)398λ")
+        // Just under one Flavon of 65 Blinks is none, and never "−0λ".
+        XCTAssertEqual(Span(blinks: 64, fraction: .half).text(in: .flavon), "0λ")
+        XCTAssertEqual(Span(isNegative: true, blinks: 64).text(in: .flavon), "0λ")
+        XCTAssertEqual(Span(blinks: 65).text(in: .flavon), "1λ")
         XCTAssertEqual(Span(blinks: 58_500).text(in: .helion), "1η")
     }
 

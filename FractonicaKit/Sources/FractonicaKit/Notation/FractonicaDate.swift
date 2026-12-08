@@ -5,9 +5,9 @@ import CFractonica
 /// **counts from 0** of completed Preons, Flavons and Blinks.
 ///
 ///     let date = try Catalogue.saros141.date(at: instant)
-///     date.text(.full)                      // "Alpha Hexafracton Valley, …, ε#5 34η 29ι 21λ 3ν"
-///     date.text(.short, finest: .preon)     // "Delta Trifracton End ε#5 34η 29ι"
-///     date.stamp                            // "α#6 β#4 γ#9 δ#3 ε#5 34η 29ι 21λ 3ν"
+///     date.text(.full)                      // "Alpha Hexafracton Valley, …, ε#7 34η 29ι 8λ 8ν"
+///     date.text(.short, finest: .preon)     // "Delta Difracton Node ε#7 34η 29ι"
+///     date.stamp                            // "α#6 β#4 γ#4 δ#2 ε#7 34η 29ι 8λ 8ν"
 ///
 /// A date names a Blink; ``Catalogue/instant(of:)`` gives its first microsecond.
 public struct FractonicaDate: Hashable, Sendable {
@@ -15,19 +15,19 @@ public struct FractonicaDate: Hashable, Sendable {
     public var alpha: Int
     /// 1...5 in its Alpha.
     public var beta: Int
-    /// 1...13 in its Beta.
+    /// 1...5 in its Beta.
     public var gamma: Int
     /// 1...5 in its Gamma.
     public var delta: Int
-    /// 1...5: the Nuclide in its Delta.
+    /// 1...13: the Nuclide in its Delta.
     public var epsilon: Int
     /// 1...77: the Helion in its Nuclide.
     public var eta: Int
     /// 0...35: Preons completed in the Helion.
     public var iota: Int
-    /// 0...64: Flavons completed in the Preon.
+    /// 0...24: Flavons completed in the Preon.
     public var lambda: Int
-    /// 0...24: Blinks completed in the Flavon.
+    /// 0...64: Blinks completed in the Flavon.
     public var nu: Int
     /// The quarters the four major periods are in (the words after their
     /// names). ``Catalogue/instant(of:)`` ignores them: the counts imply them.
@@ -144,13 +144,13 @@ public struct FractonicaDate: Hashable, Sendable {
     }
 
     /// The stamp (SPEC §15.3): letters down to the Blink,
-    /// `"α#6 β#4 γ#9 δ#3 ε#5 34η 29ι 21λ 3ν"`. It identifies a moment exactly
+    /// `"α#6 β#4 γ#4 δ#2 ε#7 34η 29ι 8λ 8ν"`. It identifies a moment exactly
     /// and reads back with ``init(parsing:context:)``.
     public var stamp: String { text(.letters, finest: .blink) }
 
     /// One term of the stamp, exactly as the stamp writes it
-    /// (`frc_format_date_term`): `"α#6"`, `"ε#5"` for Alpha ... Nuclide,
-    /// `"34η"`, `"29ι"`, `"3ν"` for Helion ... Blink. The quarters are not read.
+    /// (`frc_format_date_term`): `"α#6"`, `"ε#7"` for Alpha ... Nuclide,
+    /// `"34η"`, `"29ι"`, `"8ν"` for Helion ... Blink. The quarters are not read.
     public func term(_ unit: Unit) -> String {
         var raw = self.raw
         return CoreText.infallible { frc_format_date_term(&raw, unit.raw, $0, $1) }
@@ -163,7 +163,7 @@ public struct FractonicaDate: Hashable, Sendable {
     // MARK: Parsing
 
     /// Reads a date from any form ``text(_:finest:)`` writes, and from plain
-    /// ASCII shorthand (`"a#6 b#4 g#9 d#3 e#5 34h 29i"`); see `frc_parse_date`
+    /// ASCII shorthand (`"a#6 b#4 g#4 d#2 e#7 34h 29i"`); see `frc_parse_date`
     /// for the rules. A leading Pentad and quarter words are skipped. The
     /// quarters of the result are `.peak`: pass it through
     /// ``Catalogue/instant(of:)`` and ``Catalogue/date(at:)`` to normalise.
@@ -195,13 +195,13 @@ public struct FractonicaDate: Hashable, Sendable {
 
 /// How a date is written (`frc_date_form_t`, SPEC §15.3).
 public enum DateForm: Hashable, Sendable, CaseIterable {
-    /// `Alpha Hexafracton Valley, Beta Tetrafracton Valley, Gamma Nonafracton Valley, Delta Trifracton End, ε#5 34η 29ι`
+    /// `Alpha Hexafracton Valley, Beta Tetrafracton Valley, Gamma Tetrafracton Node, Delta Difracton Node, ε#7 34η 29ι`
     case full
-    /// `Delta Trifracton End ε#5 34η 29ι`
+    /// `Delta Difracton Node ε#7 34η 29ι`
     case short
-    /// `α#6 β#4 γ#9 δ#3 ε#5 34η 29ι` (down to the Blink: the stamp)
+    /// `α#6 β#4 γ#4 δ#2 ε#7 34η 29ι` (down to the Blink: the stamp)
     case letters
-    /// `δ#3 ε#5 34η 29ι`
+    /// `δ#2 ε#7 34η 29ι`
     case shortLetters
 
     var raw: frc_date_form_t {

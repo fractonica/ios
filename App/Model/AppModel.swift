@@ -50,6 +50,14 @@ final class AppModel {
     /// The term of the moment the WAVE screen's keys step: the tumbler last
     /// touched. `nil` is the default one (see ``activeStampField``).
     var stampField: StampField?
+    /// The entry of the SEQUENCE wheel at its middle: a place on the circle
+    /// of a Nuclide's Helions, counted without end in both directions (the
+    /// screen takes it round the circle); `nil` until the screen first turns
+    /// it, and then the running Helion is shown.
+    var sequenceEntry: Int?
+    /// The period whose phase the NUCLIDE screen's glyph shows: 0 (ε, the
+    /// Delta's 13 Nuclides) to 4 (ι, the θ's 4 Preons).
+    var nuclidePeriod = 0
     /// Whether a text field has the keyboard (the WAVE screen's "go to").
     /// The arrow keys then belong to the text, not to the instrument.
     var isTyping = false
@@ -179,6 +187,20 @@ final class AppModel {
         lensLevel = level
     }
 
+    /// Turns the SEQUENCE wheel by whole entries (the arrow keys, the scroll
+    /// wheel, VoiceOver). Before the screen has placed it there is nothing to
+    /// turn from.
+    func stepSequence(by steps: Int) {
+        guard let entry = sequenceEntry else { return }
+        sequenceEntry = entry + steps
+    }
+
+    /// Picks the NUCLIDE screen's period a step finer (+1) or coarser (−1),
+    /// stopping at ε and ι (the arrow keys, the scroll wheel, VoiceOver).
+    func stepNuclidePeriod(by steps: Int) {
+        nuclidePeriod = min(max(nuclidePeriod + steps, 0), NuclideReading.periodCount - 1)
+    }
+
     /// Whether the rung of interest is one the instrument can focus on.
     var canFocusOnRung: Bool { AppModel.focusRange.contains(lensLevel.index) }
 
@@ -197,8 +219,10 @@ final class AppModel {
     }
 
     /// One step finer (+1) or coarser (−1) on whatever the screen in front
-    /// scales by: the ladder's wheel, the lens's limb (all 63 rungs), else
-    /// the instrument's focus. The arrow keys, the menu.
+    /// scales by: the ladder's wheel, the lens's limb (all 63 rungs), the
+    /// sequence's wheel (its entries), the nuclide's periods, else the
+    /// instrument's focus. The
+    /// arrow keys, the menu.
     func step(by steps: Int) {
         let last = Level.all[Level.count - 1]
         let target = lensLevel.offset(by: steps) ?? (steps > 0 ? last : .alpha)
@@ -206,6 +230,8 @@ final class AppModel {
         case .ladder: inspect(target)
         case .lens: setLensLevel(target)
         case .now, .wave: stepFocus(by: steps)
+        case .sequence: stepSequence(by: steps)
+        case .nuclide: stepNuclidePeriod(by: steps)
         }
     }
 

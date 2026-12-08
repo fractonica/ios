@@ -38,6 +38,17 @@ final class LadderLensTests: XCTestCase {
         XCTAssertEqual(ladder.rungs[13].sizeWordings.first, "7 pB")
         XCTAssertNil(ladder.rungs[13].length)
         XCTAssertNil(ladder.rungs[62].madeOf)
+        // The rungs the sequence of SPEC 3.0.0 moved: a Delta holds 13
+        // Nuclides, a Flavon 65 Blinks, μ 13 (§15.1, §15.4, §15.5).
+        XCTAssertEqual(ladder[.delta].madeOf, "13ε")
+        XCTAssertEqual(ladder[.delta].inParent, "5 in γ")
+        XCTAssertEqual(ladder[.flavon].madeOf, "65ν")
+        XCTAssertEqual(ladder[.flavon].rate, "1 per 65 Blinks")
+        XCTAssertEqual(ladder.rungs[11].length, "13ν")
+        XCTAssertEqual(ladder.rungs[11].rate, "1 per 13 Blinks")
+        // μ1 is X-ray now; the gamma-ray band begins at ν1 (§16.1).
+        XCTAssertEqual(ladder.rungs[35].band, .xray)
+        XCTAssertEqual(ladder.rungs[36].band, .gamma)
 
         // ζ1 is the one rung of visible light; its rate is the design's figure.
         XCTAssertEqual(ladder.rungs.filter(\.isVisibleLight).map(\.name), ["ζ1"])
@@ -57,6 +68,11 @@ final class LadderLensTests: XCTestCase {
         XCTAssertEqual([zeta1.period, zeta1.frequency, zeta1.length], ["2.189 fs", "456.8 THz", "656.3 nm"])
         let helion = try XCTUnwrap(ladder[.helion].earth)
         XCTAssertEqual([helion.period, helion.frequency, helion.length], ["5.052 h", "54.98 µHz", "5.453 Tm"])
+        // Two of the rungs SPEC 3.0.0 made 2.6 times longer, as §16.1 has them.
+        let delta = try XCTUnwrap(ladder[.delta].earth)
+        XCTAssertEqual([delta.period, delta.frequency, delta.length], ["210.7 d", "54.92 nHz", "5.458 Pm"])
+        let flavon = try XCTUnwrap(ladder[.flavon].earth)
+        XCTAssertEqual([flavon.period, flavon.frequency, flavon.length], ["20.21 s", "49.48 mHz", "6.059 Gm"])
         // Outside the catalogue the ladder is laid from the reference interval.
         XCTAssertEqual(LadderReading.interval(clock, at: Instant(unixSeconds: 40_000_000_000)!), .reference)
     }
@@ -133,13 +149,13 @@ final class LadderLensTests: XCTestCase {
         XCTAssertEqual(lens.epithet?.tone, .sun)
         XCTAssertEqual(lens.lineage.map(\.name), ["α", "β", "γ", "δ", "ε", "ζ", "η"])
         XCTAssertEqual(lens.prefixLabel, "Exact P(6)")
-        XCTAssertEqual(lens.prefix, ["125\(g)125 = 5 · 13 · 5 · 5 · 7 · 11", "125\(g)125"])
+        XCTAssertEqual(lens.prefix, ["125\(g)125 = 5 · 5 · 5 · 13 · 7 · 11", "125\(g)125"])
         XCTAssertEqual(lens.travelTitle, "One Helion of travel")
 
         XCTAssertEqual(lens.rows.map(\.label), ["Made of", "Siblings", "Period", "Rate", "Band"])
         XCTAssertEqual(lens.rows[0].pure, ["36ι · 9 θ", "36ι"])
         XCTAssertEqual(lens.rows[1].pure.first, "11 in ζ · 77 in ε · now 1 of 11")
-        XCTAssertEqual(lens.rows[2].pure.first, "36ι · 2\(g)340λ · 58\(g)500ν")
+        XCTAssertEqual(lens.rows[2].pure.first, "36ι · 900λ · 58\(g)500ν")
         XCTAssertEqual(lens.rows[3].pure.first, "1 per 58\(g)500 Blinks")
         XCTAssertEqual(lens.rows[4].pure, ["no band"])
         XCTAssertTrue(lens.rows.allSatisfy(\.earth.isEmpty))
@@ -147,16 +163,19 @@ final class LadderLensTests: XCTestCase {
         // The four thresholds of the running Helion, signed, from the core's spans.
         let ring = try XCTUnwrap(lens.ring)
         XCTAssertEqual(ring.thresholds.map(\.quarter), [.peak, .node, .valley, .end])
-        XCTAssertEqual(ring.thresholds.map(\.span), ["−20ι 21λ", "−11ι 21λ", "−2ι 21λ", "+6ι 43λ"])
+        XCTAssertEqual(ring.thresholds.map(\.span), ["−20ι 8λ", "−11ι 8λ", "−2ι 8λ", "+6ι 16λ"])
         XCTAssertEqual(ring.thresholds.map(\.isNext), [false, false, false, true])
-        // The glyph states of SPEC §4 at the quarters: 4, 8, 12 and 0.
-        XCTAssertEqual(ring.thresholds.map { $0.glyph?.index }, [4, 8, 12, 0])
+        // The quinary states from each threshold on, as the centre's glyph
+        // counts them: M, 2M, 3M and 0 of 48 (M = 12).
+        XCTAssertEqual(ring.thresholds.map(\.glyph.index), [12, 24, 36, 0])
+        XCTAssertEqual(ring.thresholds.map(\.glyph.value), [12, 0, -12, 0])
+        XCTAssertEqual(ring.thresholds.map(\.glyph.dotted), [false, true, false, false])
         XCTAssertTrue(ring.thresholds.allSatisfy { $0.earth == nil })
-        XCTAssertEqual(ring.instrument.live?.odometer.digits, [13, 0])
+        XCTAssertEqual(ring.instrument.live?.glyph.state.index, 39)
         XCTAssertEqual(ring.instrument.beadsLit, 8)
 
         // The seven media as spans of light (design/README.md ruling 2).
-        XCTAssertEqual(lens.media.map(\.span), ["1η", "24ι 1λ", "3.5ν", "2.05ξ", "5.15ο", "1.80ο", "6.15χ"])
+        XCTAssertEqual(lens.media.map(\.span), ["1η", "24ι 26ν", "3.5ν", "2.05ξ", "5.15ο", "1.80ο", "6.15χ"])
         XCTAssertTrue(lens.media.allSatisfy { $0.word == "light" && $0.earth == nil })
         XCTAssertEqual(lens.media.first?.place, 1)
         XCTAssertEqual(lens.media.map(\.place), lens.media.map(\.place).sorted(by: >))
@@ -170,7 +189,7 @@ final class LadderLensTests: XCTestCase {
         XCTAssertEqual(lens.rows[3].earth, ["54.98 µHz"])
         XCTAssertEqual(lens.media.map(\.earth), ["5.453 Tm", "3.638 Tm", "327.4 Mm", "27.28 Mm", "6.239 Mm", "2.183 Mm", "18.19 m"])
         // The Fractonica values are still there: Earth is set beside them.
-        XCTAssertEqual(lens.rows[2].pure.first, "36ι · 2\(g)340λ · 58\(g)500ν")
+        XCTAssertEqual(lens.rows[2].pure.first, "36ι · 900λ · 58\(g)500ν")
 
         // Under the Blink: the band's edges and a device that makes the rung.
         let xi = LensReading.read(clock, at: a, level: try XCTUnwrap(Level(13)), zone: utc)
@@ -198,7 +217,8 @@ final class LadderLensTests: XCTestCase {
             XCTAssertEqual(lens.ring != nil, AppModel.focusRange.contains(level.index), "\(level)")
             if let ring = lens.ring {
                 XCTAssertNotNil(ring.instrument.live)
-                XCTAssertTrue(ring.thresholds.allSatisfy { $0.span != nil && $0.glyph != nil })
+                XCTAssertTrue(ring.thresholds.allSatisfy { $0.span != nil })
+                XCTAssertEqual(ring.thresholds.map(\.glyph.index), [12, 24, 36, 0])
                 XCTAssertEqual(ring.thresholds.filter(\.isNext).count, 1)
             }
             // Outside the catalogue the ring is engraved: no spans, nothing running.
@@ -253,7 +273,7 @@ final class LadderLensTests: XCTestCase {
         let lens = LensReading.read(clock, at: a, level: .helion, zone: utc)
         XCTAssertEqual(LensSpeech.title(lens),
                        "Eta, Helion, rung 7 of 63, depth 7 · level 6 · unit, the unit that locks to the Sun")
-        XCTAssertTrue(LensSpeech.ring(try XCTUnwrap(lens.ring), outOfCatalogue: "").hasSuffix("next End +6ι 43λ, Earth 12:56:12"))
+        XCTAssertTrue(LensSpeech.ring(try XCTUnwrap(lens.ring), outOfCatalogue: "").hasSuffix("next End +6ι 16λ, Earth 12:56:12"))
         XCTAssertEqual(LensSpeech.row(lens.rows[3]), "1 per 58\(g)500 Blinks, Earth 54.98 µHz")
     }
 

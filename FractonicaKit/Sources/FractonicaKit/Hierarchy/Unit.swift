@@ -32,7 +32,7 @@ public enum Unit: Hashable, Sendable, CaseIterable, Comparable {
     /// The level the unit sits on: 0 1 2 3 4 6 8 10 12 (`frc_unit_level`).
     public var level: Level { Level(unchecked: Int(frc_unit_level(raw))) }
 
-    /// Exact length in Blinks: 1 for the Blink, 25 for the Flavon, 58 500 for
+    /// Exact length in Blinks: 1 for the Blink, 65 for the Flavon, 58 500 for
     /// the Helion ... (`frc_unit_blinks`).
     public var blinks: UInt64 { frc_unit_blinks(raw) }
 

@@ -190,8 +190,8 @@ final class TextCoverageTests: XCTestCase {
         assertText(Fractonica.coreVersion, "core version")
         XCTAssertEqual(Fractonica.ascii(""), "")
         // A long text comes out whole (the buffer grows with the input).
-        let long = String(repeating: "ε#5 34η 29ι 21λ 3ν · ", count: 400)
-        XCTAssertEqual(Fractonica.ascii(long), String(repeating: "e#5 34h 29i 21l 3n . ", count: 400))
+        let long = String(repeating: "ε#7 34η 29ι 8λ 8ν · ", count: 400)
+        XCTAssertEqual(Fractonica.ascii(long), String(repeating: "e#7 34h 29i 8l 8n . ", count: 400))
     }
 
     /// Pure mode shows no Earth unit (design/README.md, ruling 11). The pure

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The navigation every screen shares (DESIGN.md §8): the four sigils
+/// The navigation every screen shares (DESIGN.md §8): the sigils, one per screen
 /// (bottom centre on the phone, the left rail on the desktop) and the mode
 /// toggle (top right on the phone, top of the rail on the desktop). Drawn
 /// with the instrument's own line: no bar, no background, no badge.
@@ -65,14 +65,22 @@ struct NavigationChrome: View {
 struct ChromePlaces {
     let layout: LayoutClass
 
-    /// Centre of a screen's sigil.
+    /// Centre of a screen's sigil: the row (phone) or the column (desktop) is
+    /// centred, 74 points apart in the rail as the design spaces its four. On
+    /// the phone the design's 70 holds up to five; six are 62 apart, so that
+    /// the names at the ends (`NOW`, `NUCLIDE`) stay clear of the edges and
+    /// `SEQUENCE` clear of its neighbours.
     func sigil(of screen: Screen) -> CGPoint {
-        let index = CGFloat(Screen.allCases.firstIndex(of: screen) ?? 0)
+        let middle = CGFloat(Screen.allCases.count - 1) / 2
+        let index = CGFloat(Screen.allCases.firstIndex(of: screen) ?? 0) - middle
         switch layout {
-        case .phone: return CGPoint(x: 196.5 + (index - 1.5) * 70, y: 784)
-        case .desktop: return CGPoint(x: 44, y: 400 + (index - 1.5) * 74)
+        case .phone: return CGPoint(x: 196.5 + index * phoneSpacing, y: 784)
+        case .desktop: return CGPoint(x: 44, y: 400 + index * 74)
         }
     }
+
+    /// How far apart the phone's sigils are.
+    var phoneSpacing: CGFloat { Screen.allCases.count > 5 ? 62 : 70 }
 
     /// The sigil's name sits this far under its centre.
     var nameOffset: CGFloat { layout == .desktop ? 24 : 22 }
@@ -80,7 +88,11 @@ struct ChromePlaces {
     func hitFrame(of screen: Screen) -> CGRect {
         let center = sigil(of: screen)
         switch layout {
-        case .phone: return CGRect(x: center.x - 33, y: center.y - 22, width: 66, height: 56)
+        case .phone:
+            // As wide as the spacing leaves (66 for five, 60 for six): still
+            // 44 view points and more on an iPhone SE, drawn at 0.88.
+            let width = min(66, phoneSpacing - 2)
+            return CGRect(x: center.x - width / 2, y: center.y - 22, width: width, height: 56)
         case .desktop: return CGRect(x: center.x - 38, y: center.y - 22, width: 76, height: 58)
         }
     }

@@ -20,7 +20,9 @@ struct InstrumentMetrics: Equatable, Sendable {
     /// Whether this is the large (desktop) instrument: heavier hero line,
     /// larger beads, ticks and letters.
     var isLarge: Bool
-    /// Points per glyph design unit of the centre odometer.
+    /// Points per glyph design unit of the centre: the design's unit of the
+    /// pair of ternary glyphs; the quinary glyph that replaced the pair is
+    /// drawn at this times `GlyphRenderer.quinaryScale`, as tall as the pair.
     var glyphUnit: CGFloat
     /// The limb: radius of the letters, degrees per letter, letters each side.
     var limbRadius: CGFloat

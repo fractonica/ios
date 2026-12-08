@@ -5,7 +5,7 @@ import FractonicaKit
 /// alternating arcs, its ancestors as counter rings outside it (an orrery:
 /// one planet per ring), the Sun's ring, the inner bezel with its graduations
 /// and the four thresholds, the alidade, the point of now, and the focus
-/// level's phase glyphs at the centre.
+/// level's quinary phase glyph at the centre.
 ///
 /// A pure function of a reading: `draw` takes what the core said
 /// (``InstrumentReading``), where things are (``InstrumentGeometry``) and
@@ -14,9 +14,9 @@ import FractonicaKit
 enum InstrumentRenderer {
     /// The in-between states of DESIGN.md §10. `.settled` is a still picture.
     struct Blend: Equatable, Sendable {
-        /// The glyphs shown before the last change, and how far the new ones
-        /// have faded in (0...1).
-        var previousDigits: [Int]?
+        /// The centre's quinary state shown before the last change, and how
+        /// far the new one has faded in (0...1).
+        var previousGlyph: Int?
         var glyph: Double = 1
         /// The threshold that was next before the last crossing, and how far
         /// the light has moved to the new one.
@@ -235,23 +235,27 @@ enum InstrumentRenderer {
 
     // MARK: The centre
 
-    /// The focused level's odometer: two 2-stroke glyphs, with the cycle's
-    /// own name above them.
+    /// The focused level's two-stroke quinary glyph (48 states, in place of
+    /// the pair of ternary glyphs), with the cycle's own name above it.
     private static func drawCentre(
         _ reading: InstrumentReading, geometry: InstrumentGeometry, blend: Blend, in ink: inout Ink
     ) {
         let metrics = geometry.metrics
+        // `unit` is the pair's (DESIGN.md §6: 8.8 on the phone): the glyph is
+        // drawn as tall as the pair was, centred where the pair's row was,
+        // and the name keeps its place above it.
         let unit = geometry.glyphUnit, center = metrics.center
         let glyphCentre = CGPoint(x: center.x, y: center.y + (metrics.showsWords ? unit * 0.4 : 0))
-        if let odometer = reading.live?.odometer {
+        if let glyph = reading.live?.glyph {
             let glow = ink.theme.glow.glyph
-            if let previous = blend.previousDigits, blend.glyph < 1 {
-                let old = previous.compactMap { try? Glyph(index: $0, strokes: odometer.strokes) }
-                GlyphRenderer.drawRow(old, center: glyphCentre, unit: unit, color: ink.palette.lumen,
-                                      glow: glow, opacity: 1 - blend.glyph, snap: true, in: &ink)
+            let quinaryUnit = unit * GlyphRenderer.quinaryScale
+            if let previous = blend.previousGlyph, blend.glyph < 1 {
+                GlyphRenderer.drawQuinary(ShimCoreGaps.quinaryState(index: previous, strokes: glyph.strokes),
+                                          center: glyphCentre, unit: quinaryUnit, color: ink.palette.lumen,
+                                          glow: glow, opacity: 1 - blend.glyph, snap: true, in: &ink)
             }
-            GlyphRenderer.drawRow(odometer.glyphs, center: glyphCentre, unit: unit, color: ink.palette.lumen,
-                                  glow: glow, opacity: blend.glyph, snap: true, in: &ink)
+            GlyphRenderer.drawQuinary(glyph.state, center: glyphCentre, unit: quinaryUnit, color: ink.palette.lumen,
+                                      glow: glow, opacity: blend.glyph, snap: true, in: &ink)
         }
         if metrics.showsWords {
             ink.text(reading.title, at: CGPoint(x: center.x, y: center.y - unit * 5.05),

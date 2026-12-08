@@ -2,7 +2,7 @@ import XCTest
 
 /// Drives the running app as a person would, at SPEC vector A with time
 /// frozen: reads NOW, turns the limb, toggles the mode, opens each screen,
-/// scrubs the wave and returns to the present.
+/// scrubs the wave, turns the sequence and returns to the present.
 ///
 /// The elements are found by accessibility identifier (never shown or
 /// spoken); what is asserted is what assistive technology would say, so the
@@ -26,8 +26,10 @@ final class InstrumentTourUITests: XCTestCase {
         // NOW, pure: the date of vector A and nothing of Earth.
         let date = element("now.date")
         XCTAssertTrue(date.waitForExistence(timeout: 15))
-        XCTAssertTrue(spoken(date).contains("Delta Trifracton End"), spoken(date))
-        XCTAssertTrue(spoken(date).contains("34η 29ι 21λ 3ν"), spoken(date))
+        XCTAssertTrue(spoken(date).contains("Delta Difracton Node"), spoken(date))
+        XCTAssertTrue(spoken(date).contains("34η 29ι 8λ 8ν"), spoken(date))
+        // The running Helion's name at the top, with what it means.
+        XCTAssertEqual(spoken(element("now.helion")), "Jesse, gift")
         XCTAssertFalse(spoken(date).contains("2026"), spoken(date))
         XCTAssertEqual(spoken(element("mode")), "Pure")
 
@@ -57,19 +59,43 @@ final class InstrumentTourUITests: XCTestCase {
         // Scrub the wave: the cursor leaves the present, and NOW returns it.
         let nowMark = element("wave.now")
         XCTAssertEqual(nowMark.label, "Now")
-        XCTAssertTrue(spoken(element("wave.moment")).contains("34η 29ι 21λ 3ν"), spoken(element("wave.moment")))
+        XCTAssertTrue(spoken(element("wave.moment")).contains("34η 29ι 8λ 8ν"), spoken(element("wave.moment")))
         drag(element("wave.track"), by: CGVector(dx: -120, dy: 0))
         XCTAssertTrue(wait { nowMark.label == "Return to now" }, "the wave did not scrub")
-        XCTAssertFalse(spoken(element("wave.moment")).contains("34η 29ι 21λ 3ν"))
+        XCTAssertFalse(spoken(element("wave.moment")).contains("34η 29ι 8λ 8ν"))
         attach("wave-scrubbed")
         nowMark.tap()
         XCTAssertTrue(wait { nowMark.label == "Now" }, "NOW did not return to the present")
-        XCTAssertTrue(wait { self.spoken(self.element("wave.moment")).contains("34η 29ι 21λ 3ν") })
+        XCTAssertTrue(wait { self.spoken(self.element("wave.moment")).contains("34η 29ι 8λ 8ν") })
+
+        // SEQUENCE opens on the running Helion; dragging the wheel up turns it on.
+        element("sigil.sequence").tap()
+        let entry = element("sequence.entry")
+        XCTAssertTrue(entry.waitForExistence(timeout: 5), "sequence did not open")
+        XCTAssertTrue(spoken(entry).hasPrefix("34η, Jesse, gift, 1 of 11, ζ 4 of 7, Now"), spoken(entry))
+        XCTAssertFalse(spoken(entry).contains("Earth"), spoken(entry))
+        attach("sequence")
+        drag(entry, by: CGVector(dx: 0, dy: -120))
+        XCTAssertTrue(wait { !self.spoken(entry).contains("Jesse") }, "the sequence did not turn: \(spoken(entry))")
+        attach("sequence-turned")
+
+        // NUCLIDE shows the flower at the moment shown (ε#7, the seventh of
+        // the Delta's 13 Nuclides; the fourth ζ clears); a line of the
+        // reading picks the period whose phase the glyph shows.
+        element("sigil.nuclide").tap()
+        let figure = element("nuclide.figure")
+        XCTAssertTrue(figure.waitForExistence(timeout: 5), "nuclide did not open")
+        XCTAssertEqual(spoken(figure), "ε 7 of 13, ζ 4 of 7, η 1 of 11, θ 8 of 9, ι 2 of 4, Clearing")
+        let phase = element("nuclide.phase")
+        XCTAssertTrue(spoken(phase).hasPrefix("ε 13, "), spoken(phase))
+        element("nuclide.period.1").tap()
+        XCTAssertTrue(wait { self.spoken(self.element("nuclide.phase")).hasPrefix("ζ 7, ") }, spoken(phase))
+        attach("nuclide")
 
         // And back to NOW.
         element("sigil.now").tap()
         XCTAssertTrue(date.waitForExistence(timeout: 5))
-        XCTAssertTrue(spoken(date).contains("34η 29ι 21λ 3ν"), spoken(date))
+        XCTAssertTrue(spoken(date).contains("34η 29ι 8λ 8ν"), spoken(date))
     }
 
     /// The whole mode control toggles: the word (PURE / EARTH) and the ring
@@ -114,12 +140,13 @@ final class InstrumentTourUITests: XCTestCase {
         let date = element("now.date")
         XCTAssertTrue(date.waitForExistence(timeout: 15))
         XCTAssertTrue(wait { self.app.frame.width > self.app.frame.height }, "the app did not turn")
-        XCTAssertTrue(spoken(date).contains("34η 29ι 21λ 3ν"), spoken(date))
+        XCTAssertTrue(spoken(date).contains("34η 29ι 8λ 8ν"), spoken(date))
         attach("ipad-landscape-now-pure")
         element("mode").tap()
         XCTAssertTrue(wait { self.spoken(date).contains("THU 8 OCT 2026") }, spoken(date))
         attach("ipad-landscape-now-earth")
-        for (screen, mark) in [("ladder", "ladder.rung"), ("lens", "lens.title"), ("wave", "wave.moment")] {
+        for (screen, mark) in [("ladder", "ladder.rung"), ("lens", "lens.title"), ("wave", "wave.moment"),
+                               ("sequence", "sequence.entry"), ("nuclide", "nuclide.figure")] {
             element("sigil.\(screen)").tap()
             XCTAssertTrue(element(mark).waitForExistence(timeout: 5), "\(screen) did not open")
             attach("ipad-landscape-\(screen)-earth")

@@ -10,13 +10,13 @@ import CFractonica
 //   a count                       Fractonica.count(58500)          "58 500"
 //   a cycle counted in a unit     Level.helion.countText(in: .blink)  "58 500ν"
 //   a rate in cycles per Blink    level.rateText(digits: 4)        "1.420 × 10¹⁴ pB"
-//   a length as a span of light   level.lightSpanText(.bounded)    "24ι 1λ light"
+//   a length as a span of light   level.lightSpanText(.bounded)    "24ι 26ν light"
 //   the word "light" alone        Fractonica.lightWord             "light"
 //   a signed count                Fractonica.count(signed: -3)     "−3"
 //   what a cycle is made of       Level.helion.childrenText        "9 θ"
 //   how many in the parent        Level.helion.inParentText        "11 in ζ"
 //   a unit in the next unit       Unit.helion.inParentText         "77 in ε"
-//   P with its factors            Level.helion.prefixFactorsText   "125 125 = 5 · 13 · 5 · 5 · 7 · 11"
+//   P with its factors            Level.helion.prefixFactorsText   "125 125 = 5 · 5 · 5 · 13 · 7 · 11"
 //   a cycle among its siblings    cycle.placeText (Clock/Cycle.swift)  "8 of 9"
 //   what a level is               LevelKind.text (Hierarchy/Level.swift)  "between"
 
@@ -70,7 +70,7 @@ extension Level {
     }
 
     /// P(level) and the factors that make it (`frc_format_prefix_factors`):
-    /// `"125 125 = 5 · 13 · 5 · 5 · 7 · 11"` for the Helion, `"5 = 5"` for
+    /// `"125 125 = 5 · 5 · 5 · 13 · 7 · 11"` for the Helion, `"5 = 5"` for
     /// Beta, `"1"` for Alpha. Every level is written in full (level 62 is a
     /// 52-digit prefix and 62 factors: `FRC_PREFIX_FACTORS_SIZE` bytes).
     public var prefixFactorsText: String {
@@ -81,7 +81,7 @@ extension Level {
     /// every level (`frc_format_level_rate`).
     ///
     /// - Down to the Blink it is the text of ``BlinkRate/text``: `"1 pB"`,
-    ///   `"1 per 5 Blinks"` (μ), `"1 per 25 Blinks"` (the Flavon),
+    ///   `"1 per 13 Blinks"` (μ), `"1 per 65 Blinks"` (the Flavon),
     ///   `"1 per 58 500 Blinks"` (the Helion; design ruling 3).
     /// - Finer than the Blink the rate is a whole number: `"7 pB"`,
     ///   `"2 772 pB"`, and in full for ζ1 `"142 033 641 750 000 pB"`.
@@ -98,7 +98,7 @@ extension Level {
     /// A LENGTH said without metres: the span light in vacuum needs to cover
     /// the distance a wave in `medium` covers in one period of this level
     /// (`frc_format_light_span`). One Helion in the seven media reads `"1η"`,
-    /// `"24ι 1λ"`, `"3.5ν"`, `"2.05ξ"`, `"5.15ο"`, `"1.80ο"`, `"6.15χ"`.
+    /// `"24ι 26ν"`, `"3.5ν"`, `"2.05ξ"`, `"5.15ο"`, `"1.80ο"`, `"6.15χ"`.
     /// From one Blink up it is a span; below, a count of the largest rung
     /// that fits with three significant digits.
     /// - Parameter withWord: appends `" light"`: `"1η light"`.
@@ -117,7 +117,7 @@ extension Level {
 extension Unit {
     /// How many of this unit make the next coarser unit, with that unit's
     /// symbol (`frc_format_unit_in_parent`): the Helion is `"77 in ε"`
-    /// (where its parent LEVEL ζ holds 11), the Blink `"25 in λ"`. `nil` for
+    /// (where its parent LEVEL ζ holds 11), the Blink `"65 in λ"`. `nil` for
     /// Alpha, which has no coarser unit.
     public var inParentText: String? {
         try? CoreText.make { frc_format_unit_in_parent(raw, $0, $1) }

@@ -3,8 +3,9 @@ import FractonicaKit
 
 /// The lens's ring (DESIGN.md §7 "Lens", §6): the inspected rung's running
 /// cycle at R 54 with two nested levels, its beads, the point of now and its
-/// two glyphs, and around it the four thresholds, each with the glyph state
-/// the cycle reaches there and how far away it is.
+/// two-stroke quinary glyph (48 states, in place of the pair of ternary
+/// glyphs), and around it the four thresholds, each with the quinary state
+/// the cycle shows from there on and how far away it is.
 ///
 /// Only a rung the instrument can show has a live ring (levels 0...13,
 /// design/README.md ruling 9). A deeper rung gets its seal in the same
@@ -43,11 +44,12 @@ enum LensRing {
         if reading.live != nil, let point = nest.nowPoint {
             Marks.nowPoint(at: point, radius: 2.2 * scale, in: &ink)
         }
-        if let odometer = reading.live?.odometer {
-            // The design sets these glyphs at 3.5 pt per unit in a ring of 54.
-            GlyphRenderer.drawRow(odometer.glyphs, center: CGPoint(x: center.x, y: center.y + 1),
-                                  unit: geometry.glyphUnit * 0.754, color: palette.lumen,
-                                  glow: theme.glow.glyph * 0.85, in: &ink)
+        if let glyph = reading.live?.glyph {
+            // The design sets the pair at 3.5 pt per unit in a ring of 54; the
+            // quinary glyph stands as tall as the pair did, where it stood.
+            GlyphRenderer.drawQuinary(glyph.state, center: CGPoint(x: center.x, y: center.y + 1),
+                                      unit: geometry.glyphUnit * 0.754 * GlyphRenderer.quinaryScale,
+                                      color: palette.lumen, glow: theme.glow.glyph * 0.85, in: &ink)
         }
 
         for row in ring.thresholds {
@@ -55,7 +57,7 @@ enum LensRing {
         }
     }
 
-    /// One threshold: its tick, the glyph state reached there, its name and
+    /// One threshold: its tick, the quinary state from there on, its name and
     /// its distance from the moment shown (Earth mode adds when it falls).
     private static func drawThreshold(
         _ row: LensReading.ThresholdRow, layout: LensLayout, tickRadius: CGFloat, earth: Double, in ink: inout Ink
@@ -81,9 +83,9 @@ enum LensRing {
         case .end: glyphCentre = CGPoint(x: center.x - 24 * k, y: center.y - tickRadius - 18 * k)
         case .node: glyphCentre = CGPoint(x: center.x - 24 * k, y: center.y + tickRadius + 22 * k)
         }
-        if let glyph = row.glyph {
-            GlyphRenderer.draw(glyph, center: glyphCentre, unit: layout.thresholdGlyphUnit, color: color, in: &ink)
-        }
+        // As tall as the two-stroke ternary glyph that stood there.
+        GlyphRenderer.drawQuinary(row.glyph, center: glyphCentre,
+                                  unit: layout.thresholdGlyphUnit * GlyphRenderer.quinaryScale, color: color, in: &ink)
 
         let wordStyle = theme.engraved(layout.thresholdWordSize, color)
         let valueStyle = theme.value(layout.thresholdValueSize, weight: .regular,

@@ -6,16 +6,19 @@ import FractonicaKit
 ///
 /// What is visible and changes on its own:
 /// - the reading's finest term, the Blink count: the running Blink's end;
-/// - the centre odometer of the focus and the odometer of the level under it
-///   (the desktop's period pair): their `nextChange`;
-/// - the Sun's three glyphs: the sync odometer's `nextChange`;
+/// - the centre's quinary glyph of the focus and the glyph of the level
+///   under it (the desktop's period pair): their next change
+///   (`ShimCoreGaps.quinaryGlyph`, the core's instant of the next state's
+///   phase);
+/// - the Sun's two quinary glyphs: their `nextChange`
+///   (`ShimCoreGaps.quinarySyncOdometer`);
 /// - the countdowns to the next thresholds (NOW, the lens, WAVE's list) and
 ///   to the Sun's next quarter: when each text next changes, from the core
 ///   (`frc_span_next_change`), for the levels around the focus that the
 ///   screens list;
 /// - the signed spans that cross zero: the four thresholds of the moving
 ///   level's running cycle (the lens lists them, the past ones as elapsed
-///   spans, `−20ι 21λ`) and the cursor's offset from now (the NOW mark,
+///   spans, `−20ι 8λ`) and the cursor's offset from now (the NOW mark,
 ///   `+3η 12ι`). Before its instant such a span shrinks
 ///   (`frc_span_next_change`); from it on it grows
 ///   (`frc_span_next_change_since`);
@@ -49,11 +52,11 @@ enum ClockSchedule {
         }
         var candidates: [Instant?] = [
             try? clock.cycle(.blink, at: now).end,
-            try? clock.odometer(focus, at: now).nextChange,
-            try? clock.syncOdometer(at: now).nextChange,
+            (try? ShimCoreGaps.quinaryGlyph(clock, focus, at: now))?.nextChange,
+            (try? ShimCoreGaps.quinarySyncOdometer(clock, at: now))?.nextChange,
         ]
         if let child = focus.child {
-            candidates.append(try? clock.odometer(child, at: now).nextChange)
+            candidates.append((try? ShimCoreGaps.quinaryGlyph(clock, child, at: now))?.nextChange)
         }
         // The countdowns: the levels WAVE lists (two finer, the focus, four
         // coarser; NOW's are among them) and the Sun's next quarter.

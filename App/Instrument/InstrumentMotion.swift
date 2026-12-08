@@ -60,16 +60,17 @@ struct FadeClock: Equatable {
 }
 
 /// What can change in steps on the instrument, and so cross-fades instead of
-/// jumping: the centre glyphs, the next threshold, the count of lit beads.
+/// jumping: the centre glyph, the next threshold, the count of lit beads.
 struct InstrumentSteps: Equatable {
     var focus: Level
-    var digits: [Int]
+    /// The centre's quinary state, 0..<48; `nil` outside the catalogue.
+    var glyph: Int?
     var quarter: Quarter?
     var beads: Int
 
     init(_ reading: InstrumentReading) {
         focus = reading.focus
-        digits = reading.live?.odometer.digits ?? []
+        glyph = reading.live?.glyph.state.index
         quarter = reading.live?.cycle.quarter
         beads = reading.beadsLit
     }

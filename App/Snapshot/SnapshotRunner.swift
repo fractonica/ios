@@ -8,7 +8,7 @@ import FractonicaKit
 /// exits (Tools/snapshot.sh). The pictures are what the app draws: the same
 /// `RootView`, the same model, rendered by `ImageRenderer`.
 ///
-///     <screen>-<layout>-<mode>.png           now | ladder | lens | wave × phone | desktop × pure | earth
+///     <screen>-<layout>-<mode>.png           now | ladder | lens | wave | sequence | nuclide × phone | desktop × pure | earth
 ///     now-phone-pure-focus<L>.png            the focus sweep, L = 0 3 5 6 7 9 12 13
 ///     ladder-<layout>-<mode>-rung<L>.png     the wheel at the top, the Helion, ζ1 and the bottom: L = 0 6 29 62
 ///     lens-<layout>-<mode>-rung<L>.png       the lens on L = 0 6 12 13 29 30 62
@@ -16,7 +16,7 @@ import FractonicaKit
 ///     wave-<layout>-<mode>-scrubbed.png      the cursor away from now: the offset on the NOW mark
 ///     <screen>-<layout>-<mode>-scrubbed.png  now, ladder and lens showing that same scrubbed moment
 ///
-/// With `--size <W>x<H>` the set is instead the four screens in both modes at
+/// With `--size <W>x<H>` the set is instead every screen in both modes at
 /// that view size (`<screen>-<W>x<H>-<mode>.png`, at 2x): how the design fits
 /// a window or a device of another shape.
 ///

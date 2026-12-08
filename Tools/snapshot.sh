@@ -6,7 +6,7 @@
 #   Tools/snapshot.sh out/dir --t 1700000000 --theme basalt     extra launch arguments
 #
 # The app is started with --snapshot <dir>: it draws nothing on screen, writes
-#   <screen>-<layout>-<mode>.png     now | ladder | lens | wave  x  phone | desktop  x  pure | earth
+#   <screen>-<layout>-<mode>.png     now | ladder | lens | wave | sequence | nuclide  x  phone | desktop  x  pure | earth
 #   now-phone-pure-focus<L>.png      L = 0 3 5 6 7 9 12 13
 #   ladder-<layout>-<mode>-rung<L>.png   L = 0 6 29 62 (top, the Helion, zeta-1, bottom)
 #   lens-<layout>-<mode>-rung<L>.png     L = 0 6 12 13 29 30 62

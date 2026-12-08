@@ -10,13 +10,28 @@ import FractonicaKit
 /// fade in and the blocks slide the few points the design moves them
 /// (date words 534 → 528, reading 580 → 570 …).
 enum NowPhoneRenderer {
-    static func draw(_ reading: NowReading, earthLines: NowEarth?, earth: Double, in ink: inout Ink) {
+    /// - Parameter top: the design height at the view's top edge: 0 where
+    ///   the design's top band is on screen, up to 59 where the view gives
+    ///   it back (a window or a snapshot with no status bar).
+    static func draw(_ reading: NowReading, earthLines: NowEarth?, earth: Double, top: CGFloat = 0,
+                     in ink: inout Ink) {
         let palette = ink.palette, theme = ink.theme
         let centreX: CGFloat = 196.5
         let e = CGFloat(earth)
 
         NowPieces.pentadMark(reading, center: CGPoint(x: 31, y: 82), words: reading.pentad?.name ?? "",
                              wordsX: 50, wordSize: 8, baseline: 84.6, in: &ink)
+        // The running Helion's name at the top, between the Pentad and the
+        // mode, with what it means under it on the Pentad's line: the band
+        // above the outermost ring (α at r 186.3, its top at y 90.7). Where
+        // the design's top band is not on screen the name is set smaller, to
+        // stay below the view's edge.
+        if let live = reading.live {
+            let roomy = top < 50
+            NowPieces.helionTitle(live, at: CGPoint(x: centreX, y: roomy ? 74.5 : 77.5), anchor: .middle,
+                                  nameSize: roomy ? 24 : 19, width: 140, meaningSize: roomy ? 6.5 : 6.2,
+                                  meaningGap: roomy ? 12 : 10, in: &ink)
+        }
 
         let wordsY = 534 - 6 * e
         let readingY = wordsY + 46 - 4 * e
@@ -37,7 +52,7 @@ enum NowPhoneRenderer {
                      theme.engraved(9.5, palette.ash, tracking: theme.type.dateTracking), anchor: .middle)
         }
         NowPieces.readingLine(live.terms, at: CGPoint(x: centreX, y: readingY), anchor: .middle,
-                              size: 38, trail: 19, gap: 12, trailGap: 6, in: &ink)
+                              size: 38, trail: 19, gap: 12, trailGap: 6, width: 393 - 2 * 20, in: &ink)
         if let earthLines, earth > 0 {
             ink.text(Ink.earth(earthLines.dateLine), at: CGPoint(x: centreX, y: readingY + 22),
                      theme.earthText(11.5, tracking: 0.04), anchor: .middle, opacity: earth)

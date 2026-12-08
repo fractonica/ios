@@ -24,20 +24,20 @@ final class WaveTests: XCTestCase {
         XCTAssertEqual(wave.title, "Helion wave")
         XCTAssertEqual(wave.madeOf, "9 θ · 36ι")
         let live = try XCTUnwrap(wave.live)
-        XCTAssertEqual(live.terms.map(\.text), ["α#6", "β#4", "γ#9", "δ#3", "ε#5", "34η", "29ι", "21λ", "3ν"])
+        XCTAssertEqual(live.terms.map(\.text), ["α#6", "β#4", "γ#4", "δ#2", "ε#7", "34η", "29ι", "8λ", "8ν"])
         XCTAssertEqual(live.terms.map(\.unit), Unit.allCases)
         // The Helion under the hairline and its neighbours, named by the core.
         XCTAssertEqual(live.laps.map(\.offset), [-1, 0, 1])
         XCTAssertEqual(live.laps.map(\.name), ["33η", "34η", "35η"])
         XCTAssertEqual(live.nested.map(\.level.index), [7, 8])
         XCTAssertEqual(live.next.quarter, .end)
-        XCTAssertEqual(live.nextSpan, "6ι 43λ")
+        XCTAssertEqual(live.nextSpan, "6ι 16λ")
         XCTAssertEqual(live.points.end, live.next.instant)
 
         // The Sun's lane: sync 4820, the 7th Helion of 19, Pentad II.
         let sun = try XCTUnwrap(live.sun)
         XCTAssertEqual(sun.number, "4\(g)820")
-        XCTAssertEqual(sun.drift, "−6\u{202F}235λ") // whole Flavons, as NOW (was "−2η 23ι")
+        XCTAssertEqual(sun.drift, "−2\u{202F}398λ") // whole Flavons, as NOW (was "−2η 23ι")
         XCTAssertEqual(sun.slot, 6)
         XCTAssertEqual(sun.pentads.map(\.start), [0, 5, 10, 15])
         XCTAssertEqual(sun.pentads.map(\.helions), [5, 5, 5, 4])
@@ -50,9 +50,12 @@ final class WaveTests: XCTestCase {
         XCTAssertEqual(live.upcoming.count, 8)
         XCTAssertEqual(live.upcoming.map { $0.level?.name ?? "sun" }, ["ι", "θ", "η", "ζ", "sun", "ε", "δ", "γ"])
         XCTAssertEqual(live.upcoming.map(\.span),
-                       ["11λ 9ν", "43λ 21ν", "6ι 43λ", "1η 33ι", "2η 24ι", "4η 24ι", "43η 6ι", "4ε 23η"])
+                       ["4λ 24ν", "16λ 56ν", "6ι 16λ", "1η 33ι", "2η 24ι", "4η 24ι", "4η 24ι", "1δ 4η"])
+        // δ's Node is ε's: A is in the seventh of the Delta's 13 Nuclides,
+        // whose middle is the Delta's (SPEC 3.0.0).
         XCTAssertEqual(live.upcoming.map(\.threshold.quarter),
-                       [.node, .node, .end, .peak, .node, .node, .end, .valley])
+                       [.node, .node, .end, .peak, .node, .node, .node, .node])
+        XCTAssertEqual(live.upcoming[5].threshold.instant, live.upcoming[6].threshold.instant)
     }
 
     func testWaveForEveryFocusAndOutsideTheCatalogue() throws {
@@ -85,11 +88,13 @@ final class WaveTests: XCTestCase {
         XCTAssertEqual([fields.weekday, fields.day, fields.month, fields.year, fields.hour, fields.minute,
                         fields.second, fields.zone], ["THU", "8", "OCT", "2026", "12", "00", "00", "UTC"])
         XCTAssertEqual(earth.dateLine, "THU 8 OCT 2026 · 12:00:00 UTC")
-        // The design's figures (screen5_greg.png).
+        // The design's figures (screen5_greg.png), but for the list's last
+        // two: δ and γ moved with SPEC 3.0.0 (the design has `17 OCT 14:11`
+        // and `17 DEC 09:05`); δ's Node is now ε's, γ's is the next May.
         XCTAssertEqual(earth.sunQuarters, ["8 OCT 01:34", "9 OCT 01:34", "10 OCT 01:34", "11 OCT 01:34"])
         XCTAssertEqual(earth.waveQuarters, ["09:08:51", "10:24:38", "11:40:25", "12:56:12"])
         XCTAssertEqual(earth.upcoming, ["12:01:28", "12:05:41", "12:56:12", "21:46:43", "9 OCT 01:34",
-                                        "9 OCT 11:40", "17 OCT 14:11", "17 DEC 09:05"])
+                                        "9 OCT 11:40", "9 OCT 11:40", "8 MAY 05:12"])
         // In another zone the fields move and the zone is named once.
         let paris = try XCTUnwrap(TimeZone(identifier: "Europe/Paris"))
         let local = try XCTUnwrap(WaveEarth.read(wave, clock: clock, at: a, zone: paris).fields)
@@ -203,9 +208,10 @@ final class WaveTests: XCTestCase {
         let step = { (unit: FractonicaKit.Unit, n: Int) in
             WaveStepping.instant(self.clock, from: self.a, field: .unit(unit), by: n, zone: nil)
         }
-        XCTAssertEqual(try stamp(step(.helion, 1)), "α#6 β#4 γ#9 δ#3 ε#5 35η 29ι 21λ 3ν")
-        XCTAssertEqual(try stamp(step(.preon, -1)), "α#6 β#4 γ#9 δ#3 ε#5 34η 28ι 21λ 3ν")
-        XCTAssertEqual(try stamp(step(.blink, 22)), "α#6 β#4 γ#9 δ#3 ε#5 34η 29ι 22λ 0ν")
+        XCTAssertEqual(try stamp(step(.helion, 1)), "α#6 β#4 γ#4 δ#2 ε#7 35η 29ι 8λ 8ν")
+        XCTAssertEqual(try stamp(step(.preon, -1)), "α#6 β#4 γ#4 δ#2 ε#7 34η 28ι 8λ 8ν")
+        // 57 Blinks from 8ν fill the Flavon's 65: the next Flavon's first.
+        XCTAssertEqual(try stamp(step(.blink, 57)), "α#6 β#4 γ#4 δ#2 ε#7 34η 29ι 9λ 0ν")
         // Beyond the catalogue a tumbler does not move.
         XCTAssertNil(step(.alpha, 40))
         XCTAssertNil(WaveStepping.instant(clock, from: clock.first, field: .unit(.blink), by: -1, zone: nil))
@@ -214,7 +220,7 @@ final class WaveTests: XCTestCase {
         XCTAssertEqual(StampGhosts.read(clock, at: a, field: .unit(.preon), zone: nil),
                        StampGhosts(above: "28ι", below: "30ι"))
         XCTAssertEqual(StampGhosts.read(clock, at: a, field: .unit(.nuclide), zone: nil),
-                       StampGhosts(above: "ε#4", below: "ε#1"))
+                       StampGhosts(above: "ε#6", below: "ε#8"))
         XCTAssertEqual(StampGhosts.read(clock, at: clock.first, field: .unit(.alpha), zone: nil).above, nil)
 
         // Earth fields step by the calendar, and only with a zone.
@@ -237,14 +243,16 @@ final class WaveTests: XCTestCase {
             GoTo.resolve(text, clock: clock, at: a, earthZone: zone)
         }
         // Everything the core writes, and its ASCII shorthand.
-        XCTAssertEqual(go("α#6 β#4 γ#9 δ#3 ε#5 34η 29ι 21λ 3ν"), .moment(blink))
-        XCTAssertEqual(go("  a#6 b#4 g#9 d#3 e#5 34h 29i 21l 3n "), .moment(blink))
+        XCTAssertEqual(go("α#6 β#4 γ#4 δ#2 ε#7 34η 29ι 8λ 8ν"), .moment(blink))
+        XCTAssertEqual(go("  a#6 b#4 g#4 d#2 e#7 34h 29i 8l 8n "), .moment(blink))
+        // A stamp of SPEC 2.x (γ#9 of 13, 21λ of 65) is no date of SPEC 3.0.0.
+        XCTAssertEqual(go("α#6 β#4 γ#9 δ#3 ε#5 34η 29ι 21λ 3ν"), .unreadable)
         XCTAssertEqual(go(try clock.date(at: a).text(.full)), .moment(blink))
         // A short form takes its coarse parts from the moment shown; parts
         // left out at the fine end are the start.
-        let helion35 = try clock.instant(of: FractonicaDate(alpha: 6, beta: 4, gamma: 9, delta: 3, epsilon: 5, eta: 35))
-        XCTAssertEqual(go("ε#5 35η"), .moment(helion35))
-        XCTAssertEqual(go("δ#3 ε#5 35η"), .moment(helion35))
+        let helion35 = try clock.instant(of: FractonicaDate(alpha: 6, beta: 4, gamma: 4, delta: 2, epsilon: 7, eta: 35))
+        XCTAssertEqual(go("ε#7 35η"), .moment(helion35))
+        XCTAssertEqual(go("δ#2 ε#7 35η"), .moment(helion35))
         // Beyond the catalogue it clamps and says so.
         XCTAssertEqual(go("α#19 β#1 γ#1 δ#1 ε#1"), .outOfCatalogue(clock.last))
         XCTAssertEqual(go("not a moment"), .unreadable)
@@ -283,11 +291,11 @@ final class WaveTests: XCTestCase {
         // Stepping a tumbler moves the cursor every screen reads.
         model.step(.unit(.helion), by: 1)
         XCTAssertFalse(model.isAtNow)
-        XCTAssertEqual(try model.clock.date(at: model.instant).stamp, "α#6 β#4 γ#9 δ#3 ε#5 35η 29ι 21λ 3ν")
+        XCTAssertEqual(try model.clock.date(at: model.instant).stamp, "α#6 β#4 γ#4 δ#2 ε#7 35η 29ι 8λ 8ν")
         XCTAssertEqual(InstrumentReading.read(model.clock, at: model.instant, focus: model.focus).live?.cycle.shortName,
                        "35η")
         model.stepStamp(by: -1)
-        XCTAssertEqual(try model.clock.date(at: model.instant).nu, 2)
+        XCTAssertEqual(try model.clock.date(at: model.instant).nu, 7)
         // An Earth field is not stepped in pure mode.
         let before = model.instant
         model.step(.earth(.day), by: 1)

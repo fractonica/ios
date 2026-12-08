@@ -12,7 +12,7 @@ enum WaveSpeech {
         "Earth \(text)"
     }
 
-    /// The wave: `34η, End in 6ι 43λ` (+ `, Earth 12:56:12`).
+    /// The wave: `34η, End in 6ι 16λ` (+ `, Earth 12:56:12`).
     static func wave(_ reading: WaveReading, earth: WaveEarth?) -> String {
         guard let live = reading.live else { return reading.outOfCatalogue }
         // At the catalogue's closing instant nothing comes next.

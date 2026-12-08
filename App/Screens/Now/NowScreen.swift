@@ -37,12 +37,15 @@ private struct NowPanel: View {
     var body: some View {
         let instant = model.instant, zone = model.timeZone, layout = space.layout
         let reading = NowReading.read(model.clock, at: instant, focus: model.focus)
+        // Where the view's top edge falls in the design (the phone's name
+        // block is set smaller where the design's top band is off screen).
+        let top = max(0, -space.origin.y / space.scale)
         ZStack {
             MotionCanvas(value: model.mode == .earth ? 1.0 : 0.0) { ink, earth in
                 // The Earth lines exist only while Earth mode is on screen.
                 let lines = earth > 0 ? NowEarth.read(reading, at: instant, zone: zone) : nil
                 switch layout {
-                case .phone: NowPhoneRenderer.draw(reading, earthLines: lines, earth: earth, in: &ink)
+                case .phone: NowPhoneRenderer.draw(reading, earthLines: lines, earth: earth, top: top, in: &ink)
                 case .desktop: NowDesktopRenderer.draw(reading, earthLines: lines, earth: earth, in: &ink)
                 }
             }
@@ -54,14 +57,24 @@ private struct NowPanel: View {
 
     // MARK: Accessibility
 
-    /// One element per block: the Pentad, the date and reading, each
-    /// countdown, the Sun. In pure mode no Earth line is built or spoken.
+    /// One element per block: the Helion's name, the Pentad, the date and
+    /// reading, each countdown, the Sun. In pure mode no Earth line is built
+    /// or spoken.
     private func spokenElements(_ reading: NowReading) -> some View {
         let earth = model.mode == .earth ? NowEarth.read(reading, at: model.instant, zone: model.timeZone) : nil
         let zone: TimeZone? = model.mode == .earth ? model.timeZone : nil
         let frames = NowSpokenFrames(layout: space.layout, earth: model.mode == .earth)
         let countdowns = Array((reading.live?.countdowns ?? []).prefix(2).enumerated())
         return ZStack {
+            if let live = reading.live, !live.helionName.isEmpty {
+                // `Helion`: `Jesse, gift`.
+                Color.clear
+                    .accessibilityElement()
+                    .accessibilityLabel(FractonicaKit.Unit.helion.name)
+                    .accessibilityIdentifier("now.helion")
+                    .accessibilityValue([live.helionName, live.helionMeaning].filter { !$0.isEmpty }.joined(separator: ", "))
+                    .designFrame(frames.helion)
+            }
             Color.clear
                 .accessibilityElement()
                 .accessibilityLabel("Pentad")
@@ -115,6 +128,7 @@ private struct NowPanel: View {
 /// Where the blocks of the NOW panel are, for the accessibility elements
 /// (design coordinates; the same blocks the renderers draw).
 private struct NowSpokenFrames {
+    let helion: CGRect
     let pentad: CGRect
     let date: CGRect
     let countdowns: [CGRect]
@@ -124,6 +138,7 @@ private struct NowSpokenFrames {
         switch layout {
         case .phone:
             let shift: CGFloat = earth ? 6 : 0
+            helion = CGRect(x: 150, y: 52, width: 140, height: 40)
             pentad = CGRect(x: 18, y: 68, width: 130, height: 28)
             date = CGRect(x: 20, y: 520 - shift, width: 353, height: 70 + 2 * shift)
             countdowns = [
@@ -134,6 +149,7 @@ private struct NowSpokenFrames {
         case .desktop:
             let shift: CGFloat = earth ? 26 : 0
             let x = NowDesktopRenderer.left, width = NowDesktopRenderer.right - NowDesktopRenderer.left
+            helion = CGRect(x: x, y: 14, width: width, height: 58)
             pentad = CGRect(x: x, y: 76, width: width, height: 26)
             date = CGRect(x: x, y: 112, width: width, height: 196 + shift)
             countdowns = [

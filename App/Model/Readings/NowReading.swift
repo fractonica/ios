@@ -18,8 +18,15 @@ struct NowReading: Equatable, Sendable {
         let date: FractonicaDate
         /// The four major periods, Alpha first.
         let majors: [Major]
-        /// The minor terms of the stamp: `ε#5`, `34η`, `29ι`, `21λ`, `3ν`.
+        /// The minor terms of the stamp: `ε#7`, `34η`, `29ι`, `8λ`, `8ν`.
         let terms: [String]
+        /// The running Helion's name (SPEC §15.7), set large at the top of
+        /// NOW: `Jesse` in `34η`; in `77η`, which closes the circle of
+        /// names, `YHWH` in place of the core's `Jesus` (as SEQUENCE).
+        let helionName: String
+        /// What the name means in Hebrew, under it: `gift`, `he who is` for
+        /// `YHWH` (the shim's, until the core writes it).
+        let helionMeaning: String
         /// The next thresholds of the focus and of the level under it.
         let countdowns: [Countdown]
         /// The Sun's numbers; `nil` in a partial sync at the catalogue's edges.
@@ -28,7 +35,7 @@ struct NowReading: Equatable, Sendable {
         let upcoming: [Upcoming]
     }
 
-    /// A major period as the date says it: `Delta Trifracton`, `End`.
+    /// A major period as the date says it: `Delta Difracton`, `Node`.
     struct Major: Equatable, Sendable {
         let level: Level
         let name: String
@@ -39,19 +46,24 @@ struct NowReading: Equatable, Sendable {
     struct Countdown: Equatable, Sendable {
         let level: Level
         let cycle: Cycle
-        let odometer: Odometer
+        /// The level's two-stroke quinary glyph (48 states; the desktop
+        /// draws it beside the countdown), which replaced the pair of
+        /// ternary glyphs.
+        let glyph: ShimCoreGaps.QuinaryGlyph
         let threshold: Threshold
-        /// `6ι 43λ`.
+        /// `6ι 16λ`.
         let span: String
     }
 
     struct SunFigures: Equatable, Sendable {
         let sync: Sync
-        let odometer: Odometer
+        /// The Sun's two quinary glyphs (the shim's), which replaced the
+        /// core's three ternary ones.
+        let odometer: ShimCoreGaps.QuinaryOdometer
         /// The sync's number in digit groups: `4 820`.
         let number: String
-        /// The drift against civil days in whole Flavons, cut: `−6 235λ`
-        /// (the design's `−6 236λ` is rounded).
+        /// The drift against civil days in whole Flavons, cut: `−2 398λ`
+        /// (the design's `−6 236λ` is in the Flavons of SPEC 2.x, rounded).
         let drift: String
         /// The span to the sync's next quarter: `2η 24ι`.
         let nextSpan: String
@@ -96,7 +108,7 @@ struct NowReading: Equatable, Sendable {
             countdowns.append(Countdown(
                 level: level,
                 cycle: try clock.cycle(level, at: instant),
-                odometer: try clock.odometer(level, at: instant),
+                glyph: try ShimCoreGaps.quinaryGlyph(clock, level, at: instant),
                 threshold: threshold,
                 span: try spanText(clock, from: instant, to: threshold.instant)
             ))
@@ -104,7 +116,8 @@ struct NowReading: Equatable, Sendable {
 
         var sun: SunFigures?
         var upcoming: [Upcoming] = []
-        if let sync = try? clock.sync(at: instant), let odometer = try? clock.syncOdometer(at: instant) {
+        if let sync = try? clock.sync(at: instant),
+           let odometer = try? ShimCoreGaps.quinarySyncOdometer(clock, at: instant) {
             let nextSpan = try spanText(clock, from: instant, to: sync.next.instant)
             sun = SunFigures(
                 sync: sync,
@@ -129,7 +142,12 @@ struct NowReading: Equatable, Sendable {
         }
         upcoming.sort { ($0.threshold.instant ?? clock.last) < ($1.threshold.instant ?? clock.last) }
 
-        return Live(date: date, majors: majors, terms: terms, countdowns: countdowns, sun: sun, upcoming: upcoming)
+        return Live(
+            date: date, majors: majors, terms: terms,
+            helionName: ShimCoreGaps.isClosing(date.eta) ? ShimCoreGaps.closingName : date.helionName ?? "",
+            helionMeaning: ShimCoreGaps.shownMeaning(date.eta) ?? "",
+            countdowns: countdowns, sun: sun, upcoming: upcoming
+        )
     }
 
     /// The span to a boundary the core returned; empty at the catalogue's end.

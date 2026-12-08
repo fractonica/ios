@@ -2,7 +2,7 @@ import SwiftUI
 import FractonicaKit
 
 /// The stamp of the WAVE screen (DESIGN.md §8, "Through time"): the moment
-/// as a row of nine tumblers, `α#6 β#4 γ#9 δ#3 ε#5 34η 29ι 21λ 3ν`, each on
+/// as a row of nine tumblers, `α#6 β#4 γ#4 δ#2 ε#7 34η 29ι 8λ 8ν`, each on
 /// its own rule; the selected one shows its neighbours ghosted above and
 /// below. In Earth mode a second row stands under it on the same columns:
 /// the Earth date-time, whose six fields are tumblers too.

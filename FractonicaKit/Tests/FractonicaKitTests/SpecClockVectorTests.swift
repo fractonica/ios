@@ -241,7 +241,7 @@ final class SpecClockVectorTests: XCTestCase {
         XCTAssertEqual(Sync.level, .helion)
         XCTAssertEqual(Sync.helions, 19)
         XCTAssertEqual(Sync.nominalDays, 4)
-        XCTAssertEqual(Fractonica.specVersion, "2.2.0")
+        XCTAssertEqual(Fractonica.specVersion, "3.0.0")
         XCTAssertFalse(Fractonica.coreVersion.isEmpty)
     }
 }

@@ -3,9 +3,11 @@ import FractonicaKit
 /// Everything the instrument draws for one focus level at one instant, read
 /// from the core once per redraw.
 ///
-/// No arithmetic of its own: cycles, phases, counters and odometer states are
-/// the core's; the only operations here are the header's navigation recipes
-/// (a descendant's index minus the first descendant's, a count of children).
+/// No arithmetic of its own: cycles, phases and counters are the core's; the
+/// only operations here are the header's navigation recipes (a descendant's
+/// index minus the first descendant's, a count of children). The centre's
+/// quinary glyph is the shim's count from the core's phase
+/// (`ShimCoreGaps.quinaryGlyph`, until `frc_glyph5_at`).
 struct InstrumentReading: Equatable, Sendable {
     let focus: Level
     /// `nil` outside the catalogue: the instrument is then drawn engraved,
@@ -24,8 +26,9 @@ struct InstrumentReading: Equatable, Sendable {
         /// The running cycles of the levels nested on it, coarsest first:
         /// child (F+1), grandchild (F+2), great-grandchild (F+3).
         let nested: [Cycle]
-        /// The centre: the focus level's two glyphs.
-        let odometer: Odometer
+        /// The centre: the focus level's two-stroke quinary glyph (48
+        /// states), which replaced the pair of ternary glyphs.
+        let glyph: ShimCoreGaps.QuinaryGlyph
         /// Start, peak, node, valley, end of the focused cycle (Earth mode
         /// writes their clock times on the bezel).
         let points: CyclePoints
@@ -70,7 +73,7 @@ struct InstrumentReading: Equatable, Sendable {
         return Live(
             cycle: cycle,
             nested: nested,
-            odometer: try clock.odometer(focus, at: instant),
+            glyph: try ShimCoreGaps.quinaryGlyph(clock, focus, at: instant),
             points: try clock.points(of: cycle),
             nextThreshold: next,
             nextSpan: nextSpan,
@@ -92,8 +95,8 @@ struct InstrumentReading: Equatable, Sendable {
     /// Graduations of the inner bezel: one per grandchild cycle.
     var graduationCount: Int { beadCount * graduationsPerBead }
 
-    /// The words above the centre glyphs: the cycle's own short name for a
-    /// unit or a major period (`34η`, `δ#3`); for a level between units,
+    /// The words above the centre glyph: the cycle's own short name for a
+    /// unit or a major period (`34η`, `δ#2`); for a level between units,
     /// whose name only says where it starts, the level's letter.
     var title: String {
         guard let live else { return focus.name }

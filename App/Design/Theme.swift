@@ -16,6 +16,8 @@ struct Theme: Sendable {
     let type: Typography
     let line: LineWeights
     let glow: Glow
+    /// The Earth seen from the Moon at the instrument's centre (SPEC §19).
+    let globe: Globe
     /// The smallest engraved size, in design points, that ``engraved(_:_:tracking:)``
     /// sets: 0 at the design's own scale. A canvas raises it where the phone
     /// design is drawn smaller than designed (``DesignSpace/engravedFloor``).
@@ -162,6 +164,32 @@ struct Glow: Sendable {
     let now: Double
     /// Planets on the counter rings.
     let planet: Double
+}
+
+/// The colours of the Earth seen from the Moon (the core's rasters, SPEC
+/// §19: one ink a pixel, `EarthInk`), as the web lab draws it
+/// (web/lab/moon-view): ocean in the hairline's colour, land a shade of ash
+/// over it, night nearly the screen, the Moon's shadow the screen's colour
+/// laid over the face. Tokens are `0xRRGGBB`: the picture is painted pixel
+/// by pixel (`GlobeRenderer`), not through `Color`.
+struct Globe: Sendable {
+    /// The day side's ocean and land.
+    let sea: UInt32
+    let land: UInt32
+    /// The night side's.
+    let nightSea: UInt32
+    let nightLand: UInt32
+    /// What the Moon's shadow lays over the face, and how much of it: the
+    /// penumbra and the umbra (or antumbra).
+    let shade: UInt32
+    let penumbra: Double
+    let umbra: Double
+    /// The disc's edge.
+    let limb: UInt32
+    /// The mirror pair's middle line.
+    let mirror: UInt32
+    /// Any other mark the core draws (the axis, a pole).
+    let mark: UInt32
 }
 
 // MARK: - Environment

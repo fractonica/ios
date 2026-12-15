@@ -29,9 +29,12 @@ import FractonicaKit
 // (the state of a level at an instant and its next change),
 // `quinaryState(at:strokes:)` (the state from a threshold on) and
 // `quinarySyncOdometer(_:at:digits:)` (the Sun's two glyphs, which replaced
-// its three ternary ones).
-// EARTH MODE ONLY: `timerTicks`, `oscillatorStep`, `seconds`, `civilHours`,
-// `step(_:field:by:zone:)`.
+// its three ternary ones); the Octant on NOW (SPEC §18): `octalGlyph(_:)`,
+// `octantOrdinal(_:)`, `octalLeading(_:digits:)`,
+// `octantNextChange(_:at:digits:)`.
+// EARTH MODE ONLY: `timerTicks`, `oscillatorStep`, `civilHours`,
+// `step(_:field:by:zone:)`, `octantSlipMicroseconds(_:)` (the Sun's drift in
+// seconds, `seconds`, went with NOW's Sun block on 2026-12-15).
 //
 // Requested from the core (see the stage reports, core_requests):
 //   a way to tell a span the core writes as a number from one it writes as
@@ -46,7 +49,6 @@ import FractonicaKit
 //     int frc_format_helion_closing_meaning(char *, size_t);
 //   int frc_format_device_ticks(uint8_t level, frc_interval_t, uint64_t rate, char *, size_t);
 //   int frc_format_device_step(uint8_t level, frc_interval_t, uint64_t rate, uint8_t bits, char *, size_t);
-//   int frc_format_seconds(int64_t microseconds, uint8_t decimals, char *, size_t);
 //   frc_status_t frc_civil_step(const frc_civil_t *, frc_civil_field_t field, int32_t n, frc_civil_t *out)
 //     (with a zone's offset rule, or a "next whole hour" walk), for civilHours and step;
 //   the NUCLIDE figure (web/lab/nuclide-phase): the anchor, the rule that
@@ -69,7 +71,16 @@ import FractonicaKit
 //   the Sun's quinary glyphs, in place of the three ternary ones
 //     (`frc_sync_odometer`), for quinarySyncOdometer:
 //     frc_status_t frc_sync_glyph5_odometer(const frc_catalogue_t *, frc_time_t, uint8_t strokes,
-//     uint8_t digits, frc_odometer_t *out) (digits base 4M, coarsest first, next_change).
+//     uint8_t digits, frc_odometer_t *out) (digits base 4M, coarsest first, next_change);
+//   the Octant written as SPEC §18.2 writes it, its leading digits only, and
+//     when they next change (the core has its value, its digits and
+//     frc_format_octal, not these): int frc_format_octant(const frc_octant_t *,
+//     uint8_t digits, int with_ordinal, char *, size_t) (`414 · 144 520`),
+//     int frc_format_octant_slip(int64_t slip, uint8_t digits, char *, size_t),
+//     frc_time_t frc_octant_next_change(const frc_catalogue_t *, frc_time_t, uint8_t digits);
+//     an octal digit as a one-stroke glyph is frc_glyph5_state(digit, 1, ...)
+//     above (SPEC §18.2: §4.1's states with M = 2);
+//   the slip as a length of time (Earth mode): int64_t frc_octant_slip_us(int64_t slip).
 // ============================================================================
 
 enum ShimCoreGaps {
@@ -366,6 +377,56 @@ enum ShimCoreGaps {
         }
     }
 
+    // MARK: Octant (SPEC §18)
+
+    /// Octal digits NOW draws as one-stroke glyphs: the first four, as the
+    /// DIARY's canvas pages (the owner, 2026-12-15: "4 single stroke
+    /// digits"); the fourth lasts about 2.1 hours.
+    static let octantGlyphs = 4
+    /// Octal digits NOW writes of the phase and of the slip: the first six,
+    /// two groups of three; the phase's sixth lasts about 2 minutes.
+    static let octantDigitsWritten = 6
+
+    /// An octal digit (0...7) drawn as a one-stroke balanced quinary glyph:
+    /// SPEC §18.2 draws digit k as state k of §4.1 with M = 2,
+    /// `0 1 2 1• 0• −1• −2 −1`. Replace with `frc_glyph5_state(digit, 1, …)`.
+    static func octalGlyph(_ digit: Int) -> QuinaryState {
+        quinaryState(index: digit, strokes: 1)
+    }
+
+    /// `414`: the Octant's ordinal, its index + 1 (SPEC §18.1), as the core
+    /// writes a count. Replace with `frc_format_octant`.
+    static func octantOrdinal(_ octant: Octant) -> String {
+        Fractonica.count(UInt64(octant.index) + 1)
+    }
+
+    /// `144 520`: the first `digits` of a number of fifteen octal digits (an
+    /// Octant's value or its slip), in SPEC §18.2's groups of three; a
+    /// negative slip (no real series has one) keeps its sign. The core
+    /// writes the digits (`frc_format_octal`); the cut is made here.
+    /// Replace with `frc_format_octant` / `frc_format_octant_slip`.
+    static func octalLeading(_ value: Int64, digits: Int) -> String {
+        let digits = min(max(digits, 1), Octant.digitCount)
+        let leading = Int64(bitPattern: value.magnitude >> UInt64(3 * (Octant.digitCount - digits)))
+        return (try? Fractonica.octal(value < 0 ? -leading : leading, digits: digits)) ?? ""
+    }
+
+    /// When the first `digits` octal digits of the Octant's value next
+    /// change, strictly after `instant`: the core's first microsecond of the
+    /// υ cycle that begins their next state (`frc_time_at_phase` at level
+    /// 19), the υ index being the Octant's index and value side by side
+    /// (SPEC §18.1); the Octant's end when the core has no such instant.
+    /// `nil` outside the catalogue and when nothing comes later.
+    /// Replace with `frc_octant_next_change`.
+    static func octantNextChange(_ clock: Catalogue, at instant: Instant, digits: Int) -> Instant? {
+        guard let octant = try? clock.octant(at: instant) else { return nil }
+        let shift = UInt64(3 * (Octant.digitCount - min(max(digits, 1), Octant.digitCount)))
+        let cycle = UInt64(octant.index) << UInt64(Octant.bits) | octant.value
+        let next = ((cycle >> shift) + 1) << shift
+        let at = clock.instant(Octant.level, index: next, atPhase: .zero) ?? octant.end
+        return at.flatMap { $0 > instant ? $0 : nil }
+    }
+
     /// What is drawn for a state of a one- or two-stroke glyph, in its units:
     /// the stem and the strokes as one path to stroke `QuinaryMeasure.ink`
     /// wide, and the dot to fill (empty unless `dotted`). The settled
@@ -444,16 +505,15 @@ enum ShimCoreGaps {
         return "step \(Fractonica.count(step)) at \(rate.text(.frequency, digits: 2))"
     }
 
-    /// `−48 469.99 s`: the Sun's drift in seconds, to the hundredth (DESIGN.md
-    /// §9: "drift in s"). The core groups the whole seconds
-    /// (`frc_format_count`); the sign, the hundredths and the `s` are set
-    /// here. `frc_format_duration` words a duration in d / h / min / s
-    /// instead. Replace with `frc_format_seconds`.
-    static func seconds(microseconds: Int64) -> String {
-        let hundredths = (microseconds.magnitude + 5_000) / 10_000
-        let fraction = String(format: "%02d", Int(hundredths % 100))
-        let sign = microseconds < 0 ? "−" : ""
-        return "\(sign)\(Fractonica.count(hundredths / 100)).\(fraction) s"
+    /// The Octant's slip as a length of time, in microseconds, cut: its
+    /// ticks are Y / 2⁴⁵ long, Y the mean tropical year (SPEC §18.3), so the
+    /// slip is slip × Y / 2⁴⁵, worked in 128 bits. Replace with
+    /// `frc_octant_slip_us`.
+    static func octantSlipMicroseconds(_ slip: Int64) -> Int64 {
+        let product = slip.magnitude.multipliedFullWidth(by: UInt64(Octant.yearMicroseconds))
+        let bits = UInt64(Octant.bits)
+        let microseconds = Int64(clamping: product.high << (64 - bits) | product.low >> bits)
+        return slip < 0 ? -microseconds : microseconds
     }
 
     /// A whole hour of the wall clock (minute and second zero), and whether

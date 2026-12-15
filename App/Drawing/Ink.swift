@@ -71,6 +71,15 @@ struct Ink {
         pen.fill(shape, with: .color(color))
     }
 
+    /// Draws a picture into `rect`, smoothed where it is scaled (the Earth's
+    /// raster, made larger than the screen's pixels and drawn smaller).
+    func image(_ image: CGImage, in rect: CGRect, opacity: Double = 1) {
+        guard opacity > 0 else { return }
+        var pen = context
+        pen.opacity = opacity
+        pen.draw(Image(decorative: image, scale: 1).interpolation(.high), in: rect)
+    }
+
     /// A straight line.
     func line(from start: CGPoint, to end: CGPoint, _ color: Color, width: CGFloat, opacity: Double = 1, dash: [CGFloat] = []) {
         let path = CGMutablePath()

@@ -262,4 +262,70 @@ final class NuclideTests: XCTestCase {
         for (left, right) in zip(frames, frames.dropFirst()) { XCTAssertLessThanOrEqual(left.maxX, right.minX) }
         XCTAssertTrue(frames.allSatisfy { $0.width * 0.88 >= 44 })
     }
+    // MARK: The other figure: the Earth's path in the Moon's frame
+
+    /// At A the path is the core's over ε#7, four points a Helion, half run
+    /// (ζ 4 of 7, its first Helion), and the Earth is in cell 21 (SPEC §19.3).
+    func testTheEarthsPathOverTheNuclide() throws {
+        let sky = try XCTUnwrap(NuclideSky.read(clock, at: a))
+        let nuclide = try clock.cycle(.nuclide, at: a)
+        XCTAssertEqual(sky.path.count, 4 * 77 + 1)
+        XCTAssertEqual(sky.pointsPerHelion, 4)
+        XCTAssertEqual(sky.pointsPerStep, 44)
+        XCTAssertEqual(sky.path, try MoonView.path(from: nuclide.start, to: nuclide.end, steps: 308))
+        XCTAssertEqual(sky.elapsed, nuclide.phase.value)
+        // 33 of 77 Helions done: points 0 ... 132 passed, 133 to come.
+        XCTAssertEqual(sky.lastPassed, Int((nuclide.phase.value * 308).rounded(.down)))
+        XCTAssertEqual(sky.lastPassed / 4, 33)
+        let view = try MoonView(at: a)
+        XCTAssertEqual(sky.now, view.point)
+        XCTAssertEqual(sky.cell, MoonCell(column: 1, row: 2, index: 0o21))
+        XCTAssertEqual(NuclideSkyRenderer.cellText(sky.cell), "21")
+        XCTAssertEqual(NuclideSkyRenderer.subtitle(sky), "The Earth from the Moon · cell 21")
+        XCTAssertEqual(NuclideSpeech.sky(sky), "The Earth from the Moon, cell 21, its path over the Nuclide")
+        // At the Nuclide's first instant nothing is passed but its start.
+        XCTAssertEqual(try XCTUnwrap(NuclideSky.read(clock, at: nuclide.start)).lastPassed, 0)
+    }
+
+    /// The frame as the Moon's sky is drawn (SPEC §19.1): lunar north up,
+    /// the Moon's east on the left; a cell's square holds the points of that
+    /// cell, and the Earth at A is drawn inside its own.
+    func testTheFrameOnTheScreen() throws {
+        for g in [NuclideGeometry.phone, .desktop] {
+            let frame = g.skyFrame
+            XCTAssertEqual(g.skyPoint(Libration(l: 0, b: 0)), g.center)
+            let northEast = g.skyPoint(Libration(l: MoonFrame.half, b: MoonFrame.half))
+            XCTAssertEqual(northEast.x, frame.minX, accuracy: 0.001)
+            XCTAssertEqual(northEast.y, frame.minY, accuracy: 0.001)
+            XCTAssertEqual(g.skyCellRect(column: 0, row: 0).origin, frame.origin)
+            XCTAssertEqual(g.skyCellRect(column: 7, row: 7).maxX, frame.maxX, accuracy: 0.001)
+            let sky = try XCTUnwrap(NuclideSky.read(clock, at: a))
+            XCTAssertTrue(g.skyCellRect(column: sky.cell.column, row: sky.cell.row).contains(g.skyPoint(sky.now)))
+            // The Earth at its size is smaller than a cell; the frame and its
+            // digits stay inside the flower's frame.
+            XCTAssertLessThan(2 * NuclideSkyRenderer.earthRadius(sky, geometry: g), g.skyCell)
+            XCTAssertTrue(g.flowerFrame.contains(frame))
+            XCTAssertLessThan(g.columnDigitsY, g.flowerFrame.maxY)
+            XCTAssertLessThan(g.rowDigitsX + 10, g.flowerFrame.maxX)
+            // Clear of the reading's tappable lines and of the glyph.
+            for line in 0 ..< NuclideReading.periodCount {
+                XCTAssertFalse(g.flowerFrame.intersects(g.rowFrame(line)), "\(g.layout) line \(line)")
+            }
+            XCTAssertFalse(g.flowerFrame.intersects(g.glyphFrame), "\(g.layout)")
+        }
+    }
+
+    /// A tap on the figure turns to the other one; a launch can pin it.
+    @MainActor
+    func testTurningTheFigure() {
+        let model = AppModel(arguments: LaunchArguments(["Fractonica", "--t", "1791460800"]))
+        XCTAssertEqual(model.nuclideFigure, .flower)
+        model.toggleNuclideFigure()
+        XCTAssertEqual(model.nuclideFigure, .earth)
+        model.toggleNuclideFigure()
+        XCTAssertEqual(model.nuclideFigure, .flower)
+        let pinned = AppModel(arguments: LaunchArguments(["Fractonica", "--t", "1791460800", "--figure", "earth"]))
+        XCTAssertEqual(pinned.nuclideFigure, .earth)
+        XCTAssertEqual(NuclideSpeech.figureHint(.flower), "Shows the Earth's path seen from the Moon")
+    }
 }

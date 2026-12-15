@@ -4,9 +4,11 @@ import FractonicaKit
 
 /// Where the rings are, what a launch pins, and the rules of the model.
 final class GeometryAndStateTests: XCTestCase {
+    /// The design's orrery (DESIGN.md §5), which NOW drew until 2026-12-15:
+    /// the machinery stays, behind `showsOrrery` (`withOrrery`).
     func testPhoneRingRadiiOfTheDesign() throws {
         // DESIGN.md §5: ζ 139.7, ☉ 149.2, ε 160.3, δ 166.8, γ 173.3, β 179.8, α 186.3.
-        let geometry = InstrumentGeometry(metrics: .phone, focus: .helion)
+        let geometry = InstrumentGeometry(metrics: InstrumentMetrics.phone.withOrrery, focus: .helion)
         let expected: [(Int, CGFloat)] = [(5, 139.7), (4, 160.3), (3, 166.8), (2, 173.3), (1, 179.8), (0, 186.3)]
         for (level, radius) in expected {
             XCTAssertEqual(try XCTUnwrap(geometry.ringRadii[level]), radius, accuracy: 0.06, "level \(level)")
@@ -18,7 +20,7 @@ final class GeometryAndStateTests: XCTestCase {
     }
 
     func testRingsAlwaysFit() throws {
-        for metrics in [InstrumentMetrics.phone, .desktop] {
+        for metrics in [InstrumentMetrics.phone.withOrrery, InstrumentMetrics.desktop.withOrrery] {
             for index in AppModel.focusRange {
                 let geometry = InstrumentGeometry(metrics: metrics, focus: try XCTUnwrap(Level(index)))
                 XCTAssertLessThanOrEqual(geometry.outerRadius, metrics.maxOuterRadius + 0.01, "focus \(index)")
@@ -57,7 +59,7 @@ final class GeometryAndStateTests: XCTestCase {
     /// counter rings: a level of few children moves the first ring out, and
     /// where there is no room for that the hero ring itself is smaller.
     func testHeroStaysInsideTheCounterRings() throws {
-        for metrics in [InstrumentMetrics.phone, .desktop] {
+        for metrics in [InstrumentMetrics.phone.withOrrery, InstrumentMetrics.desktop.withOrrery] {
             for index in AppModel.focusRange {
                 let level = try XCTUnwrap(Level(index))
                 let geometry = InstrumentGeometry(metrics: metrics, focus: level)
@@ -83,10 +85,45 @@ final class GeometryAndStateTests: XCTestCase {
             }
         }
         // The Helion is as designed: R 102, the first ring at 1.37 R.
-        let helion = InstrumentGeometry(metrics: .phone, focus: .helion)
+        let helion = InstrumentGeometry(metrics: InstrumentMetrics.phone.withOrrery, focus: .helion)
         XCTAssertEqual(helion.heroRadius, 102)
         XCTAssertEqual(helion.firstRingRadius, 139.74, accuracy: 0.01)
         XCTAssertEqual(helion.bezelRadius, 72.42, accuracy: 0.01)
+    }
+
+    /// NOW without the orrery (the owner, 2026-12-15): no rings, and the
+    /// hero, with everything nested on it, as large as reaches the design's
+    /// outermost ring (less its margin) at every focus, its bezel inside it.
+    func testNowsHeroFillsTheOrrerysRoom() throws {
+        for metrics in [InstrumentMetrics.phone, .desktop] {
+            XCTAssertFalse(metrics.showsOrrery)
+            XCTAssertFalse(metrics.showsWords)
+            for index in AppModel.focusRange {
+                let level = try XCTUnwrap(Level(index))
+                let geometry = InstrumentGeometry(metrics: metrics, focus: level)
+                XCTAssertTrue(geometry.ringRadii.isEmpty, "focus \(index)")
+                XCTAssertNil(geometry.sunRadius, "focus \(index)")
+                XCTAssertNil(geometry.ring(atRadius: geometry.outerRadius - 1))
+                // Larger than it was inside the rings at every focus.
+                let ringed = InstrumentGeometry(metrics: metrics.withOrrery, focus: level)
+                XCTAssertGreaterThan(geometry.heroRadius, ringed.heroRadius, "focus \(index)")
+                XCTAssertGreaterThan(geometry.earthRadius, ringed.earthRadius, "focus \(index)")
+                XCTAssertEqual(geometry.outerRadius, metrics.maxOuterRadius - metrics.radius * 0.03, accuracy: 0.01)
+                let carrier = Arc.fullCircle(center: metrics.center, radius: geometry.heroRadius)
+                let nest = NestRenderer.build(carrier: carrier, focus: level, running: nil, depth: metrics.nestDepth)
+                for layer in nest.layers {
+                    let box = layer.toCome.boundingBoxOfPath
+                    let reach = max(metrics.center.x - box.minX, box.maxX - metrics.center.x,
+                                    metrics.center.y - box.minY, box.maxY - metrics.center.y)
+                    XCTAssertLessThanOrEqual(reach, metrics.maxOuterRadius, "focus \(index)")
+                }
+                XCTAssertLessThan(geometry.bezelRadius, geometry.heroRadius, "focus \(index)")
+            }
+        }
+        // The Helion on the phone: R about 149 (was 102), the bezel at 0.71 R.
+        let helion = InstrumentGeometry(metrics: .phone, focus: .helion)
+        XCTAssertGreaterThan(helion.heroRadius, 140)
+        XCTAssertEqual(helion.bezelRadius, helion.heroRadius * 0.71, accuracy: 0.01)
     }
 
     func testLaunchArguments() throws {

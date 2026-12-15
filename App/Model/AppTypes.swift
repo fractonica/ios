@@ -24,6 +24,41 @@ enum Screen: String, CaseIterable, Sendable {
     }
 }
 
+/// What the NUCLIDE screen's figure shows (a tap on it turns to the other;
+/// the owner, 2026-12-15): the Nuclide's flower, or the Earth's path through
+/// the Moon's frame of 8 × 8 cells over the running Nuclide (SPEC §19.1),
+/// its cell lit.
+enum NuclideFigure: String, CaseIterable, Sendable {
+    case flower, earth
+
+    /// The other one.
+    var other: NuclideFigure { self == .flower ? .earth : .flower }
+}
+
+/// What NOW shows at the instrument's centre: the Earth seen from the Moon
+/// (SPEC §19, the core's rasters), whole or as one disc of the core's mirror
+/// pair (`frc_raster_mirror`: the upper disc is the Earth's left half beside
+/// its mirror image, the lower its right half beside its own). A tap on it
+/// shows the next (the owner, 2026-12-15).
+enum CentreEarth: Int, CaseIterable, Sendable {
+    case whole, leftHalf, rightHalf
+
+    /// The one after this, round the three.
+    var next: CentreEarth {
+        let all = CentreEarth.allCases
+        return all[(all.firstIndex(of: self)! + 1) % all.count]
+    }
+
+    /// What assistive technology says it shows.
+    var spoken: String {
+        switch self {
+        case .whole: return "whole"
+        case .leftHalf: return "left half beside its mirror image"
+        case .rightHalf: return "right half beside its mirror image"
+        }
+    }
+}
+
 /// Pure shows only Fractonica; Earth adds the Gregorian translation where
 /// DESIGN.md §9 says, led by the Earth sign.
 enum DisplayMode: String, CaseIterable, Sendable {

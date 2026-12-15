@@ -15,6 +15,7 @@ import FractonicaKit
 ///     wave-<layout>-<mode>-focus<L>.png      the wave re-scaled to L = 3 6 9
 ///     wave-<layout>-<mode>-scrubbed.png      the cursor away from now: the offset on the NOW mark
 ///     <screen>-<layout>-<mode>-scrubbed.png  now, ladder and lens showing that same scrubbed moment
+///     nuclide-<layout>-<mode>-path.png       NUCLIDE's other figure: the Earth's path in the Moon's frame
 ///
 /// With `--size <W>x<H>` the set is instead every screen in both modes at
 /// that view size (`<screen>-<W>x<H>-<mode>.png`, at 2x): how the design fits
@@ -86,6 +87,17 @@ enum SnapshotRunner {
                     let name = "\(screen.rawValue)-\(layout.rawValue)-\(mode.rawValue).png"
                     if !render(shot, to: folder.appendingPathComponent(name)) { failures += 1 }
                 }
+            }
+        }
+        for layout in LayoutClass.allCases {
+            for mode in DisplayMode.allCases {
+                var shot = pinned
+                shot.layout = layout
+                shot.screen = .nuclide
+                shot.mode = mode
+                shot.figure = .earth
+                let name = "nuclide-\(layout.rawValue)-\(mode.rawValue)-path.png"
+                if !render(shot, to: folder.appendingPathComponent(name)) { failures += 1 }
             }
         }
         for level in focusSweep {

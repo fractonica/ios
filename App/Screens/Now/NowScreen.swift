@@ -58,11 +58,10 @@ private struct NowPanel: View {
     // MARK: Accessibility
 
     /// One element per block: the Helion's name, the Pentad, the date and
-    /// reading, each countdown, the Sun. In pure mode no Earth line is built
-    /// or spoken.
+    /// reading, each countdown, the Octant. In pure mode no Earth line is
+    /// built or spoken.
     private func spokenElements(_ reading: NowReading) -> some View {
         let earth = model.mode == .earth ? NowEarth.read(reading, at: model.instant, zone: model.timeZone) : nil
-        let zone: TimeZone? = model.mode == .earth ? model.timeZone : nil
         let frames = NowSpokenFrames(layout: space.layout, earth: model.mode == .earth)
         let countdowns = Array((reading.live?.countdowns ?? []).prefix(2).enumerated())
         return ZStack {
@@ -93,11 +92,14 @@ private struct NowPanel: View {
                     .accessibilityValue(spokenCountdown(countdown, earth: earth, index: index))
                     .designFrame(frames.countdowns[index])
             }
-            Color.clear
-                .accessibilityElement()
-                .accessibilityLabel("Sun")
-                .accessibilityValue(spokenSun(reading, earth: earth, zone: zone))
-                .designFrame(frames.sun)
+            if let octant = reading.live?.octant {
+                Color.clear
+                    .accessibilityElement()
+                    .accessibilityLabel("Octant")
+                    .accessibilityIdentifier("now.octant")
+                    .accessibilityValue(spokenOctant(octant, earth: earth))
+                    .designFrame(frames.octant)
+            }
         }
         .allowsHitTesting(false)
     }
@@ -117,11 +119,16 @@ private struct NowPanel: View {
         return text
     }
 
-    private func spokenSun(_ reading: NowReading, earth: NowEarth?, zone: TimeZone?) -> String {
-        var text = InstrumentSpeech.sunValue(reading, zone: zone)
-        if let drift = reading.live?.sun?.drift { text += ", drift \(drift)" }
-        if let earth, !earth.driftSeconds.isEmpty { text += ", Earth \(earth.driftSeconds)" }
-        return text
+    /// `414, phase 144 520, slip 142 020` (Earth mode adds when it began and
+    /// ends and the slip's length).
+    private func spokenOctant(_ octant: NowReading.OctantFigures, earth: NowEarth?) -> String {
+        var parts = [octant.ordinal, "phase \(octant.phase)", "slip \(octant.slip)"]
+        if let earth {
+            parts += [("from", earth.octantStart), ("to", earth.octantEnd), ("slip", earth.octantSlip)]
+                .filter { !$0.1.isEmpty }
+                .map { "Earth \($0.0) \($0.1)" }
+        }
+        return parts.joined(separator: ", ")
     }
 }
 
@@ -132,7 +139,7 @@ private struct NowSpokenFrames {
     let pentad: CGRect
     let date: CGRect
     let countdowns: [CGRect]
-    let sun: CGRect
+    let octant: CGRect
 
     init(layout: LayoutClass, earth: Bool) {
         switch layout {
@@ -145,7 +152,7 @@ private struct NowSpokenFrames {
                 CGRect(x: 30, y: 604 + shift, width: 160, height: 56 + 2 * shift),
                 CGRect(x: 203, y: 604 + shift, width: 160, height: 56 + 2 * shift),
             ]
-            sun = CGRect(x: 20, y: 684 + shift, width: 353, height: 58)
+            octant = CGRect(x: 20, y: 684 + shift, width: 353, height: 58)
         case .desktop:
             let shift: CGFloat = earth ? 26 : 0
             let x = NowDesktopRenderer.left, width = NowDesktopRenderer.right - NowDesktopRenderer.left
@@ -156,7 +163,7 @@ private struct NowSpokenFrames {
                 CGRect(x: x, y: 352 + shift, width: 190, height: 84),
                 CGRect(x: x + 196, y: 352 + shift, width: 186, height: 84),
             ]
-            sun = CGRect(x: x, y: 468 + shift, width: width, height: 76)
+            octant = CGRect(x: x, y: 468 + shift, width: width, height: 76)
         }
     }
 }

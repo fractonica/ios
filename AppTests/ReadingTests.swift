@@ -237,12 +237,12 @@ final class ReadingTests: XCTestCase {
         let earth = NowEarth.read(reading, at: a, zone: utc)
         XCTAssertEqual(earth.countdownTimes, ["12:56:12", "12:05:41"])
         XCTAssertEqual(earth.countdownDurations, ["56 min 12 s", "5 min 41 s"])
-        XCTAssertEqual(earth.syncStart, "7 OCT 01:34")
-        XCTAssertEqual(Fractonica.ascii(earth.driftSeconds).replacingOccurrences(of: " ", with: ""), "-48469.99s")
-        XCTAssertEqual(earth.syncNext, "9 OCT 01:34:05")
+        // The Octant began 2026-07-28T15:52:02.605733Z and ends
+        // 2027-07-29T01:47:16.949049Z (SPEC §18.4); its slip is 0.19 of it.
+        XCTAssertEqual(earth.octantStart, "28 JUL 15:52")
+        XCTAssertEqual(earth.octantEnd, "29 JUL 01:47")
+        XCTAssertEqual(earth.octantSlip, Fractonica.duration(microseconds: 6_042_202_851_180, maxParts: 2))
         let layer = EarthLayer.read(InstrumentReading.read(clock, at: a, focus: .helion), clock: clock, at: a, zone: utc)
-        XCTAssertEqual(layer.bezelTimes[.end], "12:56")
-        XCTAssertEqual(layer.bezelTimes[.node], "10:24")
         // Four civil days hang on the Sun's ring: midnights of the 8th to the 11th.
         XCTAssertEqual(layer.sunTicks.compactMap(\.label), ["8", "9", "10", "11"])
     }

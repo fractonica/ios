@@ -58,6 +58,13 @@ extension Theme {
             nested: [0.75, 0.6, 0.5],
             nestedOpacity: [0.95, 0.6, 0.5]
         ),
-        glow: Glow(radiusPhone: 2.4, radiusDesktop: 3.2, arc: 0.42, glyph: 0.35, now: 0.9, planet: 0.5)
+        glow: Glow(radiusPhone: 2.4, radiusDesktop: 3.2, arc: 0.42, glyph: 0.35, now: 0.9, planet: 0.5),
+        // The lab's: ocean etch2, land ash at 62 % over it, night void at
+        // 78 % over the day (lifted a little off the plate), the shadow void.
+        globe: Globe(
+            sea: 0x262D36, land: 0x666E7A, nightSea: 0x0F1216, nightLand: 0x1E2229,
+            shade: 0x040506, penumbra: 0.42, umbra: 0.9,
+            limb: 0x48525E, mirror: 0x8D96A3, mark: 0xE9ECF0
+        )
     )
 }

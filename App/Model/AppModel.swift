@@ -58,6 +58,12 @@ final class AppModel {
     /// The period whose phase the NUCLIDE screen's glyph shows: 0 (ε, the
     /// Delta's 13 Nuclides) to 4 (ι, the θ's 4 Preons).
     var nuclidePeriod = 0
+    /// What the NUCLIDE screen's figure shows: the flower or the Earth's
+    /// path in the Moon's frame (a tap on it turns to the other).
+    var nuclideFigure: NuclideFigure = .flower
+    /// What NOW's centre shows: the Earth whole or one half beside its
+    /// mirror image (a tap on it turns to the next).
+    var centreEarth: CentreEarth = .whole
     /// Whether a text field has the keyboard (the WAVE screen's "go to").
     /// The arrow keys then belong to the text, not to the instrument.
     var isTyping = false
@@ -93,6 +99,7 @@ final class AppModel {
         self.focus = focus
         lensLevel = arguments.rung ?? focus
         screen = arguments.screen ?? .now
+        nuclideFigure = arguments.figure ?? .flower
         forcedLayout = arguments.layout
         layout = arguments.layout ?? .phone
         followsDeviceZone = arguments.timeZone == nil
@@ -165,6 +172,17 @@ final class AppModel {
     /// One step finer (+1) or coarser (−1): the arrow keys, the scroll wheel.
     func stepFocus(by steps: Int) {
         setFocus(focus.offset(by: steps) ?? (steps > 0 ? Level.all[Level.count - 1] : .alpha))
+    }
+
+    /// The next view of the Earth at NOW's centre: whole, its left half
+    /// mirrored, its right half mirrored.
+    func showNextCentreEarth() {
+        centreEarth = centreEarth.next
+    }
+
+    /// The other figure of the NUCLIDE screen: the flower, the Earth's path.
+    func toggleNuclideFigure() {
+        nuclideFigure = nuclideFigure.other
     }
 
     /// Opens the lens on `level` (any rung), or on the focus.

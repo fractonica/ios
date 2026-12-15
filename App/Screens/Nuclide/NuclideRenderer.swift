@@ -8,7 +8,9 @@ import FractonicaKit
 /// 13 stops round it (the Nuclides done, the running one, those to come),
 /// the anchor's bead and stem, the stops' numerals as two-stroke quinary
 /// glyphs 0 to 12; the reading; and the 48-state phase glyph of the period
-/// picked.
+/// picked. In place of the flower and its stops the screen's other figure,
+/// the Earth's path through the Moon's frame (``NuclideSkyRenderer``), the
+/// two cross-faded by `figure` (0 the flower, 1 the path).
 ///
 /// Fractonica only, in either mode: there is no Earth text on this screen.
 enum NuclideRenderer {
@@ -20,23 +22,35 @@ enum NuclideRenderer {
     static let glyphStrokes = 2
     static var glyphStates: Int { ShimCoreGaps.quinaryStateCount(strokes: glyphStrokes) }
 
-    static func draw(_ reading: NuclideReading, period: Int, geometry g: NuclideGeometry, in ink: inout Ink) {
-        drawTitle(reading, geometry: g, in: &ink)
+    static func draw(
+        _ reading: NuclideReading, period: Int, geometry g: NuclideGeometry,
+        figure: Double = 0, sky: NuclideSky? = nil, earth: CGImage? = nil, in ink: inout Ink
+    ) {
+        drawTitle(reading, figure: figure, sky: sky, geometry: g, in: &ink)
         guard reading.stops > 0 else { return }
         let flower = reading.stops == flower.petals && reading.bins == flower.bins
             ? flower : NuclideFlower(petals: reading.stops, bins: reading.bins)
-        drawFlower(reading, flower: flower, geometry: g, in: &ink)
-        drawStops(reading, flower: flower, geometry: g, in: &ink)
+        ink.layer(opacity: 1 - figure) { layer in
+            drawFlower(reading, flower: flower, geometry: g, in: &layer)
+            drawStops(reading, flower: flower, geometry: g, in: &layer)
+        }
+        ink.layer(opacity: figure) { layer in
+            NuclideSkyRenderer.draw(sky, earth: earth, geometry: g, in: &layer)
+        }
         drawReading(reading, period: period, geometry: g, in: &ink)
         drawPhaseGlyph(reading, period: period, geometry: g, in: &ink)
     }
 
-    /// `Nuclide`, and what the stops are: the Delta's Nuclides.
-    private static func drawTitle(_ reading: NuclideReading, geometry g: NuclideGeometry, in ink: inout Ink) {
+    /// `Nuclide`, and what the figure is: the Delta's Nuclides on the
+    /// flower, or the Earth from the Moon and its cell.
+    private static func drawTitle(_ reading: NuclideReading, figure: Double, sky: NuclideSky?, geometry g: NuclideGeometry,
+                                  in ink: inout Ink) {
         let palette = ink.palette, theme = ink.theme
         ink.text(FractonicaKit.Unit.nuclide.name, at: CGPoint(x: g.titleX, y: g.titleY), theme.engraved(8.5, palette.ash))
         guard reading.stops > 0 else { return }
-        ink.text(subtitle(reading), at: CGPoint(x: g.titleX, y: g.titleY + 14), theme.engraved(6.5, palette.etch3))
+        let at = CGPoint(x: g.titleX, y: g.titleY + 14), style = theme.engraved(6.5, palette.etch3)
+        ink.text(subtitle(reading), at: at, style, opacity: 1 - figure)
+        ink.text(NuclideSkyRenderer.subtitle(sky), at: at, style, opacity: figure)
     }
 
     /// `13 Nuclides of a Delta · 7 ζ · 11 η · 36 ι`: what the stops, the

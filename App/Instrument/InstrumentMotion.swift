@@ -6,10 +6,9 @@ import FractonicaKit
 ///
 /// `zoom` is a position on the ladder of focus levels: 6 is the Helion's
 /// instrument, 6.5 is half way through the zoom from the Helion to θ. The
-/// other three are clocks that advance by one per change (see ``Clock``).
+/// other two are clocks that advance by one per change (see ``FadeClock``).
 struct InstrumentMotion: VectorArithmetic, Sendable {
     var zoom: Double = 0
-    var glyph: Double = 0
     var threshold: Double = 0
     var bead: Double = 0
     /// 0 pure ... 1 Earth.
@@ -18,25 +17,24 @@ struct InstrumentMotion: VectorArithmetic, Sendable {
     static let zero = InstrumentMotion()
 
     static func + (lhs: InstrumentMotion, rhs: InstrumentMotion) -> InstrumentMotion {
-        InstrumentMotion(zoom: lhs.zoom + rhs.zoom, glyph: lhs.glyph + rhs.glyph,
+        InstrumentMotion(zoom: lhs.zoom + rhs.zoom,
                          threshold: lhs.threshold + rhs.threshold, bead: lhs.bead + rhs.bead, earth: lhs.earth + rhs.earth)
     }
 
     static func - (lhs: InstrumentMotion, rhs: InstrumentMotion) -> InstrumentMotion {
-        InstrumentMotion(zoom: lhs.zoom - rhs.zoom, glyph: lhs.glyph - rhs.glyph,
+        InstrumentMotion(zoom: lhs.zoom - rhs.zoom,
                          threshold: lhs.threshold - rhs.threshold, bead: lhs.bead - rhs.bead, earth: lhs.earth - rhs.earth)
     }
 
     mutating func scale(by factor: Double) {
         zoom *= factor
-        glyph *= factor
         threshold *= factor
         bead *= factor
         earth *= factor
     }
 
     var magnitudeSquared: Double {
-        zoom * zoom + glyph * glyph + threshold * threshold + bead * bead + earth * earth
+        zoom * zoom + threshold * threshold + bead * bead + earth * earth
     }
 }
 
@@ -60,17 +58,14 @@ struct FadeClock: Equatable {
 }
 
 /// What can change in steps on the instrument, and so cross-fades instead of
-/// jumping: the centre glyph, the next threshold, the count of lit beads.
+/// jumping: the next threshold, the count of lit beads.
 struct InstrumentSteps: Equatable {
     var focus: Level
-    /// The centre's quinary state, 0..<48; `nil` outside the catalogue.
-    var glyph: Int?
     var quarter: Quarter?
     var beads: Int
 
     init(_ reading: InstrumentReading) {
         focus = reading.focus
-        glyph = reading.live?.glyph.state.index
         quarter = reading.live?.cycle.quarter
         beads = reading.beadsLit
     }

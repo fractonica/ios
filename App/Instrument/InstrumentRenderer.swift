@@ -4,8 +4,10 @@ import FractonicaKit
 /// Draws THE INSTRUMENT (DESIGN.md §5): the focused cycle as a ring of nested
 /// alternating arcs, its ancestors as counter rings outside it (an orrery:
 /// one planet per ring), the Sun's ring, the inner bezel with its graduations
-/// and the four thresholds, the alidade, the point of now, and the focus
-/// level's quinary phase glyph at the centre.
+/// and the four thresholds, the alidade, the point of now, and at the centre
+/// the focus level's quinary phase glyph or the Earth (``Centre``). NOW draws
+/// no orrery and no name at the centre since 2026-12-15
+/// (``InstrumentMetrics/showsOrrery``, ``InstrumentMetrics/showsWords``).
 ///
 /// A pure function of a reading: `draw` takes what the core said
 /// (``InstrumentReading``), where things are (``InstrumentGeometry``) and
@@ -14,10 +16,6 @@ import FractonicaKit
 enum InstrumentRenderer {
     /// The in-between states of DESIGN.md §10. `.settled` is a still picture.
     struct Blend: Equatable, Sendable {
-        /// The centre's quinary state shown before the last change, and how
-        /// far the new one has faded in (0...1).
-        var previousGlyph: Int?
-        var glyph: Double = 1
         /// The threshold that was next before the last crossing, and how far
         /// the light has moved to the new one.
         var previousQuarter: Quarter?
@@ -30,9 +28,20 @@ enum InstrumentRenderer {
         static let settled = Blend()
     }
 
+    /// What stands inside the bezel.
+    enum Centre {
+        /// The focus level's two-stroke quinary glyph (the icon).
+        case glyph
+        /// The Earth seen from the Moon (NOW, the owner, 2026-12-15): the
+        /// painted picture (``GlobeRenderer``), `nil` where there is none.
+        case earth(CGImage?)
+        /// Nothing (the zoom draws the Earth once over both levels).
+        case nothing
+    }
+
     static func draw(
         _ reading: InstrumentReading, geometry: InstrumentGeometry,
-        earth: EarthLayer? = nil, blend: Blend = .settled, in ink: inout Ink
+        earth: EarthLayer? = nil, blend: Blend = .settled, centre: Centre = .glyph, in ink: inout Ink
     ) {
         let metrics = geometry.metrics
         if metrics.showsOrrery {
@@ -40,7 +49,7 @@ enum InstrumentRenderer {
         }
         let nest = drawHero(reading, geometry: geometry, in: &ink)
         drawBeads(reading, geometry: geometry, blend: blend, in: &ink)
-        drawBezel(reading, geometry: geometry, earth: earth, blend: blend, in: &ink)
+        drawBezel(reading, geometry: geometry, blend: blend, in: &ink)
         if let live = reading.live {
             if metrics.showsOrrery {
                 // The alidade: one hairline through now, from the bezel to
@@ -56,7 +65,7 @@ enum InstrumentRenderer {
                 Marks.nowPoint(at: point, radius: metrics.nowPointRadius, in: &ink)
             }
         }
-        drawCentre(reading, geometry: geometry, blend: blend, in: &ink)
+        drawCentre(reading, geometry: geometry, centre: centre, in: &ink)
     }
 
     // MARK: The orrery
@@ -163,9 +172,12 @@ enum InstrumentRenderer {
     // MARK: The inner bezel
 
     /// The bezel circle, its graduations (one per grandchild cycle, a long
-    /// one per child cycle), and the four thresholds with their words.
+    /// one per child cycle), and the ticks of the four thresholds, the next
+    /// one lit. The thresholds carry no words (the owner, 2026-12-15: room
+    /// for the Earth at the centre); the countdowns under the instrument
+    /// name them.
     private static func drawBezel(
-        _ reading: InstrumentReading, geometry: InstrumentGeometry, earth: EarthLayer?, blend: Blend, in ink: inout Ink
+        _ reading: InstrumentReading, geometry: InstrumentGeometry, blend: Blend, in ink: inout Ink
     ) {
         let metrics = geometry.metrics
         let palette = ink.palette, center = metrics.center, bezel = geometry.bezelRadius
@@ -189,7 +201,7 @@ enum InstrumentRenderer {
         // Thresholds: end at 12, peak at 3, node at 6, valley at 9 o'clock.
         let next = reading.live?.cycle.quarter
         for quarter in Quarter.allCases {
-            // How lit this word is: 1 for the next threshold, fading from the
+            // How lit this tick is: 1 for the next threshold, fading from the
             // previous one during a crossing.
             var light: Double = quarter == next ? blend.threshold : 0
             if quarter == blend.previousQuarter, quarter != next { light = 1 - blend.threshold }
@@ -198,64 +210,35 @@ enum InstrumentRenderer {
             let tickEnd = center.polar(bezel, angle)
             ink.line(from: tickStart, to: tickEnd, palette.etch3, width: 0.9, opacity: 1 - light)
             ink.line(from: tickStart, to: tickEnd, palette.now, width: 1.3, opacity: light)
-            guard metrics.showsWords else { continue }
-
-            let word = quarter.name
-            let size = metrics.bezelWordSize
-            let at = center.polar(bezel - metrics.bezelWordInset, angle)
-            // Words run along the bezel; the bottom one stays upright.
-            let upright = quarter == .node
-            let position = CGPoint(x: at.x, y: at.y + (upright ? size * 0.75 : 0))
-            let rotation: CGFloat? = upright ? nil : angle + .pi / 2
-            if let time = earth?.bezelTimes[quarter], blend.earth > 0 {
-                // Earth mode appends the threshold's clock time (`END 12:56`).
-                // While the mode is changing the bare word leaves as the
-                // translated one arrives.
-                drawBezelWord(word, at: position, size: size, rotation: rotation,
-                              light: light, opacity: 1 - blend.earth, in: &ink)
-                drawBezelWord("\(word) \(time)", at: position, size: size, rotation: rotation,
-                              light: light, opacity: blend.earth, in: &ink)
-            } else {
-                drawBezelWord(word, at: position, size: size, rotation: rotation, light: light, opacity: 1, in: &ink)
-            }
         }
-    }
-
-    private static func drawBezelWord(
-        _ word: String, at position: CGPoint, size: CGFloat, rotation: CGFloat?,
-        light: Double, opacity: Double, in ink: inout Ink
-    ) {
-        let palette = ink.palette
-        let tracking: CGFloat = 0.2
-        ink.text(word, at: position, ink.theme.engraved(size, palette.etch3, tracking: tracking),
-                 anchor: .middle, rotation: rotation, opacity: (1 - light) * opacity)
-        ink.text(word, at: position, ink.theme.engraved(size, palette.now, tracking: tracking),
-                 anchor: .middle, rotation: rotation, opacity: light * opacity)
     }
 
     // MARK: The centre
 
-    /// The focused level's two-stroke quinary glyph (48 states, in place of
-    /// the pair of ternary glyphs), with the cycle's own name above it.
+    /// The Earth or the focused level's two-stroke quinary glyph (48 states,
+    /// in place of the pair of ternary glyphs), and with the words the
+    /// cycle's own name above it (the glyph or the Earth then as tall as the
+    /// pair was and where its row was; without, the Earth fills the bezel).
     private static func drawCentre(
-        _ reading: InstrumentReading, geometry: InstrumentGeometry, blend: Blend, in ink: inout Ink
+        _ reading: InstrumentReading, geometry: InstrumentGeometry, centre: Centre, in ink: inout Ink
     ) {
         let metrics = geometry.metrics
-        // `unit` is the pair's (DESIGN.md §6: 8.8 on the phone): the glyph is
-        // drawn as tall as the pair was, centred where the pair's row was,
-        // and the name keeps its place above it.
+        // `unit` is the pair's (DESIGN.md §6: 8.8 on the phone); the name
+        // keeps its place above it.
         let unit = geometry.glyphUnit, center = metrics.center
-        let glyphCentre = CGPoint(x: center.x, y: center.y + (metrics.showsWords ? unit * 0.4 : 0))
-        if let glyph = reading.live?.glyph {
-            let glow = ink.theme.glow.glyph
-            let quinaryUnit = unit * GlyphRenderer.quinaryScale
-            if let previous = blend.previousGlyph, blend.glyph < 1 {
-                GlyphRenderer.drawQuinary(ShimCoreGaps.quinaryState(index: previous, strokes: glyph.strokes),
-                                          center: glyphCentre, unit: quinaryUnit, color: ink.palette.lumen,
-                                          glow: glow, opacity: 1 - blend.glyph, snap: true, in: &ink)
+        switch centre {
+        case .glyph:
+            if let glyph = reading.live?.glyph {
+                GlyphRenderer.drawQuinary(glyph.state, center: geometry.centrePoint, unit: unit * GlyphRenderer.quinaryScale,
+                                          color: ink.palette.lumen, glow: ink.theme.glow.glyph, snap: true, in: &ink)
             }
-            GlyphRenderer.drawQuinary(glyph.state, center: glyphCentre, unit: quinaryUnit, color: ink.palette.lumen,
-                                      glow: glow, opacity: blend.glyph, snap: true, in: &ink)
+        case .earth(let image):
+            // The engraved instrument (outside the catalogue) shows no Earth.
+            if let image, reading.live != nil {
+                GlobeRenderer.draw(image, center: geometry.centrePoint, radius: geometry.earthRadius, in: &ink)
+            }
+        case .nothing:
+            break
         }
         if metrics.showsWords {
             ink.text(reading.title, at: CGPoint(x: center.x, y: center.y - unit * 5.05),

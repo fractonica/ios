@@ -3,7 +3,7 @@ import FractonicaKit
 
 /// The words and numbers of the NOW screen on the phone (DESIGN.md §7,
 /// 393 × 852): Pentad mark, date words, the reading, two countdown columns
-/// with bead counters, and the Sun. The instrument and the limb are drawn by
+/// with bead counters, and the Octant (where the Sun's block was). The instrument and the limb are drawn by
 /// their own views above this.
 ///
 /// `earth` is 0 in pure mode and 1 in Earth mode; in between the Earth lines
@@ -36,13 +36,14 @@ enum NowPhoneRenderer {
         let wordsY = 534 - 6 * e
         let readingY = wordsY + 46 - 4 * e
         let countY = readingY + 34 + 16 * e
-        let sunY = 708 + 6 * e
+        // The foot of the screen: the Octant's block.
+        let footY = 708 + 6 * e
 
         guard let live = reading.live else {
             // Outside the catalogue the reading is replaced by one line.
             ink.text(reading.outOfCatalogue, at: CGPoint(x: centreX, y: readingY - 12),
                      theme.engraved(9.5, palette.ash, tracking: theme.type.dateTracking), anchor: .middle)
-            Marks.fadingRule(from: CGPoint(x: 20, y: sunY - 34), to: CGPoint(x: 373, y: sunY - 34), in: &ink)
+            Marks.fadingRule(from: CGPoint(x: 20, y: footY - 34), to: CGPoint(x: 373, y: footY - 34), in: &ink)
             return
         }
 
@@ -80,12 +81,12 @@ enum NowPhoneRenderer {
                      palette.etch2, width: theme.line.engraving)
         }
 
-        // The Sun.
-        Marks.fadingRule(from: CGPoint(x: 20, y: sunY - 34), to: CGPoint(x: 373, y: sunY - 34), in: &ink)
-        NowPieces.sunBlock(
-            live.sun, earth: earthLines, earthOpacity: earth,
-            glyphCentre: CGPoint(x: 58, y: sunY + 1), glyphUnit: 3.7, columns: [118, 200, 292],
-            labelY: sunY - 10, valueY: sunY + 12, earthY: sunY + 27, valueSize: 18, earthSize: 9, in: &ink
+        // The Octant, where the Sun's block was (the Sun stays on its ring).
+        Marks.fadingRule(from: CGPoint(x: 20, y: footY - 34), to: CGPoint(x: 373, y: footY - 34), in: &ink)
+        NowPieces.octantBlock(
+            live.octant, earth: earthLines, earthOpacity: earth,
+            glyphCentre: CGPoint(x: 62, y: footY + 1), glyphUnit: 3.7, pitch: 5, columns: [122, 200, 292],
+            labelY: footY - 10, valueY: footY + 12, earthY: footY + 27, valueSize: 18, earthSize: 9, in: &ink
         )
     }
 }

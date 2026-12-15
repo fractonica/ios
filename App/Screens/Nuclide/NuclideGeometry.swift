@@ -1,4 +1,5 @@
 import CoreGraphics
+import FractonicaKit
 
 /// Where everything on the NUCLIDE screen is: the flower and its ring of
 /// stops, the reading (a line per period, then filling or clearing) and the
@@ -72,6 +73,41 @@ struct NuclideGeometry: Equatable, Sendable {
 
     /// The flower's scale: design points per flower unit.
     func flowerScale(flowerRadius: CGFloat) -> CGFloat { ring / flowerRadius }
+
+    // MARK: The Earth's path (the other figure)
+
+    /// Half the side of the Moon's frame of 8 × 8 cells, centred where the
+    /// flower is: the ring of stops' radius, so the frame stands as wide as
+    /// the flower's petals reach.
+    var skyHalf: CGFloat { ring }
+    /// The frame's square.
+    var skyFrame: CGRect {
+        CGRect(x: center.x - skyHalf, y: center.y - skyHalf, width: 2 * skyHalf, height: 2 * skyHalf)
+    }
+    /// A cell's side.
+    var skyCell: CGFloat { 2 * skyHalf / CGFloat(MoonFrame.cells) }
+
+    /// A libration on the screen, as the Moon's sky is drawn (SPEC §19.1):
+    /// lunar north up, the Moon's east (positive `l`) on the left.
+    func skyPoint(_ point: Libration) -> CGPoint {
+        let scale = skyHalf / CGFloat(MoonFrame.half)
+        return CGPoint(x: center.x - CGFloat(point.l) * scale, y: center.y - CGFloat(point.b) * scale)
+    }
+
+    /// The square of a cell: column 0 (east) at the left, row 0 (north) at the top.
+    func skyCellRect(column: Int, row: Int) -> CGRect {
+        let frame = skyFrame, side = skyCell
+        return CGRect(x: frame.minX + CGFloat(column) * side, y: frame.minY + CGFloat(row) * side, width: side, height: side)
+    }
+
+    /// An angle of the sky in design points (the Earth's radius).
+    func skyLength(degrees: Float) -> CGFloat {
+        CGFloat(degrees) * skyHalf / CGFloat(MoonFrame.half)
+    }
+
+    /// The digits' baseline under the frame, and their left edge right of it.
+    var columnDigitsY: CGFloat { skyFrame.maxY + 14 * unit }
+    var rowDigitsX: CGFloat { skyFrame.maxX + 8 * unit }
 
     // MARK: The reading
 

@@ -29,8 +29,12 @@ struct NowReading: Equatable, Sendable {
         let helionMeaning: String
         /// The next thresholds of the focus and of the level under it.
         let countdowns: [Countdown]
-        /// The Sun's numbers; `nil` in a partial sync at the catalogue's edges.
+        /// The Sun's numbers (said by the Sun's ring); `nil` in a partial
+        /// sync at the catalogue's edges.
         let sun: SunFigures?
+        /// The Octant's (SPEC §18), at the foot of NOW where the Sun's block
+        /// was (the owner, 2026-12-15).
+        let octant: OctantFigures?
         /// What comes next across the coarser levels and the Sun, soonest first.
         let upcoming: [Upcoming]
     }
@@ -67,6 +71,29 @@ struct NowReading: Equatable, Sendable {
         let drift: String
         /// The span to the sync's next quarter: `2η 24ι`.
         let nextSpan: String
+    }
+
+    /// The Octant at the instant: its first four digits as one-stroke
+    /// glyphs, its ordinal, the first six digits of its phase and of its
+    /// slip (the core's digits and texts, cut by the shim).
+    struct OctantFigures: Equatable, Sendable {
+        let octant: Octant
+        /// The glyphs' states, coarsest first (``ShimCoreGaps/octantGlyphs``).
+        let glyphs: [ShimCoreGaps.QuinaryState]
+        /// `414`.
+        let ordinal: String
+        /// `144 520`.
+        let phase: String
+        /// `142 020`.
+        let slip: String
+
+        init(_ octant: Octant) {
+            self.octant = octant
+            glyphs = (1 ... ShimCoreGaps.octantGlyphs).map { ShimCoreGaps.octalGlyph(octant.digit($0)) }
+            ordinal = ShimCoreGaps.octantOrdinal(octant)
+            phase = ShimCoreGaps.octalLeading(Int64(octant.value), digits: ShimCoreGaps.octantDigitsWritten)
+            slip = ShimCoreGaps.octalLeading(octant.slip, digits: ShimCoreGaps.octantDigitsWritten)
+        }
     }
 
     /// One row of "next thresholds".
@@ -146,7 +173,9 @@ struct NowReading: Equatable, Sendable {
             date: date, majors: majors, terms: terms,
             helionName: ShimCoreGaps.isClosing(date.eta) ? ShimCoreGaps.closingName : date.helionName ?? "",
             helionMeaning: ShimCoreGaps.shownMeaning(date.eta) ?? "",
-            countdowns: countdowns, sun: sun, upcoming: upcoming
+            countdowns: countdowns, sun: sun,
+            octant: (try? clock.octant(at: instant)).map(OctantFigures.init),
+            upcoming: upcoming
         )
     }
 

@@ -7,23 +7,29 @@ import FractonicaKit
 ///     InstrumentView(metrics: .standard(space.layout))
 ///
 /// - **Drawing**: `InstrumentRenderer`, on a `MotionCanvas`.
+/// - **Centre**: the Earth seen from the Moon (``GlobeRenderer``), whole or
+///   one half beside its mirror image (`model.centreEarth`).
 /// - **Motion** (DESIGN.md §10): the zoom between focus levels, and the
-///   cross-fades of glyphs, bezel words and beads, see ``InstrumentMotion``.
-///   With Reduce Motion they are cuts.
-/// - **Gestures** (§8): pinch or two-finger rotate to change the scale, tap a
-///   counter ring to focus it, tap the centre to open the lens on the focus.
-/// - **Accessibility**: the hero ring, each counter ring and the Sun's ring
-///   are one element each, labelled with their reading in the current mode.
+///   cross-fades of the threshold ticks and the beads, see
+///   ``InstrumentMotion``. With Reduce Motion they are cuts.
+/// - **Gestures** (§8): pinch or two-finger rotate to change the scale, tap
+///   the Earth to show its next view, tap the rest of the instrument to open
+///   the lens on the focus (with the orrery, which NOW no longer draws: the
+///   rest of the centre, and a counter ring focuses its level).
+/// - **Accessibility**: the hero ring and the Earth are one element each
+///   (with the orrery, each counter ring and the Sun's ring too), labelled
+///   with their reading in the current mode.
 struct InstrumentView: View {
     let metrics: InstrumentMetrics
 
     @Environment(AppModel.self) private var model
     @Environment(\.designSpace) private var space
+    @Environment(\.displayScale) private var displayScale
+    @Environment(\.theme) private var theme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// Where the zoom is on the ladder of levels; `nil` until the focus first changes.
     @State private var zoom: Double?
-    @State private var glyphFade = FadeClock()
     @State private var thresholdFade = FadeClock()
     @State private var beadFade = FadeClock()
     @State private var motion = InstrumentMotion()
@@ -40,7 +46,10 @@ struct InstrumentView: View {
         let geometry = InstrumentGeometry(metrics: metrics, focus: focus)
         let steps = InstrumentSteps(reading)
         let previous = previous
-        let fades = (glyph: glyphFade, threshold: thresholdFade, bead: beadFade)
+        let fades = (threshold: thresholdFade, bead: beadFade)
+        // The Earth at the centre, made once a Flavon (GlobeRenderer).
+        let globe = GlobeRenderer.image(clock, at: instant, picture: model.centreEarth, radius: geometry.earthRadius,
+                                        pixelsPerPoint: space.scale * displayScale, theme: theme)
 
         var target = motion
         target.zoom = zoom ?? Double(focus.index)
@@ -55,20 +64,21 @@ struct InstrumentView: View {
                     var blend = InstrumentRenderer.Blend.settled
                     blend.earth = motion.earth
                     if let previous, previous.focus == focus {
-                        blend.previousGlyph = previous.glyph
-                        blend.glyph = fades.glyph.progress(at: motion.glyph)
                         blend.previousQuarter = previous.quarter
                         blend.threshold = fades.threshold.progress(at: motion.threshold)
                         blend.bead = fades.bead.progress(at: motion.bead)
                     }
-                    let earth = motion.earth > 0 ? EarthLayer.read(reading, clock: clock, at: instant, zone: zone) : nil
-                    InstrumentRenderer.draw(reading, geometry: geometry, earth: earth, blend: blend, in: &ink)
+                    // Earth mode's marks hang on the Sun's ring, which only the orrery has.
+                    let earth = motion.earth > 0 && metrics.showsOrrery
+                        ? EarthLayer.read(reading, clock: clock, at: instant, zone: zone) : nil
+                    InstrumentRenderer.draw(reading, geometry: geometry, earth: earth, blend: blend,
+                                            centre: .earth(globe), in: &ink)
                 } else {
                     // Between two levels: the coarser one swells past 1.37 R to
                     // become the innermost counter ring of the finer one.
                     InstrumentView.drawZoom(
                         clock: clock, instant: instant, low: low, part: part,
-                        metrics: metrics, earth: motion.earth, in: &ink
+                        metrics: metrics, globe: reading.live == nil ? nil : globe, in: &ink
                     )
                 }
             }
@@ -89,20 +99,30 @@ struct InstrumentView: View {
 
     /// The instrument half way between two focus levels: both drawn, scaled
     /// about the centre so that the coarser one's hero ring and the finer
-    /// one's first counter ring coincide, and cross-faded.
+    /// one's first counter ring coincide, and cross-faded. The Earth is not
+    /// a level's: it stays, drawn once over both, its size and place passing
+    /// from the one's to the other's.
     private static func drawZoom(
         clock: Catalogue, instant: Instant, low: Int, part: Double,
-        metrics: InstrumentMetrics, earth: Double, in ink: inout Ink
+        metrics: InstrumentMetrics, globe: CGImage?, in ink: inout Ink
     ) {
         let ratio = Double(metrics.firstRingRadius / metrics.radius)
+        var places: [(point: CGPoint, radius: CGFloat, weight: CGFloat)] = []
         for (index, opacity, exponent) in [(low, 1 - part, part), (low + 1, part, part - 1)] {
             guard let level = Level(index) else { continue }
             let reading = InstrumentReading.read(clock, at: instant, focus: level, depth: metrics.nestDepth)
             let geometry = InstrumentGeometry(metrics: metrics, focus: level)
+            places.append((geometry.centrePoint, geometry.earthRadius, CGFloat(opacity)))
             ink.layer(opacity: opacity, scale: CGFloat(pow(ratio, exponent)), about: metrics.center) { layer in
-                InstrumentRenderer.draw(reading, geometry: geometry, in: &layer)
+                InstrumentRenderer.draw(reading, geometry: geometry, centre: .nothing, in: &layer)
             }
         }
+        guard let globe, !places.isEmpty else { return }
+        let weight = places.reduce(0) { $0 + $1.weight }
+        guard weight > 0 else { return }
+        let y = places.reduce(0) { $0 + $1.point.y * $1.weight } / weight
+        let radius = places.reduce(0) { $0 + $1.radius * $1.weight } / weight
+        GlobeRenderer.draw(globe, center: CGPoint(x: metrics.center.x, y: y), radius: radius, in: &ink)
     }
 
     /// Something changed in a step: remember what was shown and start the
@@ -114,10 +134,6 @@ struct InstrumentView: View {
             return
         }
         previous = old
-        if old.glyph != new.glyph {
-            let to = glyphFade.advance()
-            withAnimation(Motion.glyph.animation(reduceMotion: reduceMotion)) { motion.glyph = to }
-        }
         if old.quarter != new.quarter {
             let to = thresholdFade.advance()
             withAnimation(Motion.threshold.animation(reduceMotion: reduceMotion)) { motion.threshold = to }
@@ -141,7 +157,11 @@ struct InstrumentView: View {
                 // A placed view fills its parent, so "local" is the screen.
                 let point = space.designPoint(location)
                 let radius = hypot(point.x - metrics.center.x, point.y - metrics.center.y)
-                if radius < geometry.bezelRadius {
+                let earth = geometry.centrePoint
+                if model.isInCatalogue,
+                   hypot(point.x - earth.x, point.y - earth.y) <= geometry.earthRadius + InstrumentView.earthTapSlack {
+                    model.showNextCentreEarth()
+                } else if radius < geometry.bezelRadius || !metrics.showsOrrery {
                     model.openLens()
                 } else if let ring = geometry.ring(atRadius: radius) {
                     model.setFocus(ring)
@@ -167,6 +187,9 @@ struct InstrumentView: View {
             ))
             .accessibilityHidden(true)
     }
+
+    /// How far outside the Earth's disc a tap still turns it, in design points.
+    static let earthTapSlack: CGFloat = 4
 
     private func applyGesture() {
         let base = gestureBase ?? model.focus
@@ -200,9 +223,10 @@ struct InstrumentView: View {
                 .accessibilityHint("Opens the lens")
                 .accessibilityAddTraits(.isButton)
                 .accessibilityAction { model.openLens() }
-                .designFrame(center: metrics.center, radius: geometry.bezelRadius)
+                .designFrame(center: metrics.center,
+                             radius: metrics.showsOrrery ? geometry.bezelRadius : geometry.outerRadius)
 
-            ForEach(reading.counters, id: \.level) { counter in
+            ForEach(metrics.showsOrrery ? reading.counters : [], id: \.level) { counter in
                 Color.clear
                     .accessibilityElement()
                     .accessibilityLabel(InstrumentSpeech.counterLabel(counter))
@@ -212,7 +236,19 @@ struct InstrumentView: View {
                     .designFrame(center: planet(counter.live?.cycle.phase.value, radius: geometry.ringRadii[counter.level.index]), radius: 14)
             }
 
-            if reading.showsSunRing {
+            if reading.live != nil {
+                Color.clear
+                    .accessibilityElement()
+                    .accessibilityLabel("The Earth from the Moon")
+                    .accessibilityIdentifier("now.earth")
+                    .accessibilityValue(model.centreEarth.spoken)
+                    .accessibilityHint("Shows the next view")
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityAction { model.showNextCentreEarth() }
+                    .designFrame(center: geometry.centrePoint, radius: geometry.earthRadius)
+            }
+
+            if metrics.showsOrrery, reading.showsSunRing {
                 Color.clear
                     .accessibilityElement()
                     .accessibilityLabel(InstrumentSpeech.sunLabel)

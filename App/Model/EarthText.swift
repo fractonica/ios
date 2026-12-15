@@ -37,27 +37,13 @@ enum EarthText {
     /// `12:56` without `seconds`), day and time within 300 days
     /// (`9 OCT 01:34`), else the date (`3 FEB 2028`). Used by every screen
     /// for a threshold (the NOW countdowns, the lens, the wave), so one
-    /// threshold reads the same everywhere; the bezel's words use the short
-    /// form of the same rule (``bezelWhen(_:from:zone:)``).
+    /// threshold reads the same everywhere.
     static func when(_ instant: Instant, from now: Instant, zone: TimeZone, seconds: Bool = true) -> String {
         let civil = thresholdFields(instant, zone: zone)
         if isSameDay(civil, momentFields(now, zone: zone)) {
             return civil.text(seconds ? .time : .minute) ?? ""
         }
         return civil.text(isWithin300Days(instant, of: now) ? .dayMonthTime : .dayMonthYear) ?? ""
-    }
-
-    /// The short form of ``when(_:from:zone:seconds:)`` for the words that
-    /// run along the instrument's bezel, where a long text would cross the
-    /// graduations: the clock time on the day shown (`12:56`, the design's
-    /// `END 12:56`), the day within 300 days (`27 SEP`), else the month and
-    /// year (`JAN 2028`). Never a time of day without its day.
-    static func bezelWhen(_ instant: Instant, from now: Instant, zone: TimeZone) -> String {
-        let civil = thresholdFields(instant, zone: zone)
-        if isSameDay(civil, momentFields(now, zone: zone)) {
-            return civil.text(.minute) ?? ""
-        }
-        return civil.text(isWithin300Days(instant, of: now) ? .dayMonth : .monthYear) ?? ""
     }
 
     /// `56 min 12 s`, `5 h 3 min`, `4 d 2 h`, `41 s`, `9.27 s`: the time to a

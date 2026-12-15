@@ -28,24 +28,46 @@ struct InstrumentMetrics: Equatable, Sendable {
     var limbRadius: CGFloat
     var limbStepDegrees: CGFloat
     var limbSpan: Int
-    /// Whether the counter rings, the alidade and the words are drawn. The
-    /// lens's small ring switches them off.
+    /// Whether the counter rings, the Sun's ring and the alidade are drawn
+    /// (the orrery of DESIGN.md §5), and the cycle's name above the centre.
+    /// NOW draws neither since 2026-12-15 (the owner: the outer rings were
+    /// hard to read, and the name took the Earth's room); the lens's small
+    /// ring never did.
     var showsOrrery = true
     var showsWords = true
+    /// Whether the hero takes the orrery's room when there is no orrery: its
+    /// nest reaches out to ``maxOuterRadius`` for every focus, and the bezel
+    /// and the centre grow with it (NOW, the owner, 2026-12-15: "make Earth
+    /// and wave around it bigger").
+    var heroFillsOrrery = false
 
     /// Phone: centre (196.5, 277), R 102, the limb on r 209 (DESIGN.md §7).
+    /// NOW draws it without the orrery, its hero out to r 186.3.
     static let phone = InstrumentMetrics(
         center: CGPoint(x: 196.5, y: 277), radius: 102, nestDepth: 2,
         ringGap: 9.5, majorRingGap: 6.5, maxOuterRadius: 186.3, isLarge: false,
-        glyphUnit: 8.8, limbRadius: 209, limbStepDegrees: 8.2, limbSpan: 5
+        glyphUnit: 8.8, limbRadius: 209, limbStepDegrees: 8.2, limbSpan: 5,
+        showsOrrery: false, showsWords: false, heroFillsOrrery: true
     )
 
-    /// Desktop: centre (452, 384), R 172, the limb on r 352.
+    /// Desktop: centre (452, 384), R 172, the limb on r 352; on NOW without
+    /// the orrery, its hero out to r 305.7.
     static let desktop = InstrumentMetrics(
         center: CGPoint(x: 452, y: 384), radius: 172, nestDepth: 3,
         ringGap: 13, majorRingGap: 10.5, maxOuterRadius: 305.7, isLarge: true,
-        glyphUnit: 12.7, limbRadius: 352, limbStepDegrees: 5.6, limbSpan: 7
+        glyphUnit: 12.7, limbRadius: 352, limbStepDegrees: 5.6, limbSpan: 7,
+        showsOrrery: false, showsWords: false, heroFillsOrrery: true
     )
+
+    /// The same instrument with the design's orrery and words (DESIGN.md §5),
+    /// its hero at R: what NOW drew until 2026-12-15.
+    var withOrrery: InstrumentMetrics {
+        var metrics = self
+        metrics.showsOrrery = true
+        metrics.showsWords = true
+        metrics.heroFillsOrrery = false
+        return metrics
+    }
 
     /// The NOW screen's instrument for an arrangement.
     static func standard(_ layout: LayoutClass) -> InstrumentMetrics {
@@ -75,9 +97,6 @@ struct InstrumentMetrics: Equatable, Sendable {
     var graduationLength: CGFloat { isLarge ? 3.6 : 2.4 }
     var longGraduationLength: CGFloat { isLarge ? 7 : 4.6 }
     var thresholdTickLength: CGFloat { isLarge ? 9 : 6 }
-    /// The bezel words sit this far inside the bezel.
-    var bezelWordInset: CGFloat { isLarge ? 18 : 12.5 }
-    var bezelWordSize: CGFloat { isLarge ? 8 : 6.2 }
     var titleSize: CGFloat { isLarge ? 19 : 12.5 }
     var ringLetterSize: CGFloat { isLarge ? 10 : 8 }
     var ringLetterOffset: CGFloat { isLarge ? 12 : 9.5 }

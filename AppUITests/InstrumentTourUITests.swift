@@ -91,6 +91,14 @@ final class InstrumentTourUITests: XCTestCase {
         element("nuclide.period.1").tap()
         XCTAssertTrue(wait { self.spoken(self.element("nuclide.phase")).hasPrefix("ζ 7, ") }, spoken(phase))
         attach("nuclide")
+        // A tap on the figure turns it to the Earth's path through the
+        // Moon's frame (cell 21 at A, SPEC §19.3); another turns it back.
+        figure.tap()
+        XCTAssertTrue(wait { self.spoken(self.element("nuclide.figure")).hasPrefix("The Earth from the Moon, cell 21") },
+                      spoken(figure))
+        attach("nuclide-path")
+        element("nuclide.figure").tap()
+        XCTAssertTrue(wait { self.spoken(self.element("nuclide.figure")).hasPrefix("ε 7 of 13") }, spoken(figure))
 
         // And back to NOW.
         element("sigil.now").tap()

@@ -61,6 +61,13 @@ extension Theme {
             nestedOpacity: [0.9, 0.75, 0.6]
         ),
         // Only what is "now" glows on the tablet.
-        glow: Glow(radiusPhone: 3.0, radiusDesktop: 3.6, arc: 0, glyph: 0, now: 0.9, planet: 0)
+        glow: Glow(radiusPhone: 3.0, radiusDesktop: 3.6, arc: 0, glyph: 0, now: 0.9, planet: 0),
+        // Astrolabe's rule in this palette: ocean the seam, land dim at 62 %
+        // over it, night basalt0 at 78 % over the day, the shadow basalt0.
+        globe: Globe(
+            sea: 0x2E2821, land: 0x736959, nightSea: 0x13100D, nightLand: 0x241F1A,
+            shade: 0x0B0907, penumbra: 0.42, umbra: 0.9,
+            limb: 0x6A5E4D, mirror: 0x9D917B, mark: 0xECE2CC
+        )
     )
 }

@@ -167,26 +167,16 @@ final class EarthAndEdgeTests: XCTestCase {
     }
 
     /// A time of day alone only for a threshold on the day shown; a day and
-    /// a time within the year; a date beyond. The same on the bezel and
-    /// under the NOW countdowns.
+    /// a time within the year; a date beyond: under the NOW countdowns.
     func testFarThresholdsCarryTheirDay() throws {
         let alpha = NowReading.read(clock, at: a, focus: .alpha)
         let earth = NowEarth.read(alpha, at: a, zone: utc)
         let alphaThreshold = try XCTUnwrap(alpha.live?.countdowns.first?.threshold.instant)
         XCTAssertGreaterThan(alphaThreshold.microseconds(since: a), 300 * 86_400_000_000)
         XCTAssertFalse(try XCTUnwrap(earth.countdownTimes.first).contains(":"), "a bare clock time for a far threshold")
-        let layer = EarthLayer.read(InstrumentReading.read(clock, at: a, focus: .alpha), clock: clock, at: a, zone: utc)
-        for (quarter, text) in layer.bezelTimes {
-            XCTAssertFalse(text.contains(":"), "\(quarter): \(text)")
-        }
-        XCTAssertEqual(layer.bezelTimes[.valley], "JAN 2028")
-        // At δ the thresholds are months away (a Delta is 210.7 d, SPEC 3.0.0),
-        // within 300 days: their day. The End, 106 days on, is in the next year.
-        let delta = EarthLayer.read(InstrumentReading.read(clock, at: a, focus: .delta), clock: clock, at: a, zone: utc)
-        XCTAssertEqual(delta.bezelTimes[.end], "22 JAN")
-        // The Helion's End is the same day: the design's `END 12:56`.
-        let helion = EarthLayer.read(InstrumentReading.read(clock, at: a, focus: .helion), clock: clock, at: a, zone: utc)
-        XCTAssertEqual(helion.bezelTimes[.end], "12:56")
+        // The Helion's End is the same day: a clock time alone.
+        let helion = NowEarth.read(NowReading.read(clock, at: a, focus: .helion), at: a, zone: utc)
+        XCTAssertEqual(helion.countdownTimes.first, "12:56:12")
     }
 
     // MARK: Civil days on the Sun's ring

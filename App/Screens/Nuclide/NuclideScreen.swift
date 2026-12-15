@@ -6,33 +6,54 @@ import FractonicaKit
 /// wherever time travel has taken the app.
 ///
 /// - **State**: the period whose phase the glyph shows, `model.nuclidePeriod`
-///   (0 ε … 4 ι).
-/// - **Gestures**: tap a line of the reading to pick its period. On the Mac
-///   ← → ↑ ↓ and the scroll wheel step through the periods.
-/// - **Drawing**: `NuclideRenderer`, placed by `NuclideGeometry`.
+///   (0 ε … 4 ι), and what the figure shows, `model.nuclideFigure`: the
+///   flower or the Earth's path through the Moon's frame (the owner,
+///   2026-12-15).
+/// - **Gestures**: tap a line of the reading to pick its period; tap the
+///   figure to turn to the other one. On the Mac ← → ↑ ↓ and the scroll
+///   wheel step through the periods.
+/// - **Drawing**: `NuclideRenderer` (the path: `NuclideSkyRenderer`), placed
+///   by `NuclideGeometry`; the two figures cross-fade.
 /// - **Redraw**: with the moment shown; the running bin moves within a
 ///   Preon (about eight minutes), so the app's usual pace is ample.
 struct NuclideScreen: View {
     @Environment(AppModel.self) private var model
     @Environment(\.designSpace) private var space
+    @Environment(\.displayScale) private var displayScale
+    @Environment(\.theme) private var theme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let reading = NuclideReading.read(model.clock, at: model.instant)
+        let clock = model.clock, instant = model.instant
+        let reading = NuclideReading.read(clock, at: instant)
         let geometry = NuclideGeometry.standard(space.layout)
         let period = model.nuclidePeriod
+        let figure = model.nuclideFigure
+        // The path (309 of the core's librations) and the Earth's picture
+        // (made once a Flavon, small): read whichever figure is shown, so
+        // the cross-fade has both.
+        let sky = NuclideSky.read(clock, at: instant)
+        let earth = sky.flatMap {
+            GlobeRenderer.image(clock, at: instant, picture: .whole,
+                                radius: NuclideSkyRenderer.earthRadius($0, geometry: geometry),
+                                pixelsPerPoint: space.scale * displayScale, theme: theme)
+        }
         ZStack {
             PlateView(center: geometry.center, firstRadius: geometry.ring + geometry.numeralDistance + 22)
-            DesignCanvas { ink in
-                NuclideRenderer.draw(reading, period: period, geometry: geometry, in: &ink)
+            MotionCanvas(value: figure == .earth ? 1.0 : 0.0) { ink, mix in
+                NuclideRenderer.draw(reading, period: period, geometry: geometry, figure: mix, sky: sky, earth: earth,
+                                     in: &ink)
             }
+            .animation(Motion.screen.animation(reduceMotion: reduceMotion), value: figure)
 
-            Color.clear
-                .accessibilityElement()
+            Button { model.toggleNuclideFigure() } label: { Color.clear.contentShape(Rectangle()) }
+                .buttonStyle(.plain)
                 .accessibilityLabel(NuclideSpeech.figureLabel)
                 .accessibilityIdentifier("nuclide.figure")
-                .accessibilityValue(NuclideSpeech.figure(reading))
+                .accessibilityValue(figure == .earth ? NuclideSpeech.sky(sky) : NuclideSpeech.figure(reading))
+                .accessibilityHint(NuclideSpeech.figureHint(figure))
+                .help(NuclideSpeech.figureHint(figure))
                 .designFrame(geometry.flowerFrame)
-                .allowsHitTesting(false)
 
             ForEach(Array(reading.periods.enumerated()), id: \.offset) { index, line in
                 Button { model.nuclidePeriod = index } label: { Color.clear.contentShape(Rectangle()) }
@@ -79,6 +100,17 @@ enum NuclideSpeech {
     }
 
     static let periodHint = "Shows its phase on the glyph"
+
+    /// What a tap on the figure does.
+    static func figureHint(_ figure: NuclideFigure) -> String {
+        figure == .flower ? "Shows the Earth's path seen from the Moon" : "Shows the flower"
+    }
+
+    /// `The Earth from the Moon, cell 45, its path over the Nuclide`.
+    static func sky(_ sky: NuclideSky?) -> String {
+        guard let sky else { return "The Earth from the Moon" }
+        return "The Earth from the Moon, cell \(NuclideSkyRenderer.cellText(sky.cell)), its path over the Nuclide"
+    }
 
     /// `Phase`: the glyph's label.
     static let glyphLabel = "Phase"

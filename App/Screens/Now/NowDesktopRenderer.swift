@@ -4,8 +4,8 @@ import FractonicaKit
 /// The right column of the NOW screen on the desktop (DESIGN.md §7,
 /// x 842 – 1224 of 1280 × 800): the Pentad line, the four major names with
 /// their quarter words, the reading, the period pair (the focus and the
-/// level under it: quinary glyph, bead counter, countdown), the Sun, and the next
-/// thresholds across the coarser levels.
+/// level under it: quinary glyph, bead counter, countdown), the Octant (where
+/// the Sun's block was), and the next thresholds across the coarser levels.
 enum NowDesktopRenderer {
     static let left: CGFloat = 842
     static let right: CGFloat = 1224
@@ -79,12 +79,13 @@ enum NowDesktopRenderer {
             }
         }
 
-        // The Sun.
+        // The Octant, where the Sun's block was (the Sun stays on its ring).
         y += 132
         ink.line(from: CGPoint(x: x0, y: y - 30), to: CGPoint(x: x1, y: y - 30), palette.etch2, width: theme.line.engraving)
-        NowPieces.sunBlock(
-            live.sun, earth: earthLines, earthOpacity: earth,
-            glyphCentre: CGPoint(x: x0 + 44, y: y + 22), glyphUnit: 4.6, columns: [x0 + 118, x0 + 208, x0 + 302],
+        NowPieces.octantBlock(
+            live.octant, earth: earthLines, earthOpacity: earth,
+            glyphCentre: CGPoint(x: x0 + 52, y: y + 22), glyphUnit: 4.6, pitch: 5,
+            columns: [x0 + 122, x0 + 208, x0 + 302],
             labelY: y + 8, valueY: y + 32, earthY: y + 48, valueSize: 19, earthSize: 10, in: &ink
         )
 

@@ -11,7 +11,7 @@ enum Motion {
     case mode
     /// A phase glyph changing state: redrawn, cross-faded.
     case glyph
-    /// A bezel word handing the light to the next threshold.
+    /// A threshold tick on the bezel handing the light to the next one.
     case threshold
     /// A bead turning from hollow to bone.
     case bead

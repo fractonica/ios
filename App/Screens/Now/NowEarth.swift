@@ -5,8 +5,8 @@ import FractonicaKit
 /// instants of a ``NowReading``.
 ///
 /// EARTH MODE ONLY: built only while the mode is Earth (or fading out of it).
-/// Every string comes from `EarthText` (the core's Earth forms), the drift
-/// in seconds from `ShimCoreGaps.seconds`.
+/// Every string comes from `EarthText` (the core's Earth forms), the
+/// Octant's slip from the core's duration of the shim's microseconds.
 struct NowEarth: Equatable, Sendable {
     /// `THU 8 OCT 2026  ·  12:00:00 UTC`, under the reading.
     var dateLine = ""
@@ -15,11 +15,12 @@ struct NowEarth: Equatable, Sendable {
     /// until it (`56 min 12 s`).
     var countdownTimes: [String] = []
     var countdownDurations: [String] = []
-    /// Under the Sun's values: the sync's start, the drift in seconds, the
-    /// time of its next quarter.
-    var syncStart = ""
-    var driftSeconds = ""
-    var syncNext = ""
+    /// Under the Octant's values: when it began (`28 JUL 15:52`), when it
+    /// ends (`29 JUL 01:47`, with its year beyond 300 days), and its slip as
+    /// a length of time (`69 d 22 h`).
+    var octantStart = ""
+    var octantEnd = ""
+    var octantSlip = ""
     /// When each upcoming threshold falls, in the order of `Live.upcoming`.
     var upcoming: [String] = []
 
@@ -33,10 +34,11 @@ struct NowEarth: Equatable, Sendable {
             earth.countdownTimes.append(at.map { EarthText.when($0, from: instant, zone: zone) } ?? "")
             earth.countdownDurations.append(at.map { EarthText.duration(from: instant, to: $0) } ?? "")
         }
-        if let sun = live.sun {
-            earth.syncStart = EarthText.dayClock(sun.sync.start, zone: zone, seconds: false)
-            earth.driftSeconds = ShimCoreGaps.seconds(microseconds: sun.sync.driftMicroseconds)
-            earth.syncNext = sun.sync.next.instant.map { EarthText.dayClock($0, zone: zone, seconds: true) } ?? ""
+        if let octant = live.octant?.octant {
+            earth.octantStart = EarthText.when(octant.start, from: instant, zone: zone, seconds: false)
+            earth.octantEnd = octant.end.map { EarthText.when($0, from: instant, zone: zone, seconds: false) } ?? ""
+            earth.octantSlip = Fractonica.duration(microseconds: ShimCoreGaps.octantSlipMicroseconds(octant.slip),
+                                                   maxParts: 2)
         }
         earth.upcoming = live.upcoming.map { row in
             row.threshold.instant.map { EarthText.when($0, from: instant, zone: zone) } ?? ""

@@ -6,12 +6,16 @@ import FractonicaKit
 ///
 /// What is visible and changes on its own:
 /// - the reading's finest term, the Blink count: the running Blink's end;
-/// - the centre's quinary glyph of the focus and the glyph of the level
-///   under it (the desktop's period pair): their next change
+/// - the quinary glyphs of the focus and of the level under it (the
+///   desktop's period pair, the lens): their next change
 ///   (`ShimCoreGaps.quinaryGlyph`, the core's instant of the next state's
 ///   phase);
-/// - the Sun's two quinary glyphs: their `nextChange`
+/// - the Sun's two quinary glyphs (WAVE): their `nextChange`
 ///   (`ShimCoreGaps.quinarySyncOdometer`);
+/// - the Octant's digits at the foot of NOW (its glyphs and the six digits
+///   written): their next change (`ShimCoreGaps.octantNextChange`);
+/// - the Earth at NOW's centre, drawn once a Flavon (`GlobeRenderer`): a
+///   Flavon ends on a Blink's end, below;
 /// - the countdowns to the next thresholds (NOW, the lens, WAVE's list) and
 ///   to the Sun's next quarter: when each text next changes, from the core
 ///   (`frc_span_next_change`), for the levels around the focus that the
@@ -54,6 +58,7 @@ enum ClockSchedule {
             try? clock.cycle(.blink, at: now).end,
             (try? ShimCoreGaps.quinaryGlyph(clock, focus, at: now))?.nextChange,
             (try? ShimCoreGaps.quinarySyncOdometer(clock, at: now))?.nextChange,
+            ShimCoreGaps.octantNextChange(clock, at: now, digits: ShimCoreGaps.octantDigitsWritten),
         ]
         if let child = focus.child {
             candidates.append((try? ShimCoreGaps.quinaryGlyph(clock, child, at: now))?.nextChange)

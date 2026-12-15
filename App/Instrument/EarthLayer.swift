@@ -1,19 +1,13 @@
 import Foundation
 import FractonicaKit
 
-/// The Earth-mode additions on the instrument (DESIGN.md §9): when each
-/// threshold falls, on the bezel words, and the civil days of the running
-/// sync hung on the Sun's ring (hour ticks, 6-hour ticks, midnight ticks with
+/// The Earth-mode additions on the instrument (DESIGN.md §9): the civil
+/// days of the running sync hung on the Sun's ring (hour ticks, 6-hour ticks, midnight ticks with
 /// the day of the month): 19 Helions against 4 days.
 ///
 /// EARTH MODE ONLY: built and drawn only when the mode is Earth (or fading
 /// out of it). Pure mode never constructs one.
 struct EarthLayer: Equatable, Sendable {
-    /// For each threshold of the focused cycle that is in the catalogue: its
-    /// clock time when it falls on the civil day shown (`12:56`), else its
-    /// day (`27 SEP`), or its month when it is far (`JAN 2028`): the bezel's
-    /// short form; the countdowns under the reading carry the full one.
-    var bezelTimes: [Quarter: String] = [:]
     /// The ticks on the Sun's ring.
     var sunTicks: [SunTick] = []
 
@@ -33,11 +27,6 @@ struct EarthLayer: Equatable, Sendable {
     static func read(_ reading: InstrumentReading, clock: Catalogue, at instant: Instant, zone: TimeZone) -> EarthLayer {
         var layer = EarthLayer()
         guard let live = reading.live else { return layer }
-        for quarter in Quarter.allCases {
-            if let at = live.points[quarter] {
-                layer.bezelTimes[quarter] = EarthText.bezelWhen(at, from: instant, zone: zone)
-            }
-        }
         if let sync = live.sun?.sync {
             layer.sunTicks = sunTicks(of: sync, clock: clock, zone: zone)
         }

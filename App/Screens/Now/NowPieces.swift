@@ -2,7 +2,7 @@ import SwiftUI
 import FractonicaKit
 
 /// The blocks both arrangements of the NOW screen share: the Pentad mark,
-/// the reading line, the Sun's three values. Positions are the caller's.
+/// the reading line, the Octant's block. Positions are the caller's.
 enum NowPieces {
     /// The Pentad mark: the polygon with its vertices lit through the running
     /// Helion, the numeral inside it, and the words beside it.
@@ -71,41 +71,34 @@ enum NowPieces {
                  theme.engraved(small, palette.ash, tracking: theme.type.dateTracking), anchor: anchor)
     }
 
-    /// The Sun's block: its two quinary glyphs, then SOLAR SYNC, DRIFT and the
-    /// countdown to the sync's next quarter, with their Earth lines.
+    /// The Octant's block (SPEC §18), where the Sun's stood (the owner,
+    /// 2026-12-15): the first four octal digits of its phase as one-stroke
+    /// quinary glyphs, then OCTANT (its ordinal), PHASE and SLIP (the first
+    /// six octal digits of each), with their Earth lines (when it began and
+    /// ends, the slip as a length of time).
     /// - Parameters:
-    ///   - glyphCentre / glyphUnit: the sync odometer; `glyphUnit` is the
-    ///     unit of the three ternary glyphs the two quinary ones replaced, so
-    ///     they stand as tall as those did.
+    ///   - glyphCentre / glyphUnit / pitch: the row of glyphs; `glyphUnit` is
+    ///     the unit of a pair of ternary glyphs (the Sun's were drawn so),
+    ///     `pitch` the distance between stems in quinary units.
     ///   - columns: the x of the three value columns.
     ///   - labelY / valueY / earthY: the three baselines.
-    static func sunBlock(
-        _ sun: NowReading.SunFigures?, earth: NowEarth?, earthOpacity: Double,
-        glyphCentre: CGPoint, glyphUnit: CGFloat, columns: [CGFloat],
+    static func octantBlock(
+        _ octant: NowReading.OctantFigures?, earth: NowEarth?, earthOpacity: Double,
+        glyphCentre: CGPoint, glyphUnit: CGFloat, pitch: CGFloat, columns: [CGFloat],
         labelY: CGFloat, valueY: CGFloat, earthY: CGFloat, valueSize: CGFloat, earthSize: CGFloat,
         in ink: inout Ink
     ) {
-        // In the partial syncs at the catalogue's ends the core has no sync
-        // reading: the block is left out whole, never labels over nothing.
-        guard let sun else { return }
+        guard let octant else { return }
         let palette = ink.palette, theme = ink.theme
-        GlyphRenderer.drawQuinaryRow(sun.odometer.states, center: glyphCentre,
-                                     unit: glyphUnit * GlyphRenderer.quinaryScale, pitch: 6.4,
-                                     color: palette.sol, glow: theme.glow.glyph * 0.85, in: &ink)
-        // The last label names the quarter the core says comes next; with
-        // nothing later (the closing instant) that column is left out.
-        var labels = ["Solar sync", "Drift"]
-        var values: [String?] = [sun.number, sun.drift]
-        if sun.sync.next.instant != nil {
-            labels.append("\(sun.sync.next.quarter.name) in")
-            values.append(sun.nextSpan)
-        }
-        let earthLines = [earth?.syncStart, earth?.driftSeconds, earth?.syncNext]
+        GlyphRenderer.drawQuinaryRow(octant.glyphs, strokes: 1, center: glyphCentre,
+                                     unit: glyphUnit * GlyphRenderer.quinaryScale, pitch: pitch,
+                                     color: palette.lumen, glow: theme.glow.glyph * 0.85, in: &ink)
+        let labels = ["Octant", "Phase", "Slip"]
+        let values = [octant.ordinal, octant.phase, octant.slip]
+        let earthLines = [earth?.octantStart, earth?.octantEnd, earth?.octantSlip]
         for (index, x) in columns.prefix(labels.count).enumerated() {
-            ink.text(labels[index], at: CGPoint(x: x, y: labelY), theme.engraved(7.2, palette.solLabel))
-            if let value = values[index] {
-                ink.text(value, at: CGPoint(x: x, y: valueY), theme.value(valueSize))
-            }
+            ink.text(labels[index], at: CGPoint(x: x, y: labelY), theme.engraved(7.2, palette.ash))
+            ink.text(values[index], at: CGPoint(x: x, y: valueY), theme.value(valueSize))
             if let line = earthLines[index], !line.isEmpty, earthOpacity > 0 {
                 ink.text(Ink.earth(line), at: CGPoint(x: x, y: earthY), theme.earthText(earthSize), opacity: earthOpacity)
             }

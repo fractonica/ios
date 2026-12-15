@@ -11,6 +11,11 @@ import FractonicaKit
 /// A Helion has seven rings and they fit as designed. A deeper focus has more
 /// ancestors than the design has room for: the gaps are then compressed
 /// evenly so that the outermost ring stays at ``InstrumentMetrics/maxOuterRadius``.
+///
+/// Without the orrery (``InstrumentMetrics/showsOrrery`` off: NOW) there are
+/// no rings; with ``InstrumentMetrics/heroFillsOrrery`` the hero is drawn as
+/// large as reaches ``InstrumentMetrics/maxOuterRadius``, and the bezel and
+/// the Earth inside it grow with it.
 struct InstrumentGeometry: Equatable, Sendable {
     let metrics: InstrumentMetrics
     let focus: Level
@@ -59,7 +64,7 @@ struct InstrumentGeometry: Equatable, Sendable {
         var sunOffset: CGFloat?
         var offset: CGFloat = 0
         var last: CGFloat = 0
-        var level = focus.parent
+        var level = metrics.showsOrrery ? focus.parent : nil
         while let ring = level {
             offsets[ring.index] = offset
             last = offset
@@ -78,6 +83,9 @@ struct InstrumentGeometry: Equatable, Sendable {
         // the design's own gaps already are for this many ancestors), the
         // rings stay there and the hero ring is drawn smaller instead.
         var heroRadius = metrics.radius
+        if metrics.heroFillsOrrery, !metrics.showsOrrery {
+            heroRadius = (metrics.maxOuterRadius - margin) / reach.outer
+        }
         var firstRingRadius = max(metrics.firstRingRadius, reach.outer * heroRadius + margin)
         if last > 0 {
             let designSqueeze = min(1, max(metrics.maxOuterRadius - metrics.firstRingRadius, 0) / last)
@@ -92,7 +100,10 @@ struct InstrumentGeometry: Equatable, Sendable {
         self.firstRingRadius = firstRingRadius
         // The bezel stays inside the first-level arcs (what is nested on
         // them is engraving fine enough to cross its graduations).
-        let bezelRadius = min(metrics.bezelRadius, reach.innerHero * heroRadius - margin)
+        // At the design's 0.71 R; with the hero filling the orrery's room,
+        // at 0.71 of its larger R.
+        let designBezel = metrics.heroFillsOrrery ? metrics.bezelRadius * heroRadius / metrics.radius : metrics.bezelRadius
+        let bezelRadius = min(designBezel, reach.innerHero * heroRadius - margin)
         self.bezelRadius = bezelRadius
         glyphUnit = metrics.glyphUnit * bezelRadius / metrics.bezelRadius
 
@@ -103,6 +114,30 @@ struct InstrumentGeometry: Equatable, Sendable {
         sunRadius = sunOffset.map { firstRingRadius + $0 * squeeze }
         outerRadius = offsets.isEmpty ? reach.outer * heroRadius : firstRingRadius + last * squeeze
     }
+
+    /// Where the centre's picture stands: the instrument's centre, a little
+    /// lower when the cycle's name is written above it (where the row of the
+    /// pair of ternary glyphs stood).
+    var centrePoint: CGPoint {
+        let center = metrics.center
+        return CGPoint(x: center.x, y: center.y + (metrics.showsWords ? glyphUnit * 0.4 : 0))
+    }
+
+    /// The radius of the Earth at the centre. Under the cycle's name: half
+    /// the height of the pair of two-stroke ternary glyphs at ``glyphUnit``
+    /// (the core's ink bounds, `frc_glyph_bounds`), as tall as the glyph it
+    /// replaced. Without the name (NOW): the whole bezel, less the threshold
+    /// ticks and ``earthClearance`` of it.
+    var earthRadius: CGFloat {
+        guard metrics.showsWords else {
+            return bezelRadius * (1 - Self.earthClearance) - metrics.thresholdTickLength
+        }
+        return Glyph.inkBounds(strokes: 2, unit: glyphUnit).height / 2
+    }
+
+    /// The share of the bezel's radius left between the Earth and the
+    /// threshold ticks.
+    static let earthClearance: CGFloat = 0.06
 
     /// The ancestor whose ring is nearest to `radius` (a tap on the orrery),
     /// if the tap is on the rings at all.

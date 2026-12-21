@@ -1,0 +1,79 @@
+import SwiftUI
+import FractonicaRecords
+
+/// One entry opened: its moment written out, all of its text, its files at
+/// their full width, and the two things that can be done to it.
+struct JournalEntryView: View {
+    let reading: EntryReading
+    let scribe: Scribe
+    /// Whether it covers the list (phone) and so needs a way back to it.
+    let covers: Bool
+    let close: () -> Void
+    let edit: () -> Void
+    let delete: () -> Void
+
+    @State private var asksDelete = false
+
+    var body: some View {
+        let palette = scribe.palette
+        VStack(alignment: .leading, spacing: 0) {
+            if covers {
+                Button(action: close) {
+                    scribe.engraved("‹  Journal", 7.5, palette.ash)
+                        .frame(minWidth: 44, minHeight: 44, alignment: .leading)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Back to the journal")
+                .accessibilityIdentifier("entry.close")
+                .padding(.horizontal, scribe.length(20))
+            }
+            Scroll {
+                VStack(alignment: .leading, spacing: scribe.length(12)) {
+                    VStack(alignment: .leading, spacing: scribe.length(5)) {
+                        scribe.value(reading.stamp, 12.5)
+                            .accessibilityIdentifier("entry.stamp")
+                        scribe.engraved([reading.pentad, reading.name].filter { !$0.isEmpty }.joined(separator: " · "), 6.8, palette.ash)
+                        if let earth = reading.earth { scribe.earth(Ink.earth(earth), 9) }
+                    }
+                    Rectangle().fill(palette.etch2).frame(height: 1)
+                    if reading.emoji != nil || reading.title != nil {
+                        HStack(alignment: .firstTextBaseline, spacing: scribe.length(8)) {
+                            if let emoji = reading.emoji { Text(emoji).font(scribe.font(24)) }
+                            if let title = reading.title { scribe.letter(title, 21, palette.bone, weight: scribe.theme.type.readingWeight) }
+                        }
+                    }
+                    if !reading.text.isEmpty {
+                        scribe.prose(reading.text)
+                            .font(scribe.font(14))
+                            .foregroundStyle(palette.bone)
+                            .lineSpacing(scribe.length(4))
+                            .textSelection(.enabled)
+                            .accessibilityIdentifier("entry.text")
+                    }
+                    ForEach(Array(reading.blobs.enumerated()), id: \.offset) { _, blob in
+                        BlobTile(blob: blob, large: true, scribe: scribe)
+                            .aspectRatio(BlobTile.shape(blob), contentMode: .fit)
+                    }
+                    HStack(spacing: scribe.length(10)) {
+                        EngravedButton(title: "Edit", scribe: scribe, identifier: "entry.edit", action: edit)
+                        EngravedButton(title: "Delete", scribe: scribe, identifier: "entry.delete") { asksDelete = true }
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.top, scribe.length(6))
+                }
+                .padding(.horizontal, scribe.length(20))
+                .padding(.bottom, scribe.length(24))
+            }
+        }
+        .background(palette.void)
+        .confirmationDialog("Delete this entry?", isPresented: $asksDelete, titleVisibility: .visible) {
+            // Not the word on the entry's own button: on a wide screen
+            // both are on screen at once and must be told apart.
+            Button("Delete entry", role: .destructive, action: delete)
+            Button("Keep", role: .cancel) {}
+        } message: {
+            Text("It is deleted on the hub and on every device too.")
+        }
+    }
+}

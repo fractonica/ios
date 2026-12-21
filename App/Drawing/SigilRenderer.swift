@@ -4,7 +4,8 @@ import SwiftUI
 /// line as everything else: ring-with-planet (NOW), rungs (LADDER), reticle
 /// (LENS), two half-arcs (WAVE), a ring of seven arcs (SEQUENCE: the seven
 /// ζ of a Nuclide, eleven names each), a small flower with its anchor's bead
-/// (NUCLIDE). No bar, no background, no badge.
+/// (NUCLIDE), a written leaf (JOURNAL), a hub with three spokes (HUB). No
+/// bar, no background, no badge.
 enum SigilRenderer {
     static func draw(_ screen: Screen, center: CGPoint, color: Color, in ink: inout Ink) {
         let width = ink.theme.line.sigil
@@ -51,6 +52,37 @@ enum SigilRenderer {
             ink.stroke(NuclideFlower.path(NuclideFlower.whole(7, first: 1, last: 5), closed: true, transform: place),
                        color, width: width)
             ink.circle(CGPoint(x: x, y: y + 0.8 - scale), radius: 1.6, fill: color)
+        case .journal:
+            // A leaf with its corner turned and three lines written on it.
+            let leaf = CGMutablePath()
+            leaf.move(to: CGPoint(x: x - 5.5, y: y - 7.5))
+            leaf.addLine(to: CGPoint(x: x + 2, y: y - 7.5))
+            leaf.addLine(to: CGPoint(x: x + 5.5, y: y - 4))
+            leaf.addLine(to: CGPoint(x: x + 5.5, y: y + 7.5))
+            leaf.addLine(to: CGPoint(x: x - 5.5, y: y + 7.5))
+            leaf.closeSubpath()
+            ink.stroke(leaf, color, width: width)
+            for (line, length) in [5, 6, 4].enumerated() {
+                let lineY = y - 1.5 + CGFloat(line) * 3
+                ink.line(from: CGPoint(x: x - 3, y: lineY), to: CGPoint(x: x - 3 + CGFloat(length), y: lineY), color, width: width)
+            }
+        case .hub:
+            HubMark.draw(center: center, radius: 7.5, color: color, in: &ink)
+        }
+    }
+}
+
+/// The mark of the hub: a small ring with three spokes, each ending in a
+/// bead (the devices and apps it serves). The sigil of HUB, and the mark in
+/// JOURNAL's head that opens it.
+enum HubMark {
+    static func draw(center: CGPoint, radius: CGFloat, color: Color, in ink: inout Ink) {
+        let width = ink.theme.line.sigil
+        ink.circle(center, radius: radius * 0.36, stroke: color, width: width)
+        for spoke in 0 ..< 3 {
+            let angle = -CGFloat.pi / 2 + CGFloat(spoke) * 2 * .pi / 3
+            ink.line(from: center.polar(radius * 0.36, angle), to: center.polar(radius * 0.78, angle), color, width: width)
+            ink.circle(center.polar(radius, angle), radius: radius * 0.22, fill: color)
         }
     }
 }

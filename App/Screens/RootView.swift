@@ -56,6 +56,11 @@ struct RootView: View {
             return .handled
         }
         .onKeyPress(.escape) {
+            // The hub is reached from the journal, and leaves to it.
+            if model.screen == .hub {
+                model.screen = .journal
+                return .handled
+            }
             guard model.screen == .lens else { return .ignored }
             model.closeLens()
             return .handled
@@ -98,6 +103,8 @@ struct RootView: View {
         case .wave: WaveScreen()
         case .sequence: SequenceScreen()
         case .nuclide: NuclideScreen()
+        case .journal: JournalScreen()
+        case .hub: HubScreen()
         }
     }
 }

@@ -8,7 +8,7 @@ import FractonicaKit
 /// exits (Tools/snapshot.sh). The pictures are what the app draws: the same
 /// `RootView`, the same model, rendered by `ImageRenderer`.
 ///
-///     <screen>-<layout>-<mode>.png           now | ladder | lens | wave | sequence | nuclide × phone | desktop × pure | earth
+///     <screen>-<layout>-<mode>.png           now | ladder | lens | wave | sequence | nuclide | journal | hub × phone | desktop × pure | earth
 ///     now-phone-pure-focus<L>.png            the focus sweep, L = 0 3 5 6 7 9 12 13
 ///     ladder-<layout>-<mode>-rung<L>.png     the wheel at the top, the Helion, ζ1 and the bottom: L = 0 6 29 62
 ///     lens-<layout>-<mode>-rung<L>.png       the lens on L = 0 6 12 13 29 30 62
@@ -188,6 +188,7 @@ enum SnapshotRunner {
         let layout = arguments.layout ?? arguments.size.map(LayoutClass.fitting) ?? .phone
         let model = AppModel(arguments: arguments)
         model.layout = layout
+        model.drawsStill = true
         let size = arguments.size ?? layout.designSize
         let scale = arguments.size == nil ? scale(of: layout) : 2
         let content = RootView()

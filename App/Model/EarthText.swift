@@ -20,6 +20,17 @@ enum EarthText {
         return "\(text) \(zoneAbbreviation(zone, at: instant))"
     }
 
+    /// `THU 8 OCT 2026`: the day a journal entry was written (`.date`).
+    static func day(_ instant: Instant, zone: TimeZone) -> String {
+        momentFields(instant, zone: zone).text(.date) ?? ""
+    }
+
+    /// `12:00`: the minute a journal entry was written, as a wall clock
+    /// showed it (`.minute` of the moment, never rounded up).
+    static func minute(_ instant: Instant, zone: TimeZone) -> String {
+        momentFields(instant, zone: zone).text(.minute) ?? ""
+    }
+
     /// `12:56` or `12:56:12`: the clock time of a threshold (`.minute`, `.time`).
     static func clock(_ instant: Instant, zone: TimeZone, seconds: Bool) -> String {
         thresholdFields(instant, zone: zone).text(seconds ? .time : .minute) ?? ""

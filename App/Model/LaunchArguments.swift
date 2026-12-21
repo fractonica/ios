@@ -18,6 +18,12 @@ import FractonicaKit
 ///     --icon <directory>     draws the app icon's master pictures there and exits (Tools/icon.sh)
 ///     --size <W>x<H>         a view size in points: the Mac window opens at it; with --snapshot the
 ///                            screens are rendered at that size (how the design fits another window)
+///     --journal live|demo|empty  which journal is shown: the device's own, a made-up one kept in memory
+///                            round the moment shown, or none. A launch that pins anything shows the
+///                            made-up one unless told otherwise, so a test never reads or writes the
+///                            person's journal
+///     --journal-home <folder> keeps the journal (records, files, the hub's token) in that folder
+///                            instead of the app's own: with it the journal is the live one
 ///
 /// When any of them is present nothing is written back to the preferences, so
 /// a test launch never changes what the user sees next time.
@@ -41,6 +47,10 @@ struct LaunchArguments: Equatable, Sendable {
     var size: CGSize?
     /// Where to draw the app icon's master pictures (Tools/icon.sh).
     var iconDirectory: String?
+    /// Which journal is shown: `live`, `demo` or `empty`.
+    var journal: String?
+    /// A folder of the caller's own for the live journal.
+    var journalHome: String?
 
     /// No pins: the live clock with the user's preferences.
     static let none = LaunchArguments()
@@ -88,6 +98,10 @@ struct LaunchArguments: Equatable, Sendable {
                 snapshotDirectory = value
             case "--icon":
                 iconDirectory = value
+            case "--journal":
+                journal = ["live", "demo", "empty"].contains(value.lowercased()) ? value.lowercased() : nil
+            case "--journal-home":
+                journalHome = value
             case "--size":
                 let parts = value.lowercased().split(separator: "x").compactMap { Double($0) }
                 if parts.count == 2, parts[0] >= 100, parts[1] >= 100 {

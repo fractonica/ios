@@ -64,9 +64,16 @@ final class AppModel {
     /// What NOW's centre shows: the Earth whole or one half beside its
     /// mirror image (a tap on it turns to the next).
     var centreEarth: CentreEarth = .whole
-    /// Whether a text field has the keyboard (the WAVE screen's "go to").
+    /// Whether a text field has the keyboard (the WAVE screen's "go to", the
+    /// journal's search, the hub's form).
     /// The arrow keys then belong to the text, not to the instrument.
     var isTyping = false
+    /// The journal and its link to a hub (JOURNAL, HUB).
+    let journal: JournalModel
+    /// Whether the picture is a still one (snapshot mode): a view that would
+    /// scroll or take text then draws its first part as it stands, because
+    /// the renderer of a still picture draws no scroll view and no text field.
+    var drawsStill = false
 
     /// Whether `--t` froze time (tests, screenshots, snapshots).
     let isTimeFrozen: Bool
@@ -104,6 +111,7 @@ final class AppModel {
         layout = arguments.layout ?? .phone
         followsDeviceZone = arguments.timeZone == nil
         timeZone = arguments.timeZone ?? .current
+        journal = JournalModel(source: JournalSource(arguments), now: arguments.cursor ?? arguments.frozenInstant ?? .now)
     }
 
     // MARK: The moment shown
@@ -250,6 +258,7 @@ final class AppModel {
         case .now, .wave: stepFocus(by: steps)
         case .sequence: stepSequence(by: steps)
         case .nuclide: stepNuclidePeriod(by: steps)
+        case .journal, .hub: break
         }
     }
 

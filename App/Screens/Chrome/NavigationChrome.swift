@@ -18,12 +18,12 @@ struct NavigationChrome: View {
             }
             .animation(Motion.mode.animation(reduceMotion: reduceMotion), value: model.mode)
 
-            ForEach(Screen.allCases, id: \.self) { screen in
+            ForEach(places.sigils, id: \.self) { screen in
                 Button { model.screen = screen } label: { Color.clear.contentShape(Rectangle()) }
                     .buttonStyle(.plain)
                     .accessibilityLabel(screen.word.capitalized)
                     .accessibilityIdentifier("sigil.\(screen.rawValue)")
-                    .accessibilityAddTraits(screen == active ? .isSelected : [])
+                    .accessibilityAddTraits(places.isLit(screen, on: active) ? .isSelected : [])
                     // The Mac's hover hint (before `.designFrame`, like accessibility).
                     .help(screen.hint)
                     .designFrame(places.hitFrame(of: screen))
@@ -41,9 +41,9 @@ struct NavigationChrome: View {
 
     private static func draw(places: ChromePlaces, active: Screen, earth: Double, in ink: inout Ink) {
         let palette = ink.palette, theme = ink.theme
-        for screen in Screen.allCases {
+        for screen in places.sigils {
             let center = places.sigil(of: screen)
-            let isActive = screen == active
+            let isActive = places.isLit(screen, on: active)
             SigilRenderer.draw(screen, center: center, color: isActive ? palette.lumen : palette.etch3, in: &ink)
             ink.text(screen.word, at: CGPoint(x: center.x, y: center.y + places.nameOffset),
                      theme.engraved(6.5, isActive ? palette.ash : palette.etch3), anchor: .middle)
@@ -65,14 +65,26 @@ struct NavigationChrome: View {
 struct ChromePlaces {
     let layout: LayoutClass
 
+    /// The screens that have a sigil here: seven in the phone's row (HUB
+    /// opens from JOURNAL's head), all eight in the desktop's rail.
+    var sigils: [Screen] { Screen.sigils(in: layout) }
+
+    /// Whether a sigil is the lit one. A screen without a sigil of its own
+    /// (HUB on the phone) lights the one it is reached from, JOURNAL.
+    func isLit(_ screen: Screen, on active: Screen) -> Bool {
+        screen == active || (screen == .journal && active == .hub && !sigils.contains(.hub))
+    }
+
     /// Centre of a screen's sigil: the row (phone) or the column (desktop) is
     /// centred, 74 points apart in the rail as the design spaces its four. On
-    /// the phone the design's 70 holds up to five; six are 62 apart, so that
-    /// the names at the ends (`NOW`, `NUCLIDE`) stay clear of the edges and
-    /// `SEQUENCE` clear of its neighbours.
+    /// the phone the design's 70 holds up to five; six were 62 apart and
+    /// seven are 53, so that the names at the ends (`NOW`, `JOURNAL`) stay
+    /// clear of the edges and `SEQUENCE` clear of its neighbours. A screen
+    /// with no sigil here is placed on the one it is reached from.
     func sigil(of screen: Screen) -> CGPoint {
-        let middle = CGFloat(Screen.allCases.count - 1) / 2
-        let index = CGFloat(Screen.allCases.firstIndex(of: screen) ?? 0) - middle
+        let sigils = sigils
+        let middle = CGFloat(sigils.count - 1) / 2
+        let index = CGFloat(sigils.firstIndex(of: screen) ?? sigils.firstIndex(of: .journal) ?? 0) - middle
         switch layout {
         case .phone: return CGPoint(x: 196.5 + index * phoneSpacing, y: 784)
         case .desktop: return CGPoint(x: 44, y: 400 + index * 74)
@@ -80,7 +92,13 @@ struct ChromePlaces {
     }
 
     /// How far apart the phone's sigils are.
-    var phoneSpacing: CGFloat { Screen.allCases.count > 5 ? 62 : 70 }
+    var phoneSpacing: CGFloat {
+        switch sigils.count {
+        case ...5: return 70
+        case 6: return 62
+        default: return 53
+        }
+    }
 
     /// The sigil's name sits this far under its centre.
     var nameOffset: CGFloat { layout == .desktop ? 24 : 22 }
@@ -89,9 +107,10 @@ struct ChromePlaces {
         let center = sigil(of: screen)
         switch layout {
         case .phone:
-            // As wide as the spacing leaves (66 for five, 60 for six): still
-            // 44 view points and more on an iPhone SE, drawn at 0.88.
-            let width = min(66, phoneSpacing - 2)
+            // As wide as the spacing leaves (66 for five, 60 for six, 52 for
+            // seven): still 44 view points and more on an iPhone SE, drawn
+            // at 0.88.
+            let width = min(66, phoneSpacing - 1)
             return CGRect(x: center.x - width / 2, y: center.y - 22, width: width, height: 56)
         case .desktop: return CGRect(x: center.x - 38, y: center.y - 22, width: 76, height: 58)
         }

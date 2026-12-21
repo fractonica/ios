@@ -20,6 +20,10 @@ options:
 packages:
   FractonicaKit:
     path: FractonicaKit
+  # Records, their store and the link to a hub (UNIFY-1): no SwiftUI in it,
+  # so another app can use it alone (FractonicaLink/Examples).
+  FractonicaLink:
+    path: FractonicaLink
 
 settings:
   base:
@@ -40,6 +44,10 @@ targets:
     dependencies:
       - package: FractonicaKit
         product: FractonicaKit
+      - package: FractonicaLink
+        product: FractonicaRecords
+      - package: FractonicaLink
+        product: FractonicaClient
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: org.fractonica.clock
@@ -47,7 +55,11 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: Fractonica
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.utilities
-        # The keys build settings cannot express (the launch screen's colour)
+        # A photo is picked with the system's picker, which needs no access to
+        # the library; finding a hub asks for the local network once.
+        INFOPLIST_KEY_NSLocalNetworkUsageDescription: "Fractonica finds your hub on this network and keeps the journal in step with it."
+        # The keys build settings cannot express (the launch screen's colour,
+        # the pairing link's scheme, the local network keys of the hub's link)
         # are in App/Resources/Info.plist and merged with the generated ones.
         INFOPLIST_FILE: App/Resources/Info.plist
         # The icon is drawn by the instrument itself: Tools/icon.sh.

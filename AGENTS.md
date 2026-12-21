@@ -103,6 +103,15 @@ you where everything is and what you must not break. Read it before the code.
   not kept between launches; `--figure earth` pins it). The two cross-fade.
   `App/Screens/ScreenKit.swift` is the contract of a screen; the six are
   worked examples of it.
+  On 2026-12-21 the journal came (UNIFY-1 stage 2,
+  `docs/design/unify-u1-stage2.md`): a second Swift package,
+  `FractonicaLink` (records, their store on the device, the link to a
+  hub; section 2 and its own README), and two screens that are not
+  drawings: JOURNAL (⌘7; the entries under their Helions, a composer for
+  text, an emoji and photos, search by words) and HUB (⌘8; the link's
+  state, pairing, what waits and what was refused). The phone's row has
+  seven sigils; HUB opens there from the mark in JOURNAL's head. The
+  journal works with no hub: it is kept on the device first.
 - **In a hurry:** section 6 is the map of the app ("I need X → it is in Y"),
   section 4 the commands, section 8 what has and has not been verified.
 
@@ -123,7 +132,11 @@ you where everything is and what you must not break. Read it before the code.
    titles and menus. Earth mode adds the translations exactly where
    DESIGN.md §9 says, led by the Earth sign. No percentages in either mode.
    Nothing blinks or pulses. Words: screens NOW, LADDER, LENS, WAVE,
-   SEQUENCE, NUCLIDE; toggle PURE / EARTH.
+   SEQUENCE, NUCLIDE, JOURNAL, HUB; toggle PURE / EARTH. What a person
+   wrote in the journal is theirs and is shown as written; what the app
+   says about it (when, how long ago) is Fractonica in pure mode. A
+   presentation of the system's that would show its status bar (a sheet)
+   is not used on the phone: the bar carries an Earth clock.
 4. **Time is `Instant`:** Unix **microseconds**. Redraw when something visible
    changes, scheduled from the instants the kit returns (`Odometer.nextChange`,
    `Threshold.instant`, `Sync.next.instant`; the shim's
@@ -169,6 +182,15 @@ you where everything is and what you must not break. Read it before the code.
     moving the cursor ends in `AppModel.scrub(to:)`, which clamps
     (`Model/AppModel+TimeTravel.swift`), and every screen reads
     `model.instant`.
+11. **The journal is the person's, and a running hub is not ours to test
+    on.** A launch that pins anything (any launch argument: every test,
+    snapshot and simulator shot) shows a made-up journal kept in memory,
+    and the app that hosts the unit tests shows none (`JournalSource`).
+    The link's tests start a private hub of their own on loopback
+    (`FractonicaLink/Tests/FractonicaClientTests/TestHub.swift`) and never
+    talk to one that is already running. A pairing link fills the form
+    and pairs nothing by itself. Never tap a hub listed under NEARBY in a
+    test: it is a real one.
 
 ## 2. Layout
 
@@ -180,12 +202,20 @@ ios/
     Package.swift             depends on .package(path: "../../core"), product CFractonica
     Sources/FractonicaKit/
     Tests/FractonicaKitTests/ (section 5)
+  FractonicaLink/             Swift package: records and the link to a hub (its own README.md)
+    Package.swift             no dependency: Foundation, CryptoKit, the system's SQLite, Network, Security
+    Sources/FractonicaRecords/  JSON/ (the hub's canonical form) Record/ (the record, the last-writer rule)
+                                Kinds/ (JournalEntry) Store/ (SQLiteRecordStore, BlobFiles)
+    Sources/FractonicaClient/   HubAddress, HubAPI, TokenVault, SyncEngine, HubBrowser
+    Tests/                    the record vectors shared with the hub; the link against a private hub (TestHub.swift)
+    Examples/MiniJournal/     an app of one file on the package alone; ./build.sh
   App/                        the app target's sources                                 (section 6)
     FractonicaApp.swift       entry point, the scene, the menu
     Model/  Design/  Drawing/  Instrument/  Screens/  Snapshot/  Resources/
+    Journal/                  JournalModel (the store and the link), JournalDemo, PhotoEncoder
   AppTests/                   the app's unit tests (hosted by the Mac app)             (section 5)
   AppUITests/                 UI tests: the running app driven through its accessibility elements
-  Tools/                      build.sh  test-kit.sh  test-app.sh  test-ui.sh  snapshot.sh
+  Tools/                      build.sh  test-kit.sh  test-link.sh  test-app.sh  test-ui.sh  snapshot.sh
                               simulator-shots.sh  icon.sh  simulator-id.sh
   docs/                       GUIDE.md (the long README) and its pictures: hero.jpg (README), overview.png, icon.png, screens/ (curated snapshots)
   build/                      git-ignored: DerivedData, snapshots, screenshots, build logs
@@ -309,16 +339,18 @@ The kit contains **no arithmetic of its own**. A file wraps one corner of
 Tools/build.sh                 # xcodegen + build for the iPhone simulator and for the Mac
 Tools/build.sh ios | mac       # one of them
 Tools/snapshot.sh [dir]        # build the Mac app, render every screen to PNG (default build/snapshots)
-Tools/test-kit.sh              # swift test for FractonicaKit (94 tests)
-Tools/test-app.sh              # the app's unit tests on the Mac (79 tests; a window opens briefly)
-Tools/test-ui.sh [simulator]   # the UI tests on a simulator (3 tests; the third runs on an iPad only)
+Tools/test-kit.sh              # swift test for FractonicaKit (103 tests)
+Tools/test-link.sh             # swift test for FractonicaLink (49 tests; the link's start a private hub and the record vectors are read from ../devices: both need that checkout, the link's also Node, else they are skipped and say so)
+Tools/test-app.sh              # the app's unit tests on the Mac (104 tests; a window opens briefly)
+Tools/test-ui.sh [simulator]   # the UI tests on a simulator (5 tests; one runs on an iPad only)
 Tools/simulator-shots.sh [simulator] [args]   # every screen x mode on a simulator -> build/screenshots/<name>/
 Tools/icon.sh [args]           # redraw App/Resources/Assets.xcassets/AppIcon.appiconset from the instrument
 ```
 
 - **The whole check, from nothing:** `rm -rf build Fractonica.xcodeproj
-  FractonicaKit/.build && Tools/build.sh && Tools/test-kit.sh &&
-  Tools/test-app.sh && Tools/test-ui.sh && Tools/snapshot.sh`. Every script
+  FractonicaKit/.build FractonicaLink/.build && Tools/build.sh &&
+  Tools/test-kit.sh && Tools/test-link.sh && Tools/test-app.sh &&
+  Tools/test-ui.sh && Tools/snapshot.sh`. Every script
   exits with xcodebuild's own status (a failing test stops the chain); the
   full logs are `build/build-<ios|mac>.log`, `build/test-app.log`,
   `build/test-ui.log`.
@@ -350,7 +382,9 @@ the launch "pinned": nothing is written to the preferences.
 | `--t <unix seconds>` | freezes time (SPEC vector A: `1791460800`) |
 | `--cursor <unix seconds>` | a scrubbed cursor: the moment shown, away from now (clamped to the catalogue) |
 | `--mode pure\|earth` | the mode |
-| `--screen now\|ladder\|lens\|wave\|sequence\|nuclide` | the screen |
+| `--screen now\|ladder\|lens\|wave\|sequence\|nuclide\|journal\|hub` | the screen |
+| `--journal live\|demo\|empty` | which journal: the device's own, the made-up one in memory, none. Default: `live` on a plain launch, `demo` on a pinned one (rule 11) |
+| `--journal-home <folder>` | a live journal kept in that folder, its token in a file there and never in the Keychain: for trying the link against a private hub without touching the device's journal |
 | `--focus <level>` | the focus, 0…13 (a level, not a depth: the Helion is 6) |
 | `--rung <level>` | the rung of interest, 0…62: what the lens inspects and the ladder is turned to (default: the focus) |
 | `--figure flower\|earth` | what NUCLIDE's figure shows: the flower, or the Earth's path in the Moon's frame |
@@ -377,7 +411,7 @@ rendered by `ImageRenderer`, at `--t` (default: vector A), in UTC unless
 `--zone` says otherwise.
 
 ```
-<screen>-<layout>-<mode>.png          now ladder lens wave sequence nuclide × phone desktop × pure earth   (24 pictures)
+<screen>-<layout>-<mode>.png          now ladder lens wave sequence nuclide journal hub × phone desktop × pure earth   (32 pictures)
 nuclide-<layout>-<mode>-path.png      NUCLIDE's other figure: the Earth's path in the Moon's frame
 now-phone-pure-focus<L>.png           L = 0 3 5 6 7 9 12 13
 ladder-<layout>-<mode>-rung<L>.png    the wheel at the top, the Helion, ζ1 and the bottom: L = 0 6 29 62
@@ -386,7 +420,8 @@ wave-<layout>-<mode>-focus<L>.png     the wave re-scaled to L = 3 6 9
 <screen>-<layout>-<mode>-scrubbed.png every screen with the cursor away from now (the NOW mark shows `+3η 12ι`)
 ```
 
-116 pictures in all. Another instant: `Tools/snapshot.sh build/snapshots/B
+132 pictures in all (JOURNAL shows the made-up journal, HUB an unpaired
+link; both are drawn still: `model.drawsStill`). Another instant: `Tools/snapshot.sh build/snapshots/B
 --t 946684800` (SPEC vectors B and C are 946684800 and 2886085800; an
 instant outside the catalogue, say 100000000000, shows ruling 7). Another
 window shape: `--size 2560x1080` (10 pictures at that size). Compare `ladder-phone-*-rung29.png` with
@@ -432,7 +467,25 @@ The app's tests (`AppTests/`, run by `Tools/test-app.sh`, `@testable import Frac
 | `NuclideTests.swift` | vector A: the reading (`ε 7 of 13`, the core's Nuclide of its Delta, stop 6, the Delta's own phase; `ζ 4 of 7`, `η 1 of 11`, `θ 8 of 9`, `ι 2 of 4`; clearing, bin 29 so the running bin is 6; the anchor at 12); every ζ of a Nuclide (anchor two stops on, odd ζ clear) and the next Nuclide `8 of 13`; each Delta's first Nuclide is stop 0 `1 of 13` and its last stop 12 `13 of 13` (`testTheStopsAreTheDeltasNuclides`); the quinary states, digits and outlines; the flower's 36 equal bins; the ring of stops and the flower turned to its anchor; picking the period in the model; six sigils on the phone; the other figure (`testTheEarthsPathOverTheNuclide`: 309 points, the core's path over ε#7, 44 a ζ, 33 Helions gone, cell 21 at A, the subtitle and speech; `testTheFrameOnTheScreen`: north-east at the frame's top left, the Earth inside its cell's square and smaller than it, the frame inside the figure's frame and clear of the reading's lines; `testTurningTheFigure`: the model's toggle and `--figure`) |
 | `WaveTests.swift` | vector A: the wave's reading (stamp terms, `33η 34η 35η`, the Sun's lane, the list and its design figures), every focus 0…13 and outside the catalogue, the Earth translation; `WaveTrack` is its own inverse and clamps; snapping; the lit wave meets the hairline; DESIGN.md §7's phone numbers; stepping the tumblers and their ghosts; what "go to" reads in each mode (a stamp of SPEC 2.x, `γ#9 … 21λ 3ν`, is unreadable); time travel in the model; no pure text of the screen carries an Earth unit |
 
-The UI tests (`AppUITests/InstrumentTourUITests.swift`, run by
+| `JournalTests.swift` | which journal a launch shows (pinned: the made-up one; the tests' host: none; `--journal-home`: that folder); the timeline at vector A read by the core (sections by Helion, the Pentad's band, a row's place), and no Earth text in pure mode; an entry outside the catalogue; the hub's words; the made-up journal written, corrected, found and deleted in memory; a photo kept smaller and without its place or camera; a pairing link fills the form and pairs nothing; seven sigils on the phone and eight on the desktop, none overlapping; the two screens step nothing |
+
+The link's tests (`FractonicaLink/Tests/`, run by `Tools/test-link.sh`):
+
+| File | Holds the package against |
+|---|---|
+| `FractonicaRecordsTests/JSONTests.swift` | the reader and the writer; numbers as ECMAScript writes them; keys in UTF-16 order |
+| `FractonicaRecordsTests/SharedVectorTests.swift` | the vectors the hub shares (`devices/schema/vectors/records.json`, found beside `ios` or at `FRACTONICA_DEVICES`; skipped with a sentence when absent): the canonical text of JSON values, numbers by their bits, each record's kept fields, canonical text and hash, and who wins of two versions, in either order and through the store. Texts are compared byte for byte |
+| `FractonicaRecordsTests/RecordTests.swift` | what the vectors do not hold: what is refused (the hub's cases, `devices/packages/hub/test/records-store.test.ts`), tombstones and edits, the hub's own fields beside a record, searchable text, a journal entry |
+| `FractonicaRecordsTests/StoreTests.swift` | the store: the rule on every path, `rev` and the feed, tombstones, search by words, what waits (to send, or sent and not yet told of by the feed), what is parked, the link with its cursor and epoch, a store of schema 1 taken over, the files |
+| `FractonicaClientTests/TestHub.swift` | the rig: a private hub of `../devices` started on loopback with its home in a temporary folder, stopped when the test ends; never a hub that is already running |
+| `FractonicaClientTests/AddressTests.swift` | addresses and pairing links as typed or pasted; codes; the file vault |
+| `FractonicaClientTests/SyncTests.swift` | against the private hub: pairing, pull and push, files and thumbnails, conflicts and 40 ties decided as Swift predicted, refusals parked, 1,200 records in pages, offline and back, a revoked token, another hub, a hub put back from an older copy (with the epoch kept and without), a store that went back and moved past the cursor (`410`), a record the hub answered for and then lost (also with its change number taken by another), a revoke seen at once, unpair seen on the hub as revoked, a page holding half a surrogate pair, the live loop and a burst |
+| `FractonicaClientTests/BrowserTests.swift` | finding a hub by Bonjour, against an advert the test publishes itself |
+
+The UI tests (`AppUITests/InstrumentTourUITests.swift` and
+`JournalUITests.swift`: the made-up journal read, an entry written,
+found, opened and deleted; HUB opened from JOURNAL's head and left
+again; ids `journal.*`, `composer.*`, `entry.*`, `hub.*`; run by
 `Tools/test-ui.sh`) launch the real app at vector A with time frozen and
 drive it: `testTourOfTheInstrument` reads NOW (the date, `Delta Difracton Node` and `34η 29ι 8λ 8ν`; the name at the top, `Jesse, gift`), drags the limb, toggles the
 mode (the Earth date appears in the spoken text and goes again), opens each
@@ -473,7 +526,7 @@ AppModel ──instant, focus, mode──▶ Reading (kit calls) ──▶ Rende
 
 | File (`App/…`) | Holds |
 |---|---|
-| `FractonicaApp.swift` | `@main` (snapshot mode, icon mode or the app), the window, the menu (← → ⌘1–6 ⌘E ⌘0), `TextRendering` (Mac font smoothing off) |
+| `FractonicaApp.swift` | `@main` (snapshot mode, icon mode or the app), the window (the journal's link runs while it is in front; `fractonica://pair?…` fills HUB's form), the menu (← → ⌘1–8 ⌘E ⌘0), `TextRendering` (Mac font smoothing off) |
 | **Model/** | |
 | `AppModel.swift` | THE state: `clock`, `now`, `cursor`, `instant`, `mode`, `focus`, `lensLevel` (the rung of interest), `screen`, `layout`, `timeZone`, `sequenceEntry` (SEQUENCE's entry at the middle, counted without end), `nuclidePeriod` (the period NUCLIDE's glyph shows, 0 ε … 4 ι), `centreEarth` (the picture at NOW's centre, `showNextCentreEarth()`; not persisted), `nuclideFigure` (NUCLIDE's figure, the flower or the Earth's path, `toggleNuclideFigure()`; not persisted); `scrub(to:)` and `returnToNow()` (both stop a coasting wave), `stopGlide()`, `setFocus`, `stepFocus(by:)`, `step(by:)` (whatever the screen in front scales by), `openLens(on:)`, `setLensLevel`, `inspect(_:)`, `stepSequence(by:)`, `stepNuclidePeriod(by:)` (stops at ε and ι), `focusOnRung()` (⌘↩), `closeLens()`, `setMode`; the scheduler (`start` / `stop`, paced by `movingLevel`, woken on a mode change) |
 | `AppModel+Bindings.swift` | `focusBinding`, `lensLevelBinding` |
@@ -514,7 +567,7 @@ AppModel ──instant, focus, mode──▶ Reading (kit calls) ──▶ Rende
 | `SealRenderer.swift` | a level's icon: `draw(_:center:extent:color:…)` |
 | `LimbRenderer.swift` | `drawCurved(metrics:position:selectable:in:)`, `drawStraight(center:position:…)` |
 | `Marks.swift` | `nowPoint` (optionally in the Sun's colour), `beads`, `pentad` (square for the Hypopentad), `quarter`, `modeSign`, `earthSign` (heading of an Earth column), `fadingRule`, `angle(of:)` |
-| `SigilRenderer.swift`, `PlateRenderer.swift` | the six sigils (SEQUENCE's: seven arcs round a circle, the ζ of a Nuclide; NUCLIDE's: the flower's outline on seven points with the anchor's bead); the ground (`PlateView`) |
+| `SigilRenderer.swift`, `PlateRenderer.swift` | the eight sigils (SEQUENCE's: seven arcs round a circle, the ζ of a Nuclide; NUCLIDE's: the flower's outline on seven points with the anchor's bead; JOURNAL's: a written leaf; HUB's: `HubMark`, a ring with three spokes, also the mark in JOURNAL's head); the ground (`PlateView`) |
 | **Instrument/** | |
 | `InstrumentView.swift` | THE HERO as a view: canvas + motion + gestures + accessibility; the Earth at the centre (a tap on it shows the next picture, `now.earth`; elsewhere on the hero a tap opens LENS, inside the bezel only when the orrery is shown); the counter rings and the Sun's ring as elements only with the orrery |
 | `InstrumentRenderer.swift` | draws the whole instrument from a reading and a geometry; its centre is a `Centre`: the quinary glyph (the default: the app icon), the Earth (NOW) or nothing; the bezel has ticks, no words |
@@ -561,10 +614,21 @@ AppModel ──instant, focus, mode──▶ Reading (kit calls) ──▶ Rende
 | `Nuclide/NuclideFlower.swift` | the flower's shape (the lab's model.js): rim, ribs, petals, fronts, all arcs of circles; bands between two fronts; the bins of a cell equal in area (their ways found once by halving); arcs to a `CGPath` |
 | `Nuclide/NuclideSkyRenderer.swift` | the other figure: the 8 × 8 frame (the Earth's cell filled, its column's and row's digits in bone), the path (gone by: lit up to the Earth; to come: engraved), a tick a Helion and a long one a ζ, arrows, the start's dot, the Earth at its true size (`GlobeRenderer`); `subtitle` (`The Earth from the Moon · cell 21`), `cellText`, `earthRadius` |
 | `Nuclide/NuclideRenderer.swift` | (the two figures by `figure` 0…1, the flower faded out as the path fades in, and their two subtitles) title and subtitle (`13 Nuclides of a Delta · 7 ζ · 11 η · 36 ι`), the engraving, the regions lit whole, the lit bins and the running bin (glowing as it fills, fading as it clears), the dark seams, the 13 ticks, the anchor's bead and stem, the stops' quinary numerals 0–12, the reading, the phase glyph with its caption (`ζ 7 · 21 of 48`) |
-| **Snapshot/** `SnapshotRunner.swift` | `--snapshot` (the 116 pictures, or the screens at `--size`); `rasterize`, `write` |
+| **Snapshot/** `SnapshotRunner.swift` | `--snapshot` (the 132 pictures, or the screens at `--size`; sets `model.drawsStill`); `rasterize`, `write` |
 | **Snapshot/** `IconRenderer.swift` | `--icon`: the app icon, drawn by `InstrumentRenderer` (the bare hero ring of a Helion on the plate) |
 | **Resources/** `Assets.xcassets` | `AppIcon` (PNGs written by `Tools/icon.sh`, committed), `LaunchPlate` (the `plate` token, the launch screen's colour) |
-| **Resources/** `Info.plist` | the one key build settings cannot express: `UILaunchScreen` → `LaunchPlate`; merged with the keys of `project.yml` |
+| **Resources/** `Info.plist` | the keys build settings cannot express: `UILaunchScreen` → `LaunchPlate`, the pairing link's scheme `fractonica`, plain HTTP on the local network (`NSAllowsLocalNetworking`), the hub's Bonjour service; merged with the keys of `project.yml` |
+| **Journal/** `JournalModel.swift` | `JournalSource` (live, demo, empty: which journal a launch shows), `RecordTime` (a record's seconds ↔ `Instant`), `EntryDraft`, `PairingDraft`, and `JournalModel` (`model.journal`): the store, the files and the `SyncEngine`; `entries`, `count`, `search`, `status`, `nearby`, `pairing`; `activate()` / `rest()`, `save(_:at:zone:)`, `delete(_:at:)`, `addPhoto(_:)`, `loadPicture(_:large:)`, `take(link:)`, `take(pasted:)`, `pair()`, `unpair()`, `syncNow()`, `lookNearby()` |
+| **Journal/** `JournalDemo.swift` | the made-up journal of a pinned launch: eight entries in the Helions before the moment shown |
+| **Journal/** `PhotoEncoder.swift` | a picked picture as it is kept (HEIC 0.8, long side 2048, pixels only: no place, no camera); a file's picture at a size |
+| `Model/Readings/JournalReading.swift` | `JournalReading` (sections by Helion, bands where the Nuclide or the Pentad changes, rows with their place `29ι 8λ`), `EntryReading` (an opened entry's stamp), `HubReading` (the link's word, the last sync as a span or an Earth time, what waits, what was refused): all from the kit at a record's `time` |
+| `Drawing/Scribe.swift` | text where there is no canvas (a list's rows, a form): the theme's styles as SwiftUI `Text`; `EngravedButton`, `RuledField` (a line to type on), `Scroll` (scrolls live, stands still and cut in a still picture) |
+| `Screens/Journal/JournalScreen.swift` | JOURNAL: the drawn head (name, the hub's mark and state, FIND, the composer's mark), the timeline, the opened entry (over the list on the phone; beside it on the desktop, where its own row closes it); `JournalPlaces` |
+| `Screens/Journal/JournalTimeline.swift` | the list: `JournalTimeline` (a Helion's head and bands), `JournalRow` (place, emoji, title, text with inline Markdown, three tiles and `+N`); `spoken(_:)` |
+| `Screens/Journal/JournalEntryView.swift` | one entry opened: stamp, Pentad and name, the text, files full width, Edit, Delete (asks first) |
+| `Screens/Journal/JournalComposer.swift` | the composer: emoji, title, text, photos (`PhotosPicker`); full screen on the phone, a sheet on the Mac |
+| `Screens/Journal/BlobTile.swift` | one file of an entry: its picture, or an empty frame with `PHOTO` `VIDEO` `VOICE` `FILE` |
+| `Screens/Hub/HubScreen.swift` | HUB: the state, the facts, Sync now / Unpair / Pair anew, what was refused, the pairing form, hubs nearby; `HubPlaces` |
 
 ### I need X → it is in Y
 
@@ -603,7 +667,13 @@ AppModel ──instant, focus, mode──▶ Reading (kit calls) ──▶ Rende
 | bead counter | `Marks.beads(center:count:local:pitch:in:)` |
 | the limb | `LimbControl(level:selectable:shape:)` |
 | an Earth text | `EarthText` (a form of the core's `frc_format_civil_text`); what no core function writes goes into `ShimCoreGaps` (Earth mode only) with a request for one |
-| a new screen | a case in `Screen`, a view in `Screens/<Name>/`, a line in `RootView.screen`, a sigil in `SigilRenderer` |
+| a new screen | a case in `Screen`, a view in `Screens/<Name>/`, a line in `RootView.screen`, a sigil in `SigilRenderer`; whether it has a sigil in the phone's row: `Screen.sigils(in:)` |
+| the journal's entries | `model.journal.entries` (`StoredRecord`s, newest first, narrowed by `model.journal.search`); as the screen shows them: `JournalReading.read(entries, clock:, mode:, zone:)` |
+| to write or correct an entry | `await model.journal.save(EntryDraft(…), at: model.now, zone: model.timeZone)`; delete: `await model.journal.delete(id, at: model.now)` |
+| an entry's moment in Fractonica | the kit at its time: `clock.date(at: RecordTime.instant(record.time))`. Never the record's `fx` (the hub's reading: an entry not yet sent has none), never a composed stamp |
+| the link's state | `model.journal.status` (`SyncEngine.Status`); its words: `HubReading.read(status, entries:, clock:, now:, mode:, zone:)` |
+| text in a list or a form | `Scribe(theme, space)`: `.engraved`, `.value`, `.letter`, `.earth`, `.prose` (inline Markdown), `.font` for a field; a button `EngravedButton`, a field `RuledField`, a scrolling column `Scroll { … }` |
+| a picture that must not be drawn lazily or scrolled | `model.drawsStill` (snapshot mode): `Scroll` and `RuledField` already follow it |
 | a new theme | another `Theme` value; `Theme.named(_:)` |
 
 ### Conventions of the app
@@ -719,6 +789,35 @@ AppModel ──instant, focus, mode──▶ Reading (kit calls) ──▶ Rende
   phase only places the cycle under the hairline.
 
 ## 8. What has been verified, and what has not
+
+By running (the journal, UNIFY-1 stage 2, 2026-12-21; Xcode 27.3, the
+iPhone 16 Pro simulator; the core's working tree; `devices` as it stood,
+its stage 1 uncommitted). `docs/design/unify-u1-stage2.md` §10 has the
+whole list; in short:
+
+- `Tools/build.sh`: both builds, no warnings in our code (now also
+  `FractonicaLink`). `Tools/test-kit.sh` 103, `Tools/test-link.sh` 40
+  (none skipped), `Tools/test-app.sh` 104, `Tools/test-ui.sh` on the
+  iPhone 16 Pro 4 and the iPad one skipped, on the iPad (A16) all 5.
+  `Tools/snapshot.sh`: 132 pictures, 8 of the 16 of JOURNAL and HUB
+  looked at.
+- Round 2, the same day (`devices` with its round 2, uncommitted; the
+  note's §10.5): the feed's epoch and `410`, a record waiting until the
+  feed tells of it, unpair revoking the client on the hub, the shared
+  record vectors. `Tools/test-link.sh` 49 (none skipped), the others as
+  above (the iPad's UI tests and the snapshots not run again). In the
+  simulator against a private hub: `REVOKED` within two seconds of the
+  revoke; Unpair, and `fr records clients` listing the client as revoked.
+- In the simulator against a private hub: paired with a code from
+  `fr records pair` through the link; an entry with two photos reached
+  the hub; one made with `fr records put` appeared in the app by itself;
+  a picture only the hub had was fetched; correct, delete, find, Earth
+  mode; offline, written, sent when the hub came back; still paired after
+  a relaunch; revoked on the hub and told so.
+- Not checked: any real device (the Keychain on a signed build, the
+  local-network question, a scanned QR code); the Mac app with a hub;
+  tapping a hub under NEARBY; `ANOTHER HUB` and the refused list on
+  screen; the real journal of hundreds of entries; VoiceOver.
 
 By running (NOW without the orrery, the mirror without its line, NUCLIDE's
 path in the Moon's frame, 2026-12-15, the same Xcode, XcodeGen and Mac; the

@@ -35,6 +35,7 @@ struct FractonicaApp: App {
                 .environment(model)
                 .onAppear {
                     model.start()
+                    model.journal.activate()
                     #if os(macOS)
                     // `--size`: a remembered window frame outranks the default
                     // size, so a pinned size is set on the window itself.
@@ -46,8 +47,20 @@ struct FractonicaApp: App {
                     #endif
                 }
                 .onChange(of: scenePhase) { _, phase in
-                    // The clock runs only while it can be seen.
-                    if phase == .background { model.stop() } else { model.start() }
+                    // The clock runs only while it can be seen, and so does
+                    // the journal's link to its hub.
+                    if phase == .background {
+                        model.stop()
+                        model.journal.rest()
+                    } else {
+                        model.start()
+                        model.journal.activate()
+                    }
+                }
+                // A pairing link (`fractonica://pair?…`, what a hub's QR code
+                // holds) fills the hub's form. It pairs nothing by itself.
+                .onOpenURL { url in
+                    if model.journal.take(link: url) { model.screen = .hub }
                 }
                 #if os(macOS)
                 // Narrow enough to tile into half of a laptop's screen: a
@@ -64,7 +77,7 @@ struct FractonicaApp: App {
     }
 }
 
-/// The keyboard: ← → turn the limb, ⌘1 – ⌘6 choose a screen, ⌘E switches
+/// The keyboard: ← → turn the limb, ⌘1 – ⌘8 choose a screen, ⌘E switches
 /// between pure and Earth, ⌘0 returns to now, ⌘↩ focuses the instrument on
 /// the rung the ladder or the lens is turned to.
 struct InstrumentCommands: Commands {
@@ -95,7 +108,7 @@ struct InstrumentCommands: Commands {
             // focuses on the rung the ladder or the lens is turned to.
             Button("Focus Instrument on Rung") { model.focusOnRung() }
                 .keyboardShortcut(.return, modifiers: .command)
-                .disabled(model.isTyping || model.screen == .now || model.screen == .wave || !model.canFocusOnRung)
+                .disabled(model.isTyping || ![.ladder, .lens, .sequence, .nuclide].contains(model.screen) || !model.canFocusOnRung)
         }
     }
 }

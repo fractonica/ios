@@ -11,7 +11,9 @@ struct ReturnMark: View {
     @Environment(\.designSpace) private var space
 
     var body: some View {
-        if let cursor = model.cursor, model.screen != .wave {
+        // The journal and the hub show what is kept, not the moment the
+        // instrument is turned to: no mark over their heads.
+        if let cursor = model.cursor, ![.wave, .journal, .hub].contains(model.screen) {
             let at = ChromePlaces(layout: space.layout).returnMark
             // How far the cursor is from now, as a signed span (`+3η 12ι`).
             let offset = (try? model.clock.span(from: model.now, to: cursor))?.signedText() ?? ""

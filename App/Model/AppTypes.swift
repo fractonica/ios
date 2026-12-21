@@ -2,13 +2,23 @@ import CoreGraphics
 
 /// The screens: the four of design/README.md ruling 4, SEQUENCE (the names
 /// of the Helions) and NUCLIDE (the phase of a Nuclide on its flower), the
-/// owner's additions. The raw value is the word a launch argument and a
-/// snapshot file name use; ``word`` is what is engraved.
+/// owner's additions, then JOURNAL (what was written down, each entry at its
+/// moment) and HUB (the link to the hub that keeps the records), which
+/// UNIFY-1 stage 2 brought (docs/design/unify-u1-stage2.md). The raw value is
+/// the word a launch argument and a snapshot file name use; ``word`` is what
+/// is engraved.
 enum Screen: String, CaseIterable, Sendable {
-    case now, ladder, lens, wave, sequence, nuclide
+    case now, ladder, lens, wave, sequence, nuclide, journal, hub
 
-    /// `NOW`, `LADDER`, `LENS`, `WAVE`, `SEQUENCE`, `NUCLIDE`.
+    /// `NOW`, `LADDER`, `LENS`, `WAVE`, `SEQUENCE`, `NUCLIDE`, `JOURNAL`, `HUB`.
     var word: String { rawValue.uppercased() }
+
+    /// The screens that have a sigil in an arrangement: all eight in the
+    /// desktop's rail; seven in the phone's row, where HUB opens from the
+    /// mark in JOURNAL's head (the owner, 2026-12-21).
+    static func sigils(in layout: LayoutClass) -> [Screen] {
+        layout == .desktop ? allCases : allCases.filter { $0 != .hub }
+    }
 
     /// The Mac's hover hint on its sigil: what the screen is, and its key.
     /// Fractonica words only (it is shown in pure mode too).
@@ -20,6 +30,8 @@ enum Screen: String, CaseIterable, Sendable {
         case .wave: return "Wave: the timeline, to move through time (⌘4)"
         case .sequence: return "Sequence: the names of a Nuclide's Helions, in a circle (⌘5)"
         case .nuclide: return "Nuclide: the phase of a Nuclide on its flower (⌘6)"
+        case .journal: return "Journal: what was written down, each entry at its moment (⌘7)"
+        case .hub: return "Hub: the link to the hub that keeps the records (⌘8)"
         }
     }
 }

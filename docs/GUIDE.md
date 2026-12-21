@@ -60,6 +60,7 @@ inside this repository (say `Vendor/core`) and change that one path in
 ios/
   project.yml      the Xcode project, as XcodeGen reads it (the .xcodeproj is generated)
   FractonicaKit/   Swift package: a thin, documented Swift face of the C core
+  FractonicaLink/  Swift package: records, their store on the device, the link to a hub (its own README)
   App/             the app: Model, Design (tokens), Drawing, Instrument, Screens, Snapshot
   AppTests/        the app's unit tests
   AppUITests/      UI tests: the running app driven as a person would drive it
@@ -106,10 +107,11 @@ and XcodeGen 2.45; nothing older has been tried.
 
 ```
 Tools/build.sh             # generate the project, build for the iPhone simulator and for the Mac
-Tools/test-kit.sh          # the kit's tests (swift test): 94
-Tools/test-app.sh          # the app's unit tests, on the Mac: 79
+Tools/test-kit.sh          # the kit's tests (swift test): 103
+Tools/test-link.sh         # the records and hub-link package's tests (swift test): 49
+Tools/test-app.sh          # the app's unit tests, on the Mac: 104
 Tools/test-ui.sh           # the UI tests, on the iPhone simulator (or: Tools/test-ui.sh "iPad (A16)")
-Tools/snapshot.sh          # render every screen, mode and layout to build/snapshots/*.png (104 pictures)
+Tools/snapshot.sh          # render every screen, mode and layout to build/snapshots/*.png (132 pictures)
 Tools/simulator-shots.sh   # screenshot every screen in both modes on a simulator
 Tools/icon.sh              # redraw the app icon with the instrument's own renderer
 ```
@@ -117,6 +119,11 @@ Tools/icon.sh              # redraw the app icon with the instrument's own rende
 Each script exits with xcodebuild's own status, so
 `Tools/build.sh && Tools/test-kit.sh && Tools/test-app.sh && Tools/test-ui.sh`
 stops at the first failure.
+
+`Tools/test-link.sh` tests the link against a hub it starts itself, on this
+machine only, from a `devices` checkout beside this repository (it needs
+Node). It never talks to a hub that is already running. Without the checkout
+or Node those tests are skipped and say so; the records' tests still run.
 
 Everything is built into `build/` (git-ignored), nothing outside this
 directory except an empty, git-ignored `.swiftpm/` that Xcode leaves in
@@ -201,6 +208,20 @@ The Mac app, once built, is
   out, in the first, third, fifth and seventh ζ, and clears from the far end
   back in the others. The reading under it gives ε ζ η θ ι; tap a line (or
   press ↑ ↓) and the glyph beside it shows that period's phase in 48 states.
+- **JOURNAL** is the person's journal: entries newest first, each under the
+  Helion it was written in (`34η Jesse`), with a band where the Pentad or
+  the Nuclide changes. The mark at the top right opens the composer: an
+  emoji, a title, text and photos. A tap on an entry opens it, with Edit
+  and Delete. FIND narrows the list by words. Earth mode adds the ⊕ day and
+  minute. The journal is kept on the device and needs no hub.
+- **HUB** is the link to a Fractonica hub (the `devices` repository): on the
+  hub's machine `fr records pair` prints a code and a link; paste the link,
+  or type the address and the code, and press PAIR. From then on entries and
+  their files go both ways while the app is in front. The screen says how
+  the link stands (`IN SYNC`, `OFFLINE`, `REVOKED`…), what waits to be sent,
+  and what the hub refused and why. On an iPhone it opens from the mark
+  under JOURNAL's name. Unpair forgets the hub on this device and tells the
+  hub, which then lists the app as revoked; the journal stays on both.
 - **Time travel is global.** Away from the present, every screen shows the
   scrubbed moment and a NOW mark with the offset as a span (`+3η 12ι`). Tap
   it (or ⌘0) to return. Time travel never leaves the catalogue.
@@ -216,10 +237,12 @@ The Mac app, once built, is
 For tests and screenshots the app can be pinned from the command line:
 `--t <unix seconds>` (freezes time), `--cursor <unix seconds>` (starts
 scrubbed to that moment), `--mode pure|earth`,
-`--screen now|ladder|lens|wave|sequence`, `--focus <level 0…13>`, `--rung <level 0…62>`,
+`--screen now|ladder|lens|wave|sequence|nuclide|journal|hub`, `--focus <level 0…13>`, `--rung <level 0…62>`,
 `--theme astrolabe|basalt`, `--layout phone|desktop`, `--zone <identifier>`,
 `--size <W>x<H>` (the Mac window, or the snapshots), `--snapshot <directory>`,
-`--icon <directory>`. `AGENTS.md` §4 has the details.
+`--icon <directory>`, `--journal live|demo|empty`, `--journal-home <folder>`.
+A launch pinned by any of these shows a made-up journal kept in memory, never
+the person's own. `AGENTS.md` §4 has the details.
 
 The tests hold the kit against the vectors of SPEC.md (§12, §15.6, §16.5)
 and its tables (§3.3, §16.1) typed in literally, against the glyph table of §9.1 and against the arc

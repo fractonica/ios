@@ -154,7 +154,8 @@ final class InstrumentTourUITests: XCTestCase {
         XCTAssertTrue(wait { self.spoken(date).contains("THU 8 OCT 2026") }, spoken(date))
         attach("ipad-landscape-now-earth")
         for (screen, mark) in [("ladder", "ladder.rung"), ("lens", "lens.title"), ("wave", "wave.moment"),
-                               ("sequence", "sequence.entry"), ("nuclide", "nuclide.figure")] {
+                               ("sequence", "sequence.entry"), ("nuclide", "nuclide.figure"),
+                               ("journal", "journal.compose"), ("hub", "hub.state")] {
             element("sigil.\(screen)").tap()
             XCTAssertTrue(element(mark).waitForExistence(timeout: 5), "\(screen) did not open")
             attach("ipad-landscape-\(screen)-earth")

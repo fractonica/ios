@@ -253,10 +253,11 @@ final class NuclideTests: XCTestCase {
         let reading = NuclideReading.read(model.clock, at: model.instant)
         XCTAssertTrue(NuclideSpeech.glyph(reading, period: 1).hasPrefix("ζ 7, "))
         XCTAssertTrue(NuclideRenderer.caption(reading, period: 4).hasPrefix("ι 4 · "))
-        // Six sigils on the phone, inside the design and clear of each other.
+        // Seven sigils on the phone (HUB opens from JOURNAL's head), inside
+        // the design and clear of each other.
         let places = ChromePlaces(layout: .phone)
-        let frames = Screen.allCases.map { places.hitFrame(of: $0) }
-        XCTAssertEqual(frames.count, 6)
+        let frames = places.sigils.map { places.hitFrame(of: $0) }
+        XCTAssertEqual(frames.count, 7)
         XCTAssertGreaterThanOrEqual(frames.first?.minX ?? -1, 0)
         XCTAssertLessThanOrEqual(frames.last?.maxX ?? 999, 393)
         for (left, right) in zip(frames, frames.dropFirst()) { XCTAssertLessThanOrEqual(left.maxX, right.minX) }

@@ -253,15 +253,11 @@ final class NuclideTests: XCTestCase {
         let reading = NuclideReading.read(model.clock, at: model.instant)
         XCTAssertTrue(NuclideSpeech.glyph(reading, period: 1).hasPrefix("ζ 7, "))
         XCTAssertTrue(NuclideRenderer.caption(reading, period: 4).hasPrefix("ι 4 · "))
-        // Seven sigils on the phone (HUB opens from JOURNAL's head), inside
-        // the design and clear of each other.
+        // NUCLIDE is one of CLOCK's five: it has no sigil in the row, and
+        // lights CLOCK's (the row itself: `TabsTests`).
         let places = ChromePlaces(layout: .phone)
-        let frames = places.sigils.map { places.hitFrame(of: $0) }
-        XCTAssertEqual(frames.count, 7)
-        XCTAssertGreaterThanOrEqual(frames.first?.minX ?? -1, 0)
-        XCTAssertLessThanOrEqual(frames.last?.maxX ?? 999, 393)
-        for (left, right) in zip(frames, frames.dropFirst()) { XCTAssertLessThanOrEqual(left.maxX, right.minX) }
-        XCTAssertTrue(frames.allSatisfy { $0.width * 0.88 >= 44 })
+        XCTAssertFalse(places.sigils.contains(.nuclide))
+        XCTAssertTrue(places.isLit(.clock, on: .nuclide))
     }
     // MARK: The other figure: the Earth's path in the Moon's frame
 

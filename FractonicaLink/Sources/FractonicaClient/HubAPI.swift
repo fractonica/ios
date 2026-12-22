@@ -9,6 +9,9 @@ public struct HubInfo: Sendable, Hashable {
     public let version: String
     /// The API's version: 1.
     public let api: Int
+    /// Where the hub takes the streams of a device's cameras and microphone
+    /// (`network.node_http_port`, spec 13 §13.2); `nil` from a hub that names none.
+    public let streamPort: UInt16?
 }
 
 /// This app as a hub knows it (spec 13 §13.2).
@@ -20,6 +23,8 @@ public struct HubClient: Sendable, Hashable {
     public let kinds: [String]
     /// When the hub revoked it, in Unix seconds; `nil` while its token is good.
     public let revoked: Double?
+    /// The device it is in the fleet, when it is one (``HubAPI/enrol(_:)``).
+    public let node: ClientNode?
 
     init?(json: JSONValue?) {
         guard let json, let id = json["id"]?.string else { return nil }
@@ -29,8 +34,11 @@ public struct HubClient: Sendable, Hashable {
         scopes = (json["scopes"]?.array ?? []).compactMap(\.string)
         kinds = (json["kinds"]?.array ?? []).compactMap(\.string)
         revoked = json["revoked"]?.number
+        node = ClientNode(json: json["node"])
     }
 
+    /// Whether it has the scope, or `admin`, which has every right over records. Over the
+    /// fleet `admin` alone gives nothing (spec 13 §13.9): ask ``scopes`` for `devices` and `node`.
     public func may(_ scope: String) -> Bool { scopes.contains(scope) || scopes.contains("admin") }
 }
 
@@ -39,6 +47,10 @@ public struct Pairing: Sendable {
     public let client: HubClient
     public let token: String
     public let hub: HubInfo
+    /// The device the client became, when it asked to be one and the hub could make it one.
+    public let node: NodeEnrolment?
+    /// Why it did not become one. The pairing stands: ask again with ``HubAPI/enrol(_:)``.
+    public let nodeError: HubError?
 }
 
 /// One page of a hub's change feed (spec 12 §12.6).
@@ -112,7 +124,7 @@ public struct HubError: Error, Sendable, Equatable, CustomStringConvertible {
 public struct HubAPI: Sendable {
     public let address: HubAddress
     public let token: String?
-    private let session: URLSession
+    let connection: URLSession
 
     /// How long a plain request may take.
     public static let timeout: TimeInterval = 20
@@ -120,7 +132,7 @@ public struct HubAPI: Sendable {
     public init(address: HubAddress, token: String? = nil, session: URLSession = HubAPI.session) {
         self.address = address
         self.token = token
-        self.session = session
+        connection = session
     }
 
     /// The session every `HubAPI` shares unless given another: no cache, no cookies, and no
@@ -137,7 +149,7 @@ public struct HubAPI: Sendable {
 
     // MARK: Requests
 
-    private func request(_ method: String, _ path: String, _ query: [(String, String)] = [], timeout: TimeInterval = HubAPI.timeout) -> URLRequest {
+    func request(_ method: String, _ path: String, _ query: [(String, String)] = [], timeout: TimeInterval = HubAPI.timeout) -> URLRequest {
         var request = URLRequest(url: address.endpoint(path, query), timeoutInterval: timeout)
         request.httpMethod = method
         request.setValue("application/json", forHTTPHeaderField: "Accept")
@@ -146,13 +158,13 @@ public struct HubAPI: Sendable {
     }
 
     /// Sends a request and reads a JSON answer. Anything but 2xx is thrown as the hub's error.
-    private func send(_ request: URLRequest, json body: JSONValue? = nil) async throws -> (status: Int, json: JSONValue) {
+    func send(_ request: URLRequest, json body: JSONValue? = nil) async throws -> (status: Int, json: JSONValue) {
         var request = request
         if let body {
             request.httpBody = body.data
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         }
-        let (data, response) = try await transport { try await session.data(for: request) }
+        let (data, response) = try await transport { try await connection.data(for: request) }
         return try HubAPI.answer(data, response)
     }
 
@@ -178,30 +190,37 @@ public struct HubAPI: Sendable {
 
     private static func info(_ json: JSONValue, status: Int) throws -> HubInfo {
         guard let id = json["hub"]?["id"]?.string, !id.isEmpty else { throw HubError.badAnswer(status, "no hub id") }
-        return HubInfo(id: id, name: json["hub"]?["name"]?.string ?? "", version: json["hub"]?["version"]?.string ?? "", api: Int(json["api"]?.integer ?? 0))
+        return HubInfo(
+            id: id, name: json["hub"]?["name"]?.string ?? "", version: json["hub"]?["version"]?.string ?? "", api: Int(json["api"]?.integer ?? 0),
+            streamPort: json["network"]?["node_http_port"]?.integer.flatMap { UInt16(exactly: $0) }.flatMap { $0 == 0 ? nil : $0 })
     }
 
     // MARK: Routes
 
     /// `GET /v1`: who is at the address. Needs no token.
-    public func info() async throws -> HubInfo {
-        let (status, json) = try await send(request("GET", "v1"))
+    public func info(timeout: TimeInterval = HubAPI.timeout) async throws -> HubInfo {
+        let (status, json) = try await send(request("GET", "v1", timeout: timeout))
         return try HubAPI.info(json, status: status)
     }
 
-    /// `POST /v1/pair`: turns a pairing code into a token. Needs no token.
-    public func pair(code: String, name: String, kind: String = "device", platform: String, device: String) async throws -> Pairing {
-        let body: JSONValue = ["code": .string(code), "name": .string(name), "kind": .string(kind), "platform": .string(platform), "device": .string(device)]
-        let (status, json) = try await send(request("POST", "v1/pair"), json: body)
+    /// `POST /v1/pair`: turns a pairing code into a token. Needs no token. With `node` the
+    /// client becomes a device of the fleet in the same step (spec 13 §13.10); when that part
+    /// fails the pairing stands and ``Pairing/nodeError`` says why.
+    public func pair(code: String, name: String, kind: String = "device", platform: String, device: String, node: NodeBlock? = nil) async throws -> Pairing {
+        var body: JSONObject = ["code": .string(code), "name": .string(name), "kind": .string(kind), "platform": .string(platform), "device": .string(device)]
+        if let node { body["node"] = node.json }
+        let (status, json) = try await send(request("POST", "v1/pair"), json: .object(body))
         guard let token = json["token"]?.string, !token.isEmpty, let client = HubClient(json: json["client"]) else {
             throw HubError.badAnswer(status, "no token")
         }
-        return Pairing(client: client, token: token, hub: try HubAPI.info(json, status: status))
+        return Pairing(
+            client: client, token: token, hub: try HubAPI.info(json, status: status), node: NodeEnrolment(json: json["node"]),
+            nodeError: json["node_error"].flatMap { $0.object == nil ? nil : HubError(status: status, json: ["error": $0]) })
     }
 
     /// `GET /v1/me`: this client, as the hub knows it now.
-    public func me() async throws -> HubClient {
-        let (status, json) = try await send(request("GET", "v1/me"))
+    public func me(timeout: TimeInterval = HubAPI.timeout) async throws -> HubClient {
+        let (status, json) = try await send(request("GET", "v1/me", timeout: timeout))
         guard let client = HubClient(json: json["client"] ?? json) else { throw HubError.badAnswer(status, "no client") }
         return client
     }
@@ -272,7 +291,7 @@ public struct HubAPI: Sendable {
     public func uploadBlob(hash: String, type: String, file: URL) async throws {
         var request = request("PUT", "v1/blobs/\(hash)", timeout: 600)
         request.setValue(type, forHTTPHeaderField: "Content-Type")
-        let (data, response) = try await transport { try await session.upload(for: request, fromFile: file) }
+        let (data, response) = try await transport { try await connection.upload(for: request, fromFile: file) }
         _ = try HubAPI.answer(data, response)
     }
 
@@ -280,7 +299,7 @@ public struct HubAPI: Sendable {
     /// most that many pixels (64 to 2048). Answers a temporary file, the caller's to move.
     public func downloadBlob(hash: String, thumb: Int? = nil) async throws -> URL {
         let request = request("GET", "v1/blobs/\(hash)", thumb.map { [("thumb", String($0))] } ?? [], timeout: 600)
-        let (file, response) = try await transport { try await session.download(for: request) }
+        let (file, response) = try await transport { try await connection.download(for: request) }
         guard let http = response as? HTTPURLResponse else { throw HubError.badAnswer(0, "not HTTP") }
         guard (200..<300).contains(http.statusCode) else {
             let json = (try? Data(contentsOf: file)).flatMap { try? JSONValue(parsing: $0) }

@@ -1,3 +1,4 @@
+import UserNotifications
 import Foundation
 import Observation
 import FractonicaKit
@@ -37,8 +38,12 @@ final class AppModel {
         didSet {
             // Remember where the lens was opened from: closing it goes back there.
             if screen == .lens, oldValue != .lens { lensOrigin = oldValue }
+            // And which of CLOCK's five was shown: CLOCK opens it again.
+            if screen.isOfPentagon { lastOfPentagon = screen }
         }
     }
+    /// The one of CLOCK's five last shown in this run; `nil` until one was.
+    private(set) var lastOfPentagon: Screen?
     /// The screen ``closeLens()`` returns to: the last one shown before the lens.
     private(set) var lensOrigin: Screen = .now
     /// The arrangement on screen, mirrored here by `RootView` for logic that
@@ -68,8 +73,34 @@ final class AppModel {
     /// journal's search, the hub's form).
     /// The arrow keys then belong to the text, not to the instrument.
     var isTyping = false
+    /// The story that plays over the whole screen (`StoryCover`).
+    var watched: WatchedStory?
     /// The journal and its link to a hub (JOURNAL, HUB).
     let journal: JournalModel
+    /// The boards of the paired hub, and this app as one of them (BOARDS).
+    let fleet: FleetModel
+    /// The phone's cameras and microphone, lent to the hub (DEVICE).
+    let live: LiveModel
+    /// The alarms at Helion nodes (ALARMS).
+    let alarms: AlarmModel
+    /// The nodes as calls: they ring, are answered and film themselves
+    /// (docs/design/calls.md). Made when first asked for: it needs the whole model.
+    @ObservationIgnored private(set) lazy var calls = makeCalls(keeps: keepsCalls, ringsItself: alarms.reachesSystem)
+    @ObservationIgnored private let keepsCalls: Bool
+    /// The node that rings at launch (`--call ring`); `nil` on every ordinary launch.
+    let pinnedCall: HelionNode?
+    @ObservationIgnored var hasOpenedPinnedCall = false
+    /// When the app was started, by the device's clock.
+    let launched = Instant.now
+    /// A movie that stands in for the camera when a story is filmed
+    /// (`--story-film`); `nil` on every ordinary launch.
+    let storyFilm: URL?
+    /// The cameras a story was last filmed with.
+    var storyCameras: StoryCameras {
+        didSet { preferences.save(storyCameras: storyCameras) }
+    }
+    /// Hears from the system when an alarm is pressed (the system holds it weakly).
+    private var receiver: AlarmReceiver?
     /// Whether the picture is a still one (snapshot mode): a view that would
     /// scroll or take text then draws its first part as it stands, because
     /// the renderer of a still picture draws no scroll view and no text field.
@@ -105,13 +136,71 @@ final class AppModel {
         let focus = arguments.focus ?? preferences.focus
         self.focus = focus
         lensLevel = arguments.rung ?? focus
-        screen = arguments.screen ?? .now
+        let first = arguments.screen ?? .now
+        screen = first
+        lastOfPentagon = first.isOfPentagon ? first : nil
         nuclideFigure = arguments.figure ?? .flower
         forcedLayout = arguments.layout
         layout = arguments.layout ?? .phone
         followsDeviceZone = arguments.timeZone == nil
         timeZone = arguments.timeZone ?? .current
-        journal = JournalModel(source: JournalSource(arguments), now: arguments.cursor ?? arguments.frozenInstant ?? .now)
+        let records = JournalSource(arguments), moment = arguments.cursor ?? arguments.frozenInstant ?? .now
+        journal = JournalModel(source: records, now: moment)
+        let boards = FleetSource(arguments, journal: records)
+        live = LiveModel(source: LiveSource(arguments, fleet: boards), folder: boards == .live ? FleetModel.folder(of: journal) : nil)
+        fleet = FleetModel(source: boards, journal: journal, live: live, now: moment)
+        if first == .board || first == .instrument { fleet.shownBoard = FleetDemo.firstBoardID }
+        if first == .instrument { fleet.shownInstrument = FleetDemo.firstInstrument }
+        // The alarms reach the system only on a launch that pins nothing and
+        // hosts no tests, or when `--alarms system` asks for it; every other
+        // launch has a queue in memory and asks nothing of anyone.
+        storyFilm = arguments.storyFilm.map { URL(fileURLWithPath: $0) }
+        storyCameras = preferences.storyCameras
+        let source = AlarmSource(arguments)
+        keepsCalls = source == .system && !arguments.pinsState
+        #if os(iOS)
+        let ringing: any RingingAlarms = source == .system ? SystemRingingAlarms() : MemoryRingingAlarms()
+        #else
+        let ringing: any RingingAlarms = MemoryRingingAlarms()
+        #endif
+        pinnedCall = arguments.call == nil ? nil : NodeAlarms.upcoming(
+            clock, after: arguments.frozenInstant ?? .now, count: 1, quiet: QuietHours(isOn: false), zone: arguments.timeZone ?? .current).first
+        alarms = AlarmModel(
+            clock: clock, centre: source == .system ? SystemAlarmCentre() : MemoryAlarmCentre(), ringing: ringing,
+            asCalls: StoryFilming.isOffered(film: storyFilm), keeps: source == .system && !arguments.pinsState,
+            shownOn: source == .shownOn ? (arguments.cursor ?? arguments.frozenInstant ?? .now, arguments.timeZone ?? .current) : nil)
+        if source == .system {
+            let receiver = AlarmReceiver(
+                ringsItself: { [weak self] in self?.calls.willRing ?? false },
+                isFilming: { [weak self] in self.map { $0.calls.session != nil || !$0.live.takers.isEmpty } ?? false },
+                opened: { [weak self] node, kind in self?.open(alarmAt: node, kind) })
+            UNUserNotificationCenter.current().delegate = receiver
+            self.receiver = receiver
+            #if os(iOS)
+            if !arguments.pinsState {
+                // A call is answered without a question: what it films with is asked for with the alarms.
+                alarms.askToFilm = {
+                    guard StoryCamera.exists else { return }
+                    _ = await PhoneCamera.allowed(.video)
+                    _ = await PhoneCamera.allowed(.audio)
+                }
+            }
+            #endif
+        }
+    }
+
+    /// An alarm was pressed: its call opens, or, where nothing films, the
+    /// journal, ready to write at that node.
+    func open(alarmAt node: Int64, _ kind: NodeKind) {
+        if alarms.asCalls { return calls.open(alarmAt: node, kind) }
+        guard node != 0 else { return }
+        alarms.opened = alarms.node(at: node, kind)
+        screen = .journal
+    }
+
+    /// Fills the alarms' queue for the moment the device clock shows.
+    func refillAlarms() async {
+        await alarms.refill(now: isTimeFrozen ? now : .now, zone: timeZone)
     }
 
     // MARK: The moment shown
@@ -244,6 +333,27 @@ final class AppModel {
         screen = lensOrigin
     }
 
+    /// The screen a step back leads to; `nil` on the tabs, which have
+    /// nothing behind them. HUB, ALARMS and DEVICE are things SETTINGS holds, the
+    /// lens leaves to where it was opened from, the others of CLOCK's five
+    /// to its page.
+    var screenBehind: Screen? {
+        switch screen {
+        case .hub, .alarms, .device: return .settings
+        case .lens: return lensOrigin
+        case .ladder, .wave, .sequence, .nuclide: return .clock
+        case .board: return .boards
+        case .instrument: return .board
+        case .now, .journal, .clock, .boards, .settings: return nil
+        }
+    }
+
+    /// One step back (the swipe from the left edge, Escape).
+    func goBack() {
+        guard let behind = screenBehind else { return }
+        screen = behind
+    }
+
     /// One step finer (+1) or coarser (−1) on whatever the screen in front
     /// scales by: the ladder's wheel, the lens's limb (all 63 rungs), the
     /// sequence's wheel (its entries), the nuclide's periods, else the
@@ -258,8 +368,34 @@ final class AppModel {
         case .now, .wave: stepFocus(by: steps)
         case .sequence: stepSequence(by: steps)
         case .nuclide: stepNuclidePeriod(by: steps)
-        case .journal, .hub: break
+        case .journal, .hub, .clock, .settings, .alarms, .device, .boards, .board, .instrument: break
         }
+    }
+
+    /// A tab's sigil was pressed. CLOCK opens the one of its five last shown
+    /// (its pentagon the first time), and its pentagon when one of the five
+    /// is already on screen; every other tab opens its own page.
+    func open(tab: Screen) {
+        guard tab == .clock else {
+            screen = tab
+            return
+        }
+        screen = screen.tab == .clock ? .clock : (lastOfPentagon ?? .clock)
+    }
+
+    /// Opens a board's page, or puts it beside the list.
+    func open(board: String) {
+        if fleet.shownBoard != board { fleet.shownInstrument = nil }
+        fleet.forgetAnswers()
+        fleet.shownBoard = board
+        screen = .board
+    }
+
+    /// Opens the page of an instrument of the board shown.
+    func open(instrument: String) {
+        fleet.forgetAnswers()
+        fleet.shownInstrument = instrument
+        screen = .instrument
     }
 
     /// The level whose ring is moving on screen: the lens's own rung while
@@ -295,6 +431,8 @@ final class AppModel {
         let sampled = Instant.now
         now = sampled
         if followsDeviceZone, timeZone != TimeZone.current { timeZone = .current }
+        // The queue's first alarm has rung: one more is queued at its far end.
+        if alarms.isDue(at: sampled) { Task { await alarms.refill(now: sampled, zone: timeZone) } }
         let next = ClockSchedule.nextChange(
             in: clock, after: sampled, focus: movingLevel, nestDepth: InstrumentMetrics.standard(layout).nestDepth,
             earth: mode == .earth, cursor: cursor

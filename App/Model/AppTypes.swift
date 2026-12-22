@@ -4,35 +4,86 @@ import CoreGraphics
 /// of the Helions) and NUCLIDE (the phase of a Nuclide on its flower), the
 /// owner's additions, then JOURNAL (what was written down, each entry at its
 /// moment) and HUB (the link to the hub that keeps the records), which
-/// UNIFY-1 stage 2 brought (docs/design/unify-u1-stage2.md). The raw value is
-/// the word a launch argument and a snapshot file name use; ``word`` is what
-/// is engraved.
+/// UNIFY-1 stage 2 brought (docs/design/unify-u1-stage2.md), and CLOCK and
+/// SETTINGS, the pages of the owner's three tabs and a small fourth
+/// (docs/design/tabs-alarms-stories.md), DEVICE (what the phone lends its
+/// hub, docs/design/phone-p1-stage-a.md), and BOARDS with the pages of a board
+/// and of one of its instruments (docs/design/unify-u1-stage3.md). The raw value is the word a launch
+/// argument and a snapshot file name use; ``word`` is what is engraved.
 enum Screen: String, CaseIterable, Sendable {
-    case now, ladder, lens, wave, sequence, nuclide, journal, hub
+    case now, ladder, lens, wave, sequence, nuclide, journal, hub, clock, settings, alarms, device, boards, board, instrument
 
-    /// `NOW`, `LADDER`, `LENS`, `WAVE`, `SEQUENCE`, `NUCLIDE`, `JOURNAL`, `HUB`.
+    /// `NOW`, `LADDER`, `LENS`, `WAVE`, `SEQUENCE`, `NUCLIDE`, `JOURNAL`,
+    /// `HUB`, `CLOCK`, `SETTINGS`, `ALARMS`, `DEVICE`, `BOARDS`, `BOARD`, `INSTRUMENT`.
     var word: String { rawValue.uppercased() }
 
-    /// The screens that have a sigil in an arrangement: all eight in the
-    /// desktop's rail; seven in the phone's row, where HUB opens from the
-    /// mark in JOURNAL's head (the owner, 2026-12-21).
-    static func sigils(in layout: LayoutClass) -> [Screen] {
-        layout == .desktop ? allCases : allCases.filter { $0 != .hub }
+    /// The tabs, in the order of the row and the rail: the three the owner
+    /// named and the small one apart (the owner, 2026-12-21).
+    /// - Parameter boards: whether a paired hub lets the app see its boards:
+    ///   then BOARDS stands after CLOCK (the owner, 2026-12-22).
+    static func tabs(boards: Bool) -> [Screen] {
+        boards ? [.now, .journal, .clock, .boards, .settings] : [.now, .journal, .clock, .settings]
+    }
+
+    /// The five that CLOCK holds, in the order they stand round its
+    /// pentagon: LADDER at the top, then clockwise (the owner's order).
+    static let pentagon: [Screen] = [.ladder, .lens, .wave, .sequence, .nuclide]
+
+    /// The tab a screen belongs to, whose sigil is lit while it is shown:
+    /// the pentagon and its five are CLOCK's, HUB, ALARMS and DEVICE are SETTINGS's.
+    var tab: Screen {
+        switch self {
+        case .now: return .now
+        case .journal: return .journal
+        case .clock, .ladder, .lens, .wave, .sequence, .nuclide: return .clock
+        case .settings, .hub, .alarms, .device: return .settings
+        case .boards, .board, .instrument: return .boards
+        }
+    }
+
+    /// Whether the screen is one of the five round CLOCK's pentagon.
+    var isOfPentagon: Bool { Screen.pentagon.contains(self) }
+
+    /// The key that opens the screen on a Mac with ⌘ held; `nil` for HUB,
+    /// ALARMS and DEVICE, which are opened from SETTINGS, and for the pages BOARDS opens.
+    var key: Character? {
+        switch self {
+        case .now: return "1"
+        case .journal: return "2"
+        case .clock: return "3"
+        case .ladder: return "4"
+        case .lens: return "5"
+        case .wave: return "6"
+        case .sequence: return "7"
+        case .nuclide: return "8"
+        case .boards: return "9"
+        case .settings: return ","
+        case .hub, .alarms, .device, .board, .instrument: return nil
+        }
     }
 
     /// The Mac's hover hint on its sigil: what the screen is, and its key.
     /// Fractonica words only (it is shown in pure mode too).
     var hint: String {
+        let what: String
         switch self {
-        case .now: return "Now: the instrument at the moment shown (⌘1)"
-        case .ladder: return "Ladder: the spectral catalogue of all 63 rungs (⌘2)"
-        case .lens: return "Lens: everything about one rung (⌘3)"
-        case .wave: return "Wave: the timeline, to move through time (⌘4)"
-        case .sequence: return "Sequence: the names of a Nuclide's Helions, in a circle (⌘5)"
-        case .nuclide: return "Nuclide: the phase of a Nuclide on its flower (⌘6)"
-        case .journal: return "Journal: what was written down, each entry at its moment (⌘7)"
-        case .hub: return "Hub: the link to the hub that keeps the records (⌘8)"
+        case .now: what = "Now: the instrument at the moment shown"
+        case .ladder: what = "Ladder: the spectral catalogue of all 63 rungs"
+        case .lens: what = "Lens: everything about one rung"
+        case .wave: what = "Wave: the timeline, to move through time"
+        case .sequence: what = "Sequence: the names of a Nuclide's Helions, in a circle"
+        case .nuclide: what = "Nuclide: the phase of a Nuclide on its flower"
+        case .journal: what = "Journal: what was written down, each entry at its moment"
+        case .hub: what = "Hub: the link to the hub that keeps the records"
+        case .clock: what = "Clock: the ladder, the lens, the wave, the sequence and the Nuclide"
+        case .settings: what = "Settings: the hub, the alarms and what this device lends"
+        case .alarms: what = "Alarms: a ring before each node of a Helion"
+        case .device: what = "Device: what this one lends its hub, each with its switch"
+        case .boards: what = "Boards: the devices the hub keeps, and what each one has"
+        case .board: what = "Board: one device and its instruments"
+        case .instrument: what = "Instrument: the values and the commands of one part of a board"
         }
+        return key.map { "\(what) (⌘\($0))" } ?? what
     }
 }
 

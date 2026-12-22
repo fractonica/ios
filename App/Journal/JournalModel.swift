@@ -1,3 +1,4 @@
+import AVFoundation
 import CoreGraphics
 import Foundation
 import Observation
@@ -52,6 +53,12 @@ struct EntryDraft: Equatable, Sendable {
     var title = ""
     var text = ""
     var blobs: [BlobRef] = []
+    /// The node of a Helion the entry is written at, when an alarm led to it.
+    var capture: HelionNode?
+    /// The moment a new entry bears when it is not the moment it is saved
+    /// at: a story's is the moment its filming began. An entry written at a
+    /// node bears the node, as in the old journal.
+    var time: Instant?
 
     /// Nothing to keep: no emoji, no title, no text and no photo.
     var isEmpty: Bool {
@@ -80,7 +87,9 @@ struct PairingDraft: Equatable, Sendable {
 final class JournalModel {
     let source: JournalSource
     /// The entries that match ``search``, newest first.
-    private(set) var entries: [StoredRecord] = []
+    private(set) var entries: [StoredRecord] = [] {
+        didSet { timeline = nil }
+    }
     /// How many entries there are, whatever is searched for.
     private(set) var count = 0
     /// Words every shown entry must hold; empty shows all.
@@ -97,11 +106,19 @@ final class JournalModel {
 
     @ObservationIgnored private let store: SQLiteRecordStore
     @ObservationIgnored let files: BlobFiles
-    @ObservationIgnored private let engine: SyncEngine
+    /// The link to the hub. The fleet goes over the same pairing (`FleetModel`).
+    @ObservationIgnored let engine: SyncEngine
+    @ObservationIgnored let vault: any TokenVault
+    /// A hub took a pairing code. It may be the hub from before, for which
+    /// nothing in ``status`` changes, with other rights.
+    @ObservationIgnored var onPaired: (@MainActor () -> Void)?
+    /// The folder a live journal is kept in; `nil` for one in memory.
+    @ObservationIgnored let home: URL?
     @ObservationIgnored private let demoMoment: Instant
     @ObservationIgnored private var watchers: [Task<Void, Never>] = []
     @ObservationIgnored private var looking: Task<Void, Never>?
     @ObservationIgnored private var refreshes = 0
+    @ObservationIgnored private var timeline: (mode: DisplayMode, zone: TimeZone, reading: JournalReading)?
     @ObservationIgnored private let images = NSCache<NSString, CGImage>()
 
     /// Whether this is the device's own journal (it then talks to a hub).
@@ -116,9 +133,11 @@ final class JournalModel {
         var problem: String?
         var opened: SQLiteRecordStore?
         let vault: any TokenVault
+        var folder: URL?
         switch source {
         case .live(let given):
             let home = given ?? JournalModel.standardHome
+            folder = home
             do {
                 opened = try SQLiteRecordStore(url: home.appendingPathComponent("records.sqlite"))
             } catch {
@@ -137,6 +156,8 @@ final class JournalModel {
         // A store in memory asks nothing of the system; if even that fails there is no journal to show.
         store = opened ?? (try? SQLiteRecordStore()) ?? JournalModel.noStore()
         engine = SyncEngine(store: store, files: files, vault: vault)
+        self.vault = vault
+        home = folder
         self.problem = problem
         status.vault = vault.place
         if source == .demo {
@@ -217,6 +238,16 @@ final class JournalModel {
         return entries.first { $0.id == id }
     }
 
+    /// The timeline of the entries shown. A long journal is read once for
+    /// each change of it, not for every frame of a swipe over it.
+    func reading(clock: Catalogue, mode: DisplayMode, zone: TimeZone) -> JournalReading {
+        let entries = entries
+        if let timeline, timeline.mode == mode, timeline.zone == zone { return timeline.reading }
+        let reading = JournalReading.read(entries, clock: clock, mode: mode, zone: zone)
+        timeline = (mode, zone, reading)
+        return reading
+    }
+
     // MARK: Writing
 
     /// Keeps a new entry, made at `now`, or the corrected one. An entry keeps
@@ -224,18 +255,22 @@ final class JournalModel {
     @discardableResult
     func save(_ draft: EntryDraft, at now: Instant, zone: TimeZone) async -> Bool {
         let seconds = RecordTime.seconds(now)
-        let entry = JournalEntry(
+        let bears = (draft.capture?.instant ?? draft.time).map(RecordTime.seconds) ?? seconds
+        var entry = JournalEntry(
             emoji: JournalModel.trimmed(draft.emoji), title: JournalModel.trimmed(draft.title),
             markdown: draft.text.trimmingCharacters(in: .whitespacesAndNewlines))
         do {
             if let id = draft.id, let old = try await store.record(id: id) {
                 var record = old.record
+                entry.transcript = JournalEntry(data: record.data).transcript
                 entry.write(into: &record.data)                   // what this app does not know of stays
                 record.blobs = draft.blobs
                 record.updated = record.nextUpdated(at: seconds)
                 _ = try await store.write(record)
             } else {
-                _ = try await store.write(entry.record(time: seconds, zone: zone.identifier, blobs: draft.blobs, now: seconds))
+                var record = entry.record(time: bears, zone: zone.identifier, blobs: draft.blobs, now: seconds)
+                if let node = draft.capture { record.data["capture"] = .object(JournalModel.capture(of: node)) }
+                _ = try await store.write(record)
             }
             problem = nil
             return true
@@ -243,6 +278,68 @@ final class JournalModel {
             problem = "The entry could not be kept: \(error)"
             return false
         }
+    }
+
+    /// What an entry's `capture` says of the node it was written at: when
+    /// the node is, in Unix seconds as every record's time is, the longest
+    /// period that has it, which of the two nodes it is (`start`, `node`),
+    /// how rare such a node is, and how its call went. The names are the old
+    /// journal's (`fractonica/clock`, hub/API.md).
+    nonisolated static func capture(of node: HelionNode, _ outcome: CallOutcome? = nil) -> JSONObject {
+        var members: [(String, JSONValue)] = [
+            ("at", .number(RecordTime.seconds(node.instant))), ("level", .string(node.rank.rawValue)),
+            ("boundary", .string(node.kind.rawValue)), ("rarity", .string(outcome == .missed ? "common" : node.rank.rarity)),
+        ]
+        if let outcome { members.append(("outcome", .string(outcome.rawValue))) }
+        return JSONObject(members)
+    }
+
+    /// Writes the entry of a call: at its node, with its emoji and how it
+    /// went for a title. A call rung to try it is no node's: its entry has
+    /// no `capture`.
+    func keep(_ call: CallEntry, at now: Instant, zone: TimeZone) async -> Bool {
+        let entry = JournalEntry(emoji: call.emoji, title: call.outcome.title)
+        var record = entry.record(
+            time: RecordTime.seconds(call.node.instant), zone: zone.identifier, blobs: call.blobs, now: RecordTime.seconds(now))
+        if !call.node.isTest { record.data["capture"] = .object(JournalModel.capture(of: call.node, call.outcome)) }
+        do {
+            _ = try await store.write(record)
+            problem = nil
+            return true
+        } catch {
+            problem = "The entry could not be kept: \(error)"
+            return false
+        }
+    }
+
+    /// The nodes that entries tell of, deleted ones too, from `start` on:
+    /// written here, or by another device and already fetched.
+    func captured(since start: Instant) async -> [Instant] {
+        let records = (try? await store.records(RecordQuery(kind: JournalEntry.kind, includeDeleted: true))) ?? []
+        return records.filter { $0.time >= RecordTime.seconds(start) }
+            .compactMap { $0.record.data["capture"]?.object?["at"]?.number }.map(RecordTime.instant)
+    }
+
+    /// Returns when the link has nothing to fetch, or cannot, or after
+    /// `seconds` at the latest.
+    func settled(within seconds: Double) async {
+        let end = Date.now.addingTimeInterval(seconds)
+        while isLive, status.state == .syncing || (status.state == .unpaired && status.link != nil), Date.now < end {
+            try? await Task.sleep(for: .milliseconds(200))
+        }
+    }
+
+    /// Keeps the photos of a call, as `front` and `back`.
+    func keep(_ photos: [CallPhoto]) async -> [BlobRef] {
+        let files = files
+        return await Task.detached(priority: .userInitiated) {
+            photos.compactMap { taken in
+                let photo = taken.photo
+                return try? files.add(
+                    photo.data, type: photo.type, role: "photo", name: taken.side == .front ? "front" : "back", width: photo.width,
+                    height: photo.height)
+            }
+        }.value
     }
 
     func delete(_ id: String, at now: Instant) async {
@@ -268,6 +365,94 @@ final class JournalModel {
         return text.isEmpty ? nil : text
     }
 
+
+    // MARK: Stories
+
+    /// Makes a story of a movie as the camera filmed it: the band drawn on
+    /// every frame, each bearing its own moment from `start` on
+    /// (`StoryWriter`), kept among the journal's files with its still. The
+    /// plain movie is removed whatever happens: the clean footage is not
+    /// kept (the owner, 2026-12-21). A call keeps it until its entry has the
+    /// story (`keepsPlain`), and then removes it itself. Where a Helion's
+    /// node passes in it, the story has a sound there (`NodeChime`): the
+    /// call's own `node`, or the one the core finds.
+    /// - Returns: the video and its still, as an entry lists them; `nil`
+    ///   when the story could not be written (``problem`` says why).
+    func addStory(
+        plain: URL, start: Instant, clock: Catalogue, theme: Theme, node: HelionNode? = nil, name: String? = nil, keepsPlain: Bool = false,
+        progress: @escaping @Sendable (Double) -> Void = { _ in }
+    ) async -> [BlobRef]? {
+        defer { if !keepsPlain { try? FileManager.default.removeItem(at: plain) } }
+        let files = files
+        let earths = StoryOverlay.earths(clock, at: start, theme: theme)
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("story-\(UUID().uuidString).mp4")
+        do {
+            let story = try await StoryWriter.write(
+                plain: plain, to: url, start: start, clock: clock,
+                band: { reading, picture in StoryOverlay.image(reading, earths: earths, theme: theme, picture: picture) },
+                chime: { length in
+                    let end = StoryFrame.moment(start, after: length)
+                    guard let node = node ?? NodeAlarms.passing(clock, from: start, to: end), start < node.instant, node.instant < end
+                    else { return nil }
+                    return (.of(node.rank), Double(node.instant.microseconds - start.microseconds) / 1_000_000)
+                },
+                progress: progress)
+            let blobs = try await Task.detached(priority: .userInitiated) { () -> [BlobRef] in
+                guard let still = PhotoEncoder.encode(story.poster) else { throw StoryWriter.Failure.cannotWrite("the still could not be made") }
+                let poster = try files.add(still.data, type: still.type, role: "poster", width: still.width, height: still.height)
+                let video = try files.add(
+                    fileAt: story.url, type: "video/mp4", role: "video", name: name, width: story.width, height: story.height,
+                    duration: story.duration, poster: poster.hash)
+                return [video, poster]
+            }.value
+            problem = nil
+            return blobs
+        } catch {
+            try? FileManager.default.removeItem(at: url)
+            // A writing the person stopped (the camera closed) is no problem to tell of.
+            if !Task.isCancelled {
+                problem = "The story could not be written: \((error as? StoryWriter.Failure)?.said ?? error.localizedDescription)"
+            }
+            return nil
+        }
+    }
+
+    /// Keeps a call's film as the camera filmed it, where no story could be
+    /// made of it: what was filmed at a node is not filmed again.
+    func addFilm(_ url: URL, name: String) async -> [BlobRef]? {
+        let files = files
+        return await Task.detached(priority: .userInitiated) { () -> [BlobRef]? in
+            let film = AVURLAsset(url: url), maker = AVAssetImageGenerator(asset: film)
+            maker.appliesPreferredTrackTransform = true
+            guard let length = try? await film.load(.duration).seconds else { return nil }
+            let still = (try? await maker.image(at: .zero).image).flatMap(PhotoEncoder.encode)
+            let poster = still.flatMap { try? files.add($0.data, type: $0.type, role: "poster", width: $0.width, height: $0.height) }
+            guard let video = try? files.add(
+                fileAt: url, type: "video/quicktime", role: "video", name: name, width: still?.width, height: still?.height, duration: length,
+                poster: poster?.hash)
+            else { return nil }
+            return [video] + [poster].compactMap { $0 }
+        }.value
+    }
+
+    /// Drops the files of a story that was filmed and not kept: the video
+    /// and its still. Only for a draft that was never saved: a file an
+    /// entry names stays, whatever becomes of the entry.
+    func forgetStory(in blobs: [BlobRef]) {
+        let story = blobs.filter { $0.role == "video" || $0.role == "poster" }
+        guard !story.isEmpty else { return }
+        let files = files
+        Task.detached(priority: .utility) {
+            for blob in story { files.removeOwn(blob) }
+        }
+    }
+
+    /// The whole file of an entry on this device, fetched from the hub when
+    /// only the hub has it; `nil` when it cannot be had now.
+    func file(_ blob: BlobRef) async -> URL? {
+        let engine = engine
+        return try? await engine.file(for: blob)
+    }
 
     // MARK: Pictures
 
@@ -300,8 +485,14 @@ final class JournalModel {
     @discardableResult
     func take(link url: URL) -> Bool {
         guard let link = PairingLink(url: url) else { return false }
-        pairing = PairingDraft(address: link.address.description, code: PairingCode.shown(link.code))
+        take(scanned: link)
         return true
+    }
+
+    /// Fills the form from a link that was read (a QR code held to the
+    /// camera, a link the system opened). Like every link, it pairs nothing.
+    func take(scanned link: PairingLink) {
+        pairing = PairingDraft(address: link.address.description, code: PairingCode.shown(link.code))
     }
 
     /// Fills the form from pasted text: a link, the lines `fr records pair`
@@ -336,6 +527,7 @@ final class JournalModel {
             _ = try await engine.pair(address: address, code: code, name: JournalModel.deviceName, platform: JournalModel.platform)
             pairing = PairingDraft()
             stopLooking()
+            onPaired?()
         } catch let error as HubError {
             pairing.isBusy = false
             switch error.status {

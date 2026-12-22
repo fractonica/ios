@@ -62,8 +62,7 @@ extension Theme {
         // The lab's: ocean etch2, land ash at 62 % over it, night void at
         // 78 % over the day (lifted a little off the plate), the shadow void.
         globe: Globe(
-            sea: 0x262D36, land: 0x666E7A, nightSea: 0x0F1216, nightLand: 0x1E2229,
-            shade: 0x040506, penumbra: 0.42, umbra: 0.9,
+            light: 0xE9ECF0, dark: 0x0A0C10, penumbra: 0.28, umbra: 1,
             limb: 0x48525E, mirror: 0x8D96A3, mark: 0xE9ECF0
         )
     )

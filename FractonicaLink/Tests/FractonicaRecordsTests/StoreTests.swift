@@ -355,6 +355,26 @@ final class StoreTests: XCTestCase {
         XCTAssertEqual(try files.add(Data("hello".utf8), type: "image/jpeg"), BlobRef(hash: blob.hash, type: "image/jpeg", size: 5, role: "photo"))
         XCTAssertEqual(try SHA256Text.hex(ofFileAt: files.localURL(for: blob)!), blob.hash)
 
+        // A file made here is moved to its place and named by its bytes, as bytes in memory are.
+        let made = folder.appendingPathComponent("story.mp4"), again = folder.appendingPathComponent("story-again.mp4")
+        let bytes = Data((0 ..< 3_000_000).map { UInt8(truncatingIfNeeded: $0 &* 31) })
+        try bytes.write(to: made)
+        try bytes.write(to: again)
+        let video = try files.add(fileAt: made, type: "video/mp4", width: 1080, height: 1920, duration: 2.5, poster: blob.hash)
+        XCTAssertEqual(video.hash, SHA256Text.hex(of: bytes))
+        XCTAssertEqual(video, BlobRef(hash: video.hash, type: "video/mp4", size: 3_000_000, role: "video", width: 1080, height: 1920, duration: 2.5, poster: blob.hash))
+        XCTAssertEqual(files.localURL(for: video), files.ownURL(hash: video.hash, type: "video/mp4"))
+        XCTAssertEqual(files.localURL(for: video)?.lastPathComponent, video.hash + ".mp4")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: made.path), "the file was moved, not copied")
+        XCTAssertEqual(try files.add(fileAt: again, type: "video/mp4", width: 1080, height: 1920, duration: 2.5, poster: blob.hash), video)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: again.path), "the same bytes are kept once")
+        XCTAssertThrowsError(try files.add(fileAt: made, type: "video/mp4"), "there is no such file any more")
+        // One that no record came to name can be dropped again; the others stay.
+        files.removeOwn(video)
+        XCTAssertNil(files.localURL(for: video))
+        XCTAssertNotNil(files.localURL(for: blob))
+        files.removeOwn(video)
+
         // A download is kept only when its bytes are the ones asked for.
         let good = folder.appendingPathComponent("download-1"), bad = folder.appendingPathComponent("download-2")
         try Data("fetched".utf8).write(to: good)

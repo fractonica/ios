@@ -115,8 +115,9 @@ public actor SyncEngine {
         for listener in listeners.values { listener.yield(next) }
     }
 
-    /// The hub's API with this app's token, when there is a hub and a token.
-    private func api() async -> HubAPI? {
+    /// The hub's API with this app's token, when there is a hub and a token. What an app uses
+    /// for the hub's other half, the fleet (``FleetLink``, ``HubAPI/enrol(_:)``).
+    public func api() async -> HubAPI? {
         guard let link = try? await store.link(), let token = vault.token(for: link.hub), let address = HubAddress(link.address) else { return nil }
         return HubAPI(address: address, token: token, session: session)
     }

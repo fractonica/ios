@@ -1,6 +1,6 @@
 # UNIFY-1, stage 2: the journal on the phone
 
-> **As built (2026-12-21): the stage is built, in the working tree of `ios`, nothing committed.** §10 says what
+> **As built (2026-12-21): the stage is built and committed in `ios` as `a1a7de3`.** §10 says what
 > was built, where it differs from the decisions below, what was verified and what was not. The owner approved
 > this design the same day and answered §8's three questions with what was assumed (the answers are written
 > there).
@@ -8,6 +8,10 @@
 > **Round 2 (2026-12-21):** `devices` closed the four gaps this stage had met, and the app now uses them: the
 > feed's epoch, a record that waits until the feed tells of it, an unpair that revokes the client on the hub, and
 > the shared record vectors in the tests. §10.5 has it; the lines of §10.2 to §10.4 it changes say so.
+>
+> **After the owner's first run on an iPhone (2026-12-21):** pairing by QR code, read in the app (§10.6). What
+> comes next (the tabs Now, Journal, Clock; alarms at Helion nodes; video stories) has its own note,
+> `docs/design/tabs-alarms-stories.md`.
 >
 > The parent design is `devices/docs/design/unify-u1.md` (called U1 here). Its stage 1 (the record store in the
 > devices hub, the client port 7424, pairing, `fr records …`) is built and uncommitted in `devices`. This stage
@@ -509,3 +513,39 @@ Afterwards the hub was stopped and the scratch folder deleted.
    entry, the hub gets U+FFFD. Nothing was built around this; it is only tested.
 4. **On `410` this client sends records other clients made** when the hub lost them (above). If only its own
    should go, that is a line in the store.
+
+### 10.6 Pairing by QR code (2026-12-21)
+
+The owner paired an iPhone with the lab hub and wrote an entry with a photo ("it works"), and asked for pairing
+by QR code. `devices` now prints the pairing link as a QR code under the code (`fr records pair` on a terminal);
+the link is unchanged.
+
+**What there is.** On an iPhone or an iPad HUB's form has SCAN CODE beside PAIR. It opens the camera over the
+whole screen (`Screens/Hub/PairingScanner.swift`), looks at a frame a few times a second for QR codes (Vision),
+and the first one that is a pairing link fills the form and closes the camera. Nothing is paired by that: the
+person sees the address and presses PAIR, as with a link opened by the system (D9; `AGENTS.md`, rule 11). The
+reading itself (`Journal/PairingScan.swift`) has no camera in it and is tested on the Mac.
+
+**Why in the app.** A code scanned with the system's camera opens whichever app claims `fractonica://`, and the
+old clock app claims it too (R5). Read in the app, neither the system's camera nor the old app has a part.
+
+**Decisions made while building.**
+
+- The Mac has no SCAN CODE: the hub's terminal is on a Mac's own screen or one beside it, and paste is nearer.
+- A code that is not a pairing link is passed over in silence and the camera keeps looking: saying "not a hub's
+  code" would flash at every other code in view.
+- With no camera, or the camera refused, the screen says so in words and offers the form (and, when refused,
+  the way to Settings). The camera's usage text is in `project.yml` (`NSCameraUsageDescription`).
+- No Fractonica number or Earth text is on the scanner; the system's status bar stays hidden there.
+
+**Verified.** Both builds, no warnings in our code. `Tools/test-app.sh` 105: a pairing link read from drawn QR
+codes (4 and 12 pixels a module, turned by 0.3 and 1.2 radians, light on dark), a code that is not a hub's passed
+over, a hub's found among others, a picture with no code, and the form filled with nothing paired.
+`Tools/test-ui.sh` on the iPhone 16 Pro: 4 pass, the iPad one skipped; HUB's test opens the scanner, which says
+the simulator has no camera, and closes it. The code `devices` makes for a link (its own encoder, read only) was
+drawn from its modules and read back by the same Vision request, dark on light and light on dark, at 3 and 8
+pixels a module and with a quiet zone of one module.
+
+**Not verified.** Everything with a real camera: the system's question, the live picture and its turning on an
+iPad, a code read off a real terminal at a real distance, the refused state and Open Settings. The iPad's UI
+tests and the snapshots were not run again (HUB's pairing form gained a button, so its pictures are stale).

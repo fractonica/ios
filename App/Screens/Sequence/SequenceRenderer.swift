@@ -71,7 +71,7 @@ enum SequenceRenderer {
     private static func drawTitle(_ reading: SequenceReading, geometry g: SequenceGeometry, earth: Double, in ink: inout Ink) {
         let palette = ink.palette, theme = ink.theme
         let w = g.wheel
-        ink.text("Helion names", at: CGPoint(x: w.titleX, y: w.titleY), theme.engraved(8.5, palette.ash))
+        ink.text("Helion names", at: CGPoint(x: w.titleX + ClockMark.titleShift, y: w.titleY), theme.engraved(8.5, palette.ash))
         ink.text(subtitle(reading), at: CGPoint(x: w.titleX, y: w.titleY + 14), theme.engraved(6.5, palette.etch3))
         // The Earth column: when each Helion starts, one Earth sign in its heading.
         guard earth > 0 else { return }

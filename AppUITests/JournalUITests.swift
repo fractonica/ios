@@ -89,14 +89,26 @@ final class JournalUITests: XCTestCase {
         let state = element("hub.state")
         XCTAssertTrue(state.waitForExistence(timeout: 5))
         XCTAssertEqual(spoken(state), "Not paired")
-        // The form is there. A phone's row has no sigil for HUB, so the
-        // journal's stays lit; a wide screen's rail lights HUB's own.
-        let wide = element("sigil.hub").exists
+        // The form is there. HUB is one of the things SETTINGS holds, and
+        // lights its sigil.
         XCTAssertTrue(element("hub.field.address").exists)
         XCTAssertTrue(element("hub.field.code").exists)
         XCTAssertTrue(element("hub.pair").exists)
-        XCTAssertTrue(element(wide ? "sigil.hub" : "sigil.journal").isSelected)
+        XCTAssertTrue(element("sigil.settings").isSelected)
+        XCTAssertFalse(element("sigil.journal").isSelected)
         attach("hub-not-paired")
+
+        // The camera that reads a hub's code. A simulator has none, and says
+        // so; nothing is asked of the person and no code is read.
+        element("hub.scan").tap()
+        let camera = element("scan.state")
+        XCTAssertTrue(camera.waitForExistence(timeout: 5))
+        if spoken(camera) == "No camera" {
+            XCTAssertTrue(element("scan.words").label.contains("no camera"))
+        }
+        attach("hub-scan")
+        element("scan.close").tap()
+        XCTAssertTrue(element("hub.pair").waitForExistence(timeout: 5))
 
         // A form that cannot be right says why, and no hub is asked.
         element("hub.pair").tap()
@@ -104,11 +116,255 @@ final class JournalUITests: XCTestCase {
         XCTAssertTrue(problem.waitForExistence(timeout: 5))
         XCTAssertEqual(problem.label, "That is not an address")
 
-        element(wide ? "sigil.journal" : "hub.close").tap()
+        // HUB leaves to SETTINGS, which lists it with how the link stands
+        // and opens it again; the journal is a tab away.
+        element("hub.close").tap()
+        let line = element("settings.hub")
+        XCTAssertTrue(line.waitForExistence(timeout: 5))
+        XCTAssertEqual(spoken(line), "Not paired")
+        XCTAssertTrue(element("sigil.settings").isSelected)
+        attach("settings")
+        line.tap()
+        XCTAssertTrue(element("hub.state").waitForExistence(timeout: 5))
+        element("sigil.journal").tap()
         XCTAssertTrue(element("journal.compose").waitForExistence(timeout: 5))
+        element("sigil.settings").tap()
+        XCTAssertTrue(element("settings.hub").waitForExistence(timeout: 5))
     }
 
     // MARK: Helpers
+
+    /// ALARMS, with the queue a pinned launch keeps in memory: nothing
+    /// reaches the system, nothing rings and nothing is asked.
+    func testTheAlarmsAreSwitchedFromSettings() {
+        element("sigil.settings").tap()
+        let line = element("settings.alarms")
+        XCTAssertTrue(line.waitForExistence(timeout: 5))
+        XCTAssertEqual(spoken(line), "OFF")
+        line.tap()
+        let state = element("alarms.state")
+        XCTAssertTrue(state.waitForExistence(timeout: 5))
+        XCTAssertEqual(spoken(state), "Off")
+        XCTAssertTrue(element("sigil.settings").isSelected)
+        XCTAssertFalse(element("alarms.next").exists)
+        attach("alarms-off")
+
+        // Switched on: the next node of vector A, how far off its ring is,
+        // and how many wait, all in the core's words.
+        element("alarms.switch").tap()
+        XCTAssertTrue(wait { self.spoken(state) == "On" }, spoken(state))
+        XCTAssertEqual(spoken(element("alarms.next")), "35η David, Begins")
+        XCTAssertEqual(spoken(element("alarms.in")), "6ι 13λ")
+        XCTAssertEqual(spoken(element("alarms.queued")), "32")
+        // What does not ring is told of, and can be left out.
+        XCTAssertTrue(element("alarms.event").exists)
+        element("alarms.events").tap()
+        XCTAssertTrue(wait { !self.element("alarms.event").exists })
+        element("alarms.events").tap()
+        XCTAssertTrue(wait { self.element("alarms.event").exists })
+        // Pure mode shows no hour of the Earth's day.
+        XCTAssertFalse(element("alarms.hours").exists)
+        element("alarms.test").tap()
+        XCTAssertTrue(element("alarms.testing").waitForExistence(timeout: 5))
+        attach("alarms-on-pure")
+
+        // Earth mode shows the quiet hours and sets them.
+        element("mode").tap()
+        let hours = element("alarms.hours")
+        XCTAssertTrue(hours.waitForExistence(timeout: 5))
+        XCTAssertEqual(spoken(hours), "⊕ 23:00 to 07:00")
+        element("alarms.from.later").tap()
+        XCTAssertTrue(wait { self.spoken(hours) == "⊕ 00:00 to 07:00" }, spoken(hours))
+        element("alarms.to.earlier").tap()
+        XCTAssertTrue(wait { self.spoken(hours) == "⊕ 00:00 to 06:00" }, spoken(hours))
+        attach("alarms-on-earth")
+        element("alarms.quiet").tap()
+        XCTAssertTrue(wait { !self.element("alarms.from.later").exists })
+        element("mode").tap()
+        XCTAssertTrue(wait { !self.element("alarms.hours").exists })
+
+        // SETTINGS says how they stand; switched off, nothing is said of a node.
+        element("alarms.close").tap()
+        XCTAssertTrue(line.waitForExistence(timeout: 5))
+        XCTAssertEqual(spoken(line), "ON")
+        line.tap()
+        element("alarms.switch").tap()
+        XCTAssertTrue(wait { self.spoken(state) == "Off" }, spoken(state))
+        XCTAssertFalse(element("alarms.next").exists)
+    }
+
+    /// A video story, with a movie standing in for the camera (a simulator
+    /// has none): filmed, written with the Earth and the moment in its
+    /// picture, kept as an entry at the moment it began, and played.
+    func testAStoryIsFilmedKeptAndPlayed() throws {
+        #if targetEnvironment(simulator)
+        let movie = try StandInMovie.make()
+        defer { try? FileManager.default.removeItem(at: movie) }
+        app.terminate()
+        app.launchArguments = [
+            "--t", "1791460800", "--zone", "UTC", "--mode", "pure", "--screen", "journal", "--journal", "empty",
+            "--story-film", movie.path,
+        ]
+        app.launch()
+
+        // The camera's mark stands beside the composer's.
+        let film = element("journal.film")
+        XCTAssertTrue(film.waitForExistence(timeout: 15))
+        XCTAssertTrue(element("journal.compose").exists)
+        film.tap()
+        let state = element("story.state")
+        XCTAssertTrue(state.waitForExistence(timeout: 5))
+        XCTAssertTrue(wait { self.spoken(state) == "Ready" }, spoken(state))
+        // Over the picture: the moment of vector A in the core's words, to
+        // the Blink; under the button: how long a story may run.
+        XCTAssertEqual(spoken(element("story.moment")), "Jesse, δ#2 ε#7, 34η 29ι 8λ 8ν")
+        XCTAssertEqual(element("story.note").label.lowercased(), "a story runs up to 3λ")
+        // Both cameras are seen at first; each of the three can be chosen,
+        // before the filming and while it runs.
+        XCTAssertTrue(element("story.both").isSelected)
+        attach("story-ready")
+        element("story.record").tap()
+        XCTAssertTrue(wait { self.spoken(state) == "Filming" }, spoken(state))
+        for choice in ["front", "back", "both", "front"] {
+            element("story.\(choice)").tap()
+            XCTAssertTrue(wait { self.element("story.\(choice)").isSelected }, choice)
+            XCTAssertEqual(spoken(state), "Filming")
+        }
+        attach("story-filming")
+        // A swipe does not leave a story that runs.
+        swipeBack()
+        XCTAssertEqual(spoken(state), "Filming")
+        element("story.record").tap()
+
+        // Written, the camera closes and the composer opens with the story
+        // in it: an entry at the moment the filming began, which may be
+        // saved without a word. (A simulator writes films in software: on a
+        // busy Mac that has taken minutes.)
+        let save = element("composer.save")
+        XCTAssertTrue(save.waitForExistence(timeout: 900), spoken(state))
+        XCTAssertEqual(element("composer.moment").label, "δ#2 ε#7 34η 29ι")
+        XCTAssertTrue(wait { save.isEnabled })
+        attach("story-composer")
+        // A swipe back from what is not saved yet asks first.
+        swipeBack()
+        let keep = app.buttons["Keep writing"].firstMatch
+        XCTAssertTrue(keep.waitForExistence(timeout: 5))
+        keep.tap()
+        XCTAssertTrue(wait { !keep.exists && save.isHittable })
+        save.tap()
+
+        // One file in the row (the still is the video's, not a second file), and the entry plays it.
+        let row = row(containing: "1 file")
+        XCTAssertTrue(row.waitForExistence(timeout: 10))
+        XCTAssertFalse(row.label.contains(":"), row.label)
+        row.tap()
+        let story = element("entry.story")
+        XCTAssertTrue(story.waitForExistence(timeout: 5))
+        XCTAssertEqual(spoken(story), "Still")
+        // Pressed, it plays over the whole screen.
+        story.tap()
+        let player = element("player.story")
+        XCTAssertTrue(player.waitForExistence(timeout: 5))
+        XCTAssertTrue(wait { ["Playing", "Stopped"].contains(self.spoken(player)) }, spoken(player))
+        attach("story-playing")
+        // At its end it stands at its beginning again, and can be pressed once more.
+        XCTAssertTrue(wait(30) { self.spoken(player) == "Stopped" }, spoken(player))
+        player.tap()
+        XCTAssertTrue(wait { self.spoken(player) == "Playing" }, spoken(player))
+        // Close leaves it, and so does a swipe back.
+        element("player.close").tap()
+        XCTAssertTrue(wait { !player.exists && story.isHittable })
+        story.tap()
+        XCTAssertTrue(player.waitForExistence(timeout: 5))
+        swipeBack()
+        XCTAssertTrue(wait { !player.exists && story.isHittable })
+        // On the phone the entry covers the list: a swipe goes back to it.
+        if element("entry.close").exists {
+            swipeBack()
+            XCTAssertTrue(wait { !self.element("entry.close").exists && self.element("journal.compose").isHittable })
+        }
+        #else
+        throw XCTSkip("a device films with its own camera: nothing stands in for it there")
+        #endif
+    }
+
+    /// A node that calls as the app opens (`--call ring`), with a movie for
+    /// the cameras and no sound: answered, it films by itself; hung up, its
+    /// entry is written with nothing more asked.
+    func testANodesCallIsAnsweredAndWritesItsEntry() throws {
+        #if targetEnvironment(simulator)
+        let movie = try StandInMovie.make()
+        defer { try? FileManager.default.removeItem(at: movie) }
+        func launch() {
+            app.terminate()
+            app.launchArguments = [
+                "--t", "1791460800", "--zone", "UTC", "--mode", "pure", "--screen", "now", "--journal", "empty",
+                "--story-film", movie.path, "--call", "ring",
+            ]
+            app.launch()
+        }
+        launch()
+        let state = element("call.state")
+        XCTAssertTrue(state.waitForExistence(timeout: 15))
+        XCTAssertEqual(spoken(state), "Ringing")
+        XCTAssertEqual(spoken(element("call.node")), "35η David, Begins, δ#2 ε#7 35η 0ι")
+        let emoji = spoken(element("call.emoji"))
+        XCTAssertEqual(emoji.count, 1)
+        XCTAssertFalse(app.statusBars.firstMatch.exists)
+        attach("call-ringing")
+        // A touch does not answer, and neither does half the way.
+        let slide = element("call.answer")
+        let knob = slide.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).withOffset(CGVector(dx: 34, dy: 0))
+        knob.tap()
+        knob.press(forDuration: 0.05, thenDragTo: knob.withOffset(CGVector(dx: slide.frame.width * 0.35, dy: 0)))
+        XCTAssertEqual(spoken(state), "Ringing")
+        knob.press(forDuration: 0.05, thenDragTo: knob.withOffset(CGVector(dx: slide.frame.width - 60, dy: 0)))
+        // It waits, so that the node comes in the story's middle; the button begins it before.
+        XCTAssertTrue(wait(20) { self.spoken(state) == "Waiting" }, spoken(state))
+        attach("call-waiting")
+        element("call.film").tap()
+        XCTAssertTrue(wait(20) { self.spoken(state) == "Filming" }, spoken(state))
+        for choice in ["front", "both"] {
+            element("call.\(choice)").tap()
+            XCTAssertTrue(wait { self.element("call.\(choice)").isSelected }, choice)
+        }
+        // A press on the picture keeps a photo beside the film.
+        element("call.picture").tap()
+        XCTAssertTrue(wait(10) { self.element("call.photos").label.lowercased() == "1 photo kept" }, element("call.photos").label)
+        attach("call-filming")
+        element("call.hangup").tap()
+
+        // The journal shows the entry at its node: no composer, no question.
+        let compose = element("journal.compose")
+        XCTAssertTrue(compose.waitForExistence(timeout: 900), state.exists ? spoken(state) : "no call")
+        XCTAssertTrue(wait(20) { !state.exists })
+        XCTAssertFalse(element("composer.save").exists)
+        let row = row(containing: "Answered")
+        XCTAssertTrue(row.waitForExistence(timeout: 10))
+        XCTAssertTrue(row.label.contains(emoji), row.label)
+        XCTAssertTrue(row.label.contains("2 files"), row.label)
+        row.tap()
+        XCTAssertTrue(element("entry.story").waitForExistence(timeout: 5))
+        attach("call-entry")
+
+        // Declined, it keeps a photo from each camera.
+        launch()
+        XCTAssertTrue(element("call.decline").waitForExistence(timeout: 15))
+        element("call.decline").tap()
+        let declined = self.row(containing: "Declined")
+        XCTAssertTrue(declined.waitForExistence(timeout: 30))
+        XCTAssertTrue(declined.label.contains("2 files"), declined.label)
+        attach("call-declined")
+        #else
+        throw XCTSkip("a device films with its own camera: nothing stands in for it there")
+        #endif
+    }
+
+    /// A swipe from the left edge, as anywhere on the system.
+    private func swipeBack() {
+        let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.45)).withOffset(CGVector(dx: 8, dy: 0))
+        from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 300, dy: 6)))
+    }
 
     private func element(_ identifier: String) -> XCUIElement {
         app.descendants(matching: .any).matching(identifier: identifier).firstMatch
@@ -139,3 +395,55 @@ final class JournalUITests: XCTestCase {
         add(attachment)
     }
 }
+
+#if targetEnvironment(simulator)
+import AVFoundation
+
+/// A short silent movie, upright, as a camera would leave it: it stands in
+/// for the camera in a simulator (`--story-film`). The simulator's app
+/// reads it where the test wrote it.
+private enum StandInMovie {
+    static func make(width: Int = 360, height: Int = 640, frames: Int = 45) throws -> URL {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("stand-in-\(UUID().uuidString).mov")
+        let writer = try AVAssetWriter(outputURL: url, fileType: .mov)
+        let picture = AVAssetWriterInput(mediaType: .video, outputSettings: [
+            AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: width, AVVideoHeightKey: height,
+        ])
+        let adaptor = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: picture, sourcePixelBufferAttributes: [
+            kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA, kCVPixelBufferWidthKey as String: width,
+            kCVPixelBufferHeightKey as String: height,
+        ])
+        writer.add(picture)
+        guard writer.startWriting() else { throw writer.error ?? CocoaError(.fileWriteUnknown) }
+        writer.startSession(atSourceTime: .zero)
+        for frame in 0 ..< frames {
+            let deadline = Date().addingTimeInterval(10)
+            while !picture.isReadyForMoreMediaData, Date() < deadline { Thread.sleep(forTimeInterval: 0.005) }
+            var made: CVPixelBuffer?
+            guard let pool = adaptor.pixelBufferPool, CVPixelBufferPoolCreatePixelBuffer(nil, pool, &made) == kCVReturnSuccess, let buffer = made
+            else { throw CocoaError(.fileWriteUnknown) }
+            CVPixelBufferLockBaseAddress(buffer, [])
+            if let base = CVPixelBufferGetBaseAddress(buffer)?.assumingMemoryBound(to: UInt8.self) {
+                // A ground that brightens from frame to frame.
+                let row = CVPixelBufferGetBytesPerRow(buffer), shade = UInt8(60 + frame * 3)
+                for y in 0 ..< height {
+                    for x in 0 ..< width {
+                        let at = y * row + x * 4
+                        (base[at], base[at + 1], base[at + 2], base[at + 3]) = (shade, 110, 70, 255)
+                    }
+                }
+            }
+            CVPixelBufferUnlockBaseAddress(buffer, [])
+            guard adaptor.append(buffer, withPresentationTime: CMTime(value: CMTimeValue(frame), timescale: 30)) else {
+                throw writer.error ?? CocoaError(.fileWriteUnknown)
+            }
+        }
+        picture.markAsFinished()
+        let done = DispatchSemaphore(value: 0)
+        writer.finishWriting { done.signal() }
+        done.wait()
+        guard writer.status == .completed else { throw writer.error ?? CocoaError(.fileWriteUnknown) }
+        return url
+    }
+}
+#endif

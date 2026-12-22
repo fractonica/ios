@@ -167,21 +167,20 @@ struct Glow: Sendable {
 }
 
 /// The colours of the Earth seen from the Moon (the core's rasters, SPEC
-/// §19: one ink a pixel, `EarthInk`), as the web lab draws it
-/// (web/lab/moon-view): ocean in the hairline's colour, land a shade of ash
-/// over it, night nearly the screen, the Moon's shadow the screen's colour
-/// laid over the face. Tokens are `0xRRGGBB`: the picture is painted pixel
-/// by pixel (`GlobeRenderer`), not through `Color`.
+/// §19: one ink a pixel, `EarthInk`) in two colours. **Night does not
+/// darken, it inverts** (the owner, 2026-12-21): by day the land is light
+/// and the ocean dark, by night the land is dark and the ocean light, and
+/// the terminator is where the two change places. The Moon's shadow is a
+/// night too: it takes the face towards the inverted colours, in part in
+/// the penumbra and wholly in the umbra. Tokens are `0xRRGGBB`: the picture
+/// is painted pixel by pixel (`GlobeRenderer`), not through `Color`.
 struct Globe: Sendable {
-    /// The day side's ocean and land.
-    let sea: UInt32
-    let land: UInt32
-    /// The night side's.
-    let nightSea: UInt32
-    let nightLand: UInt32
-    /// What the Moon's shadow lays over the face, and how much of it: the
-    /// penumbra and the umbra (or antumbra).
-    let shade: UInt32
+    /// The day's land and the night's ocean.
+    let light: UInt32
+    /// The day's ocean and the night's land.
+    let dark: UInt32
+    /// How far the Moon's shadow inverts the face, 0 ... 1: the penumbra,
+    /// and the umbra (or antumbra).
     let penumbra: Double
     let umbra: Double
     /// The disc's edge.

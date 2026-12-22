@@ -8,8 +8,9 @@ import FractonicaKit
 /// It says how the link stands (`NOT PAIRED`, `IN SYNC`, `SYNCING`,
 /// `OFFLINE`, `REVOKED`, `ANOTHER HUB`), what waits to be sent and what the
 /// hub refused, and it is where a link is made: with the link or the code
-/// that `fr records pair` prints on the hub's machine, to an address typed
-/// or to a hub found on the local network.
+/// that `fr records pair` prints on the hub's machine (on an iPhone or an
+/// iPad its QR code can be read with the camera, `PairingScanner`), to an
+/// address typed or to a hub found on the local network.
 ///
 /// The journal works with no hub at all: nothing here is needed to read or
 /// to write.
@@ -19,6 +20,7 @@ struct HubScreen: View {
     @Environment(\.theme) private var theme
     @State private var asksUnpair = false
     @State private var pairsAnew = false
+    @State private var scans = false
 
     var body: some View {
         @Bindable var journal = model.journal
@@ -40,18 +42,17 @@ struct HubScreen: View {
                 .accessibilityValue(reading.state)
                 .accessibilityIdentifier("hub.state")
                 .designFrame(CGRect(x: places.left, y: places.mark.y - 16, width: 240, height: 32))
-            if !Screen.sigils(in: space.layout).contains(.hub) {
-                Button { model.screen = .journal } label: {
-                    scribe.engraved("‹  Journal", 7.5, palette.ash)
-                        .padding(.top, scribe.length(10))
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Back to the journal")
-                .accessibilityIdentifier("hub.close")
-                .designFrame(places.back)
+            // HUB is one of the things SETTINGS holds, and leaves to it.
+            Button { model.screen = .settings } label: {
+                scribe.engraved("‹  Settings", 7.5, palette.ash)
+                    .padding(.top, scribe.length(10))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                    .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Back to settings")
+            .accessibilityIdentifier("hub.close")
+            .designFrame(places.back)
             Scroll {
                 VStack(alignment: .leading, spacing: scribe.length(14)) {
                     if reading.isPaired { link(reading, scribe) }
@@ -64,6 +65,7 @@ struct HubScreen: View {
                         HStack(spacing: scribe.length(10)) {
                             EngravedButton(title: "Sync now", scribe: scribe, lit: true, identifier: "hub.sync") {
                                 Task { await model.journal.syncNow() }
+                                model.fleet.askAgain()
                             }
                             EngravedButton(title: "Unpair", scribe: scribe, identifier: "hub.unpair") { asksUnpair = true }
                             if !showsForm {
@@ -72,6 +74,7 @@ struct HubScreen: View {
                         }
                     }
                     if !reading.refused.isEmpty { refused(reading, scribe) }
+                    if reading.isPaired, let rights = RightsReading.read(model.fleet) { boards(rights, scribe) }
                     if showsForm { form(journal, scribe) }
                     if reading.tokenInFile {
                         scribe.letter("This build may not use the Keychain: the hub's token is kept in a file of the app, which only the app reads.", 10, palette.etch3)
@@ -89,12 +92,26 @@ struct HubScreen: View {
         } message: {
             Text("The journal stays on this device, and the hub keeps what it has. The hub is told, and this app's key stops working there. If the hub cannot be reached now, it lists this app until it is revoked there.")
         }
-        .onAppear { if showsForm { model.journal.lookNearby() } }
+        .onAppear {
+            if showsForm { model.journal.lookNearby() }
+            // What was missing may have been allowed since.
+            if model.fleet.lacksRights { model.fleet.askAgain() }
+        }
         .onChange(of: showsForm) { _, shows in
             if shows { model.journal.lookNearby() } else { model.journal.stopLooking() }
         }
         .onChange(of: reading.isPaired) { _, paired in if paired { pairsAnew = false } }
         .onDisappear { model.journal.stopLooking() }
+        // The whole screen, as the composer takes it: a sheet would bring the
+        // system's status bar back.
+        #if os(iOS)
+        .fullScreenCover(isPresented: $scans) {
+            PairingScanner(live: model.live) { link in model.journal.take(scanned: link) }
+                .environment(\.theme, theme)
+                .carriesLiveLine(model.live, theme)
+                .showsIdentity(model, theme, space)
+        }
+        #endif
     }
 
     /// The hub and how far the two agree.
@@ -122,6 +139,20 @@ struct HubScreen: View {
         .accessibilityIdentifier(identifier)
     }
 
+    /// What the hub lets this app do with its boards, and what it is among them.
+    private func boards(_ rights: RightsReading, _ scribe: Scribe) -> some View {
+        VStack(alignment: .leading, spacing: scribe.length(9)) {
+            fact("Boards", rights.boards, scribe, identifier: "hub.boards")
+            fact("This device", rights.device, scribe, identifier: "hub.device")
+            if let note = rights.note {
+                scribe.letter(note, 10.5, scribe.palette.ash)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .textSelection(.enabled)
+                    .accessibilityIdentifier("hub.rights")
+            }
+        }
+    }
+
     /// What the hub would not take, and why, in its own words.
     private func refused(_ reading: HubReading, _ scribe: Scribe) -> some View {
         VStack(alignment: .leading, spacing: scribe.length(8)) {
@@ -147,7 +178,7 @@ struct HubScreen: View {
                 scribe.engraved("Pair", 7.5, palette.ash)
                 Rectangle().fill(palette.etch2).frame(height: 1)
             }
-            scribe.letter("On the hub's machine run  fr records pair  and paste its link here, or type the address and the code.", 10.5, palette.etch3)
+            scribe.letter(HubScreen.howToPair, 10.5, palette.etch3)
                 .fixedSize(horizontal: false, vertical: true)
             RuledField(label: "Address", text: $journal.pairing.address, prompt: "hub.local", identifier: "hub.field.address", scribe: scribe)
             RuledField(label: "Code", text: $journal.pairing.code, prompt: "XXXX-XXXX", identifier: "hub.field.code", scribe: scribe) {
@@ -158,10 +189,15 @@ struct HubScreen: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("hub.pair.problem")
             }
-            EngravedButton(title: journal.pairing.isBusy ? "Pairing" : "Pair", scribe: scribe, lit: true, identifier: "hub.pair") {
-                Task { await model.journal.pair() }
+            HStack(spacing: scribe.length(10)) {
+                EngravedButton(title: journal.pairing.isBusy ? "Pairing" : "Pair", scribe: scribe, lit: true, identifier: "hub.pair") {
+                    Task { await model.journal.pair() }
+                }
+                .disabled(journal.pairing.isBusy)
+                #if os(iOS)
+                EngravedButton(title: "Scan code", scribe: scribe, identifier: "hub.scan") { scans = true }
+                #endif
             }
-            .disabled(journal.pairing.isBusy)
             if !journal.nearby.isEmpty {
                 scribe.engraved("Nearby", 6.5, palette.etch3)
                 ForEach(journal.nearby, id: \.service) { hub in
@@ -180,6 +216,15 @@ struct HubScreen: View {
         .onChange(of: journal.pairing.code) { _, text in takeIfPasted(text) }
     }
 
+    /// How a link is made, in one sentence: with the camera where there is one to hold up.
+    private static var howToPair: String {
+        #if os(iOS)
+        "On the hub's machine run  fr records pair . Scan the code it shows, paste its link here, or type the address and the code."
+        #else
+        "On the hub's machine run  fr records pair  and paste its link here, or type the address and the code."
+        #endif
+    }
+
     private func takeIfPasted(_ text: String) {
         guard text.contains("\(PairingLink.scheme)://") else { return }
         model.journal.take(pasted: text)
@@ -195,9 +240,9 @@ struct HubPlaces {
     var plate: CGPoint { phone ? CGPoint(x: 196.5, y: 430) : CGPoint(x: 684, y: 400) }
     /// Centre of the hub's mark; the state word stands beside it.
     var mark: CGPoint { CGPoint(x: left + 11, y: 124) }
-    /// The way back to the journal, where the hub has no sigil of its own:
-    /// under the mode control's frame, clear of it.
-    var back: CGRect { CGRect(x: 260, y: 111, width: 113, height: 44) }
+    /// The way back to SETTINGS: on the phone under the mode control's
+    /// frame, clear of it; on the desktop at the column's right end.
+    var back: CGRect { CGRect(x: phone ? 260 : 527, y: 111, width: 113, height: 44) }
     /// The facts, the buttons and the form.
     var content: CGRect {
         phone ? CGRect(x: 0, y: 152, width: 393, height: 602) : CGRect(x: 112, y: 152, width: 548, height: 624)

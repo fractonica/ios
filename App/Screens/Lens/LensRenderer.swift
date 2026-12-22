@@ -32,7 +32,7 @@ enum LensRenderer {
     ) {
         let palette = ink.palette, theme = ink.theme
         let rung = reading.rung
-        ink.text(Screen.lens.word, at: CGPoint(x: l.titleX, y: l.titleY), theme.engraved(8.5, palette.ash))
+        ink.text(Screen.lens.word, at: CGPoint(x: l.titleX + ClockMark.titleShift, y: l.titleY), theme.engraved(8.5, palette.ash))
         ink.text(reading.ordinalLine, at: CGPoint(x: l.titleX, y: l.titleY + 14), theme.engraved(6.5, palette.etch3))
         if let outOfCatalogue {
             // design/README.md ruling 7: said once, where the screen begins.

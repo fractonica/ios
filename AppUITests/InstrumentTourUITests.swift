@@ -49,12 +49,30 @@ final class InstrumentTourUITests: XCTestCase {
         XCTAssertTrue(wait { self.spoken(self.element("mode")) == "Pure" })
         XCTAssertTrue(wait { !self.spoken(date).contains("2026") }, spoken(date))
 
-        // Each screen opens from its sigil.
+        // CLOCK opens its pentagon, which says the moment shown in the
+        // core's words; each of the five opens from its corner, lights
+        // CLOCK, and has the small pentagon in its head that leads back.
+        element("sigil.clock").tap()
+        let moment = element("clock.moment")
+        XCTAssertTrue(moment.waitForExistence(timeout: 5), "the pentagon did not open")
+        XCTAssertEqual(spoken(moment), "δ#2 ε#7, 34η, Jesse")
+        XCTAssertFalse(element("clock.back").exists)
+        attach("clock")
         for (screen, mark) in [("ladder", "ladder.rung"), ("lens", "lens.title"), ("wave", "wave.moment")] {
-            element("sigil.\(screen)").tap()
+            openOfClock(screen)
             XCTAssertTrue(element(mark).waitForExistence(timeout: 5), "\(screen) did not open")
+            XCTAssertTrue(element("sigil.clock").isSelected)
+            XCTAssertEqual(spoken(element("clock.back")), screen.capitalized)
             attach(screen)
         }
+        // The small pentagon leads back to the page, and CLOCK remembers
+        // the one last shown when it is opened from another tab.
+        element("clock.back").tap()
+        XCTAssertTrue(moment.waitForExistence(timeout: 5), "the small pentagon did not lead back")
+        element("sigil.now").tap()
+        XCTAssertTrue(date.waitForExistence(timeout: 5))
+        element("sigil.clock").tap()
+        XCTAssertTrue(element("wave.moment").waitForExistence(timeout: 5), "CLOCK did not open the one last shown")
 
         // Scrub the wave: the cursor leaves the present, and NOW returns it.
         let nowMark = element("wave.now")
@@ -69,7 +87,7 @@ final class InstrumentTourUITests: XCTestCase {
         XCTAssertTrue(wait { self.spoken(self.element("wave.moment")).contains("34η 29ι 8λ 8ν") })
 
         // SEQUENCE opens on the running Helion; dragging the wheel up turns it on.
-        element("sigil.sequence").tap()
+        openOfClock("sequence")
         let entry = element("sequence.entry")
         XCTAssertTrue(entry.waitForExistence(timeout: 5), "sequence did not open")
         XCTAssertTrue(spoken(entry).hasPrefix("34η, Jesse, gift, 1 of 11, ζ 4 of 7, Now"), spoken(entry))
@@ -82,7 +100,7 @@ final class InstrumentTourUITests: XCTestCase {
         // NUCLIDE shows the flower at the moment shown (ε#7, the seventh of
         // the Delta's 13 Nuclides; the fourth ζ clears); a line of the
         // reading picks the period whose phase the glyph shows.
-        element("sigil.nuclide").tap()
+        openOfClock("nuclide")
         let figure = element("nuclide.figure")
         XCTAssertTrue(figure.waitForExistence(timeout: 5), "nuclide did not open")
         XCTAssertEqual(spoken(figure), "ε 7 of 13, ζ 4 of 7, η 1 of 11, θ 8 of 9, ι 2 of 4, Clearing")
@@ -104,6 +122,45 @@ final class InstrumentTourUITests: XCTestCase {
         element("sigil.now").tap()
         XCTAssertTrue(date.waitForExistence(timeout: 5))
         XCTAssertTrue(spoken(date).contains("34η 29ι 8λ 8ν"), spoken(date))
+    }
+
+    /// A swipe from the left edge goes a step back on every screen that has
+    /// one behind it, as anywhere on the system; let go early it does not.
+    func testASwipeFromTheEdgeGoesBack() {
+        XCTAssertTrue(element("now.date").waitForExistence(timeout: 15))
+        // A tab has nothing behind it.
+        swipeBack()
+        XCTAssertTrue(element("now.date").exists)
+        element("sigil.clock").tap()
+        XCTAssertTrue(element("clock.moment").waitForExistence(timeout: 5))
+        for (screen, mark) in [
+            ("ladder", "ladder.rung"), ("lens", "lens.title"), ("wave", "wave.moment"), ("sequence", "sequence.entry"), ("nuclide", "nuclide.figure"),
+        ] {
+            element("clock.\(screen)").tap()
+            XCTAssertTrue(element(mark).waitForExistence(timeout: 5), "\(screen) did not open")
+            swipeBack(by: 60, thrown: false)
+            XCTAssertTrue(wait { self.element(mark).isHittable }, "\(screen) left after a short swipe")
+            swipeBack()
+            XCTAssertTrue(element("clock.moment").waitForExistence(timeout: 5), "\(screen) did not go back")
+            XCTAssertTrue(wait { !self.element(mark).exists }, screen)
+        }
+        element("sigil.settings").tap()
+        for (screen, mark) in [("hub", "hub.state"), ("alarms", "alarms.state"), ("device", "device.state")] {
+            let line = element("settings.\(screen)")
+            XCTAssertTrue(line.waitForExistence(timeout: 5))
+            line.tap()
+            XCTAssertTrue(element(mark).waitForExistence(timeout: 5), "\(screen) did not open")
+            swipeBack()
+            XCTAssertTrue(wait { !self.element(mark).exists && line.exists }, "\(screen) did not go back")
+        }
+    }
+
+    private func swipeBack(by distance: CGFloat = 0, thrown: Bool = true) {
+        let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.6)).withOffset(CGVector(dx: 8, dy: 0))
+        let far = distance > 0 ? distance : app.frame.width * 0.7
+        // Held at its end, a swipe is not thrown further than it went.
+        from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: far, dy: 4)), withVelocity: thrown ? .fast : .slow,
+                   thenHoldForDuration: thrown ? 0 : 0.4)
     }
 
     /// The whole mode control toggles: the word (PURE / EARTH) and the ring
@@ -153,19 +210,40 @@ final class InstrumentTourUITests: XCTestCase {
         element("mode").tap()
         XCTAssertTrue(wait { self.spoken(date).contains("THU 8 OCT 2026") }, spoken(date))
         attach("ipad-landscape-now-earth")
+        element("sigil.clock").tap()
+        XCTAssertTrue(element("clock.moment").waitForExistence(timeout: 5), "the pentagon did not open")
+        attach("ipad-landscape-clock-earth")
         for (screen, mark) in [("ladder", "ladder.rung"), ("lens", "lens.title"), ("wave", "wave.moment"),
-                               ("sequence", "sequence.entry"), ("nuclide", "nuclide.figure"),
-                               ("journal", "journal.compose"), ("hub", "hub.state")] {
-            element("sigil.\(screen)").tap()
+                               ("sequence", "sequence.entry"), ("nuclide", "nuclide.figure")] {
+            openOfClock(screen)
             XCTAssertTrue(element(mark).waitForExistence(timeout: 5), "\(screen) did not open")
             attach("ipad-landscape-\(screen)-earth")
         }
+        for (tab, mark) in [("journal", "journal.compose"), ("settings", "settings.hub")] {
+            element("sigil.\(tab)").tap()
+            XCTAssertTrue(element(mark).waitForExistence(timeout: 5), "\(tab) did not open")
+            attach("ipad-landscape-\(tab)-earth")
+        }
+        element("settings.hub").tap()
+        XCTAssertTrue(element("hub.state").waitForExistence(timeout: 5), "hub did not open")
+        attach("ipad-landscape-hub-earth")
         #else
         throw XCTSkip("an iPad's arrangement")
         #endif
     }
 
     // MARK: Helpers
+
+    /// Opens one of CLOCK's five from its pentagon. CLOCK's sigil opens the
+    /// one of its five last shown, and its pentagon when pressed again.
+    private func openOfClock(_ screen: String) {
+        let corner = element("clock.\(screen)")
+        element("sigil.clock").tap()
+        if !corner.waitForExistence(timeout: 2) { element("sigil.clock").tap() }
+        XCTAssertTrue(corner.waitForExistence(timeout: 5), "the pentagon did not open")
+        XCTAssertTrue(element("sigil.clock").isSelected)
+        corner.tap()
+    }
 
     private func element(_ identifier: String) -> XCUIElement {
         app.descendants(matching: .any).matching(identifier: identifier).firstMatch

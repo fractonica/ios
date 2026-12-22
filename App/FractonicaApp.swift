@@ -30,12 +30,17 @@ struct FractonicaApp: App {
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
+        let model = model
         WindowGroup {
             RootView()
                 .environment(model)
                 .onAppear {
                     model.start()
                     model.journal.activate()
+                    model.live.activate()
+                    model.fleet.activate()
+                    Task { await model.refillAlarms() }
+                    model.openPinnedCall()
                     #if os(macOS)
                     // `--size`: a remembered window frame outranks the default
                     // size, so a pinned size is set on the window itself.
@@ -48,14 +53,28 @@ struct FractonicaApp: App {
                 }
                 .onChange(of: scenePhase) { _, phase in
                     // The clock runs only while it can be seen, and so does
-                    // the journal's link to its hub.
+                    // the journal's link to its hub. The app is among the
+                    // hub's devices while it is on screen.
                     if phase == .background {
                         model.stop()
                         model.journal.rest()
+                        #if os(iOS)
+                        model.live.rest()
+                        #endif
+                        model.fleet.rest()
+                        model.calls.rest()
+                        AlarmRefill.ask(model.alarms)
                     } else {
                         model.start()
                         model.journal.activate()
+                        model.live.activate()
+                        model.fleet.activate()
                     }
+                    // In front the app rings a node's call itself.
+                    if phase == .active { model.calls.activate() }
+                    // The alarms' queue is filled when the app comes to the
+                    // front and when it leaves it.
+                    if phase != .inactive { Task { await model.refillAlarms() } }
                 }
                 // A pairing link (`fractonica://pair?…`, what a hub's QR code
                 // holds) fills the hub's form. It pairs nothing by itself.
@@ -74,10 +93,15 @@ struct FractonicaApp: App {
         .windowStyle(.hiddenTitleBar)
         #endif
         .commands { InstrumentCommands(model: model) }
+        #if os(iOS)
+        // The system may wake the app in the background now and then
+        // (`AlarmRefill.ask`): the alarms' queue is filled then too.
+        .backgroundTask(.appRefresh(AlarmModel.refillTask)) { await model.refillAlarms() }
+        #endif
     }
 }
 
-/// The keyboard: ← → turn the limb, ⌘1 – ⌘8 choose a screen, ⌘E switches
+/// The keyboard: ← → turn the limb, ⌘1 – ⌘9 and ⌘, choose a screen, ⌘E switches
 /// between pure and Earth, ⌘0 returns to now, ⌘↩ focuses the instrument on
 /// the rung the ladder or the lens is turned to.
 struct InstrumentCommands: Commands {
@@ -93,9 +117,13 @@ struct InstrumentCommands: Commands {
                 .keyboardShortcut(.rightArrow, modifiers: [])
                 .disabled(model.isTyping)
             Divider()
-            ForEach(Array(Screen.allCases.enumerated()), id: \.offset) { index, screen in
-                Button(screen.word.capitalized) { model.screen = screen }
-                    .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")), modifiers: .command)
+            // The tabs, then the five that CLOCK holds, each with its key.
+            ForEach([Screen.now, .journal, .clock] + Screen.pentagon + [.boards, .settings], id: \.self) { screen in
+                if let key = screen.key {
+                    Button(screen.word.capitalized) { model.screen = screen }
+                        .keyboardShortcut(KeyEquivalent(key), modifiers: .command)
+                        .disabled(screen == .boards && !model.fleet.showsTab)
+                }
             }
             Divider()
             Button(model.mode == .pure ? "Earth Mode" : "Pure Mode") { model.toggleMode() }

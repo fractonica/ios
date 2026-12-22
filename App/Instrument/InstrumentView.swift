@@ -49,7 +49,8 @@ struct InstrumentView: View {
         let fades = (threshold: thresholdFade, bead: beadFade)
         // The Earth at the centre, made once a Flavon (GlobeRenderer).
         let globe = GlobeRenderer.image(clock, at: instant, picture: model.centreEarth, radius: geometry.earthRadius,
-                                        pixelsPerPoint: space.scale * displayScale, theme: theme)
+                                        pixelsPerPoint: space.scale * displayScale, theme: theme,
+                                        ahead: model.isAtNow && !model.isTimeFrozen)
 
         var target = motion
         target.zoom = zoom ?? Double(focus.index)

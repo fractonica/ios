@@ -24,7 +24,13 @@ Two more screens hold a journal: JOURNAL (entries with text, an emoji and
 photos, each under the Helion it was written in) and HUB (the link to a
 Fractonica hub on the local network, which keeps a copy and passes it to
 the person's other devices). The journal is kept on the device and works
-with no hub.
+with no hub. On an iPhone or iPad the nodes of each Helion can call: a call
+answered films a short story and writes its entry by itself.
+Paired with a hub, the app also shows the boards that hub keeps: a tab,
+BOARDS, lists them, and each value and command of a board has its control.
+While it is on screen the app is one of the hub's devices itself, and the
+person may lend the hub the phone's cameras and microphone, each by its own
+switch.
 The same clock runs in the browser at [fractonica.com](https://fractonica.com).
 
 ## The Fractonica repositories
@@ -34,23 +40,27 @@ The same clock runs in the browser at [fractonica.com](https://fractonica.com).
 | [core](https://github.com/fractonica/core) | The clock itself: a dependency-free C99 library, and the specification |
 | **[ios](https://github.com/fractonica/ios)** (this one) | A SwiftUI app for iPhone, iPad and Mac, built on the core |
 | [web](https://github.com/fractonica/web) | The core as WebAssembly and the clock as a static site, live at [fractonica.com](https://fractonica.com) |
+| [devices](https://github.com/fractonica/devices) | The hub and the firmware of the boards; the app is built with its node, the code that makes it a device |
 | [esp32](https://github.com/fractonica/esp32) | ESP-IDF firmware for a small physical clock, with a host simulator; not yet run on hardware |
 
 ## Quick start
 
 You need Xcode with a Swift 6 toolchain and
 [XcodeGen](https://github.com/yonaskolb/XcodeGen). The app builds against
-the core as a sibling checkout, so clone `core` next to `ios`:
+the core and the boards' firmware as sibling checkouts, so clone `core` and
+`devices` next to `ios`:
 
 ```sh
 brew install xcodegen
 git clone https://github.com/fractonica/core.git
+git clone https://github.com/fractonica/devices.git
 git clone https://github.com/fractonica/ios.git
 cd ios
 
 Tools/build.sh        # generate the Xcode project, build for the iPhone simulator and the Mac
 Tools/test-kit.sh     # the Swift kit's tests (swift test)
 Tools/test-link.sh    # the records and hub-link package's tests (swift test)
+Tools/test-node.sh    # the app as a device of a hub (swift test)
 Tools/test-app.sh     # the app's unit tests, on the Mac
 Tools/test-ui.sh      # the UI tests, on the iPhone simulator
 Tools/snapshot.sh     # render every screen to build/snapshots/*.png
@@ -60,12 +70,15 @@ open build/DerivedData/Build/Products/Debug/Fractonica.app   # run the Mac app
 
 To work in Xcode, run `xcodegen generate` and open `Fractonica.xcodeproj`.
 The project file is generated from `project.yml`; change that file, not the
-project.
+project. The scheme runs the Release build without the debugger, and a device
+build is signed automatically for the team named there; choose your own in
+Xcode if you are not on it.
 
 ## What is in it
 
 - One multiplatform SwiftUI app for iOS 17+ and macOS 14+. It depends only
-  on Apple frameworks and the Fractonica C core.
+  on Apple frameworks, the Fractonica C core, and the node of the boards'
+  firmware (C++, from `devices`).
 - `FractonicaKit`, a Swift package that wraps the core in Swift value types.
   It has no clock arithmetic of its own.
 - `FractonicaLink`, a Swift package with no dependency: records as a
@@ -73,6 +86,10 @@ project.
   folder of files), and the link to a hub (pairing by code, sync both ways).
   Another app can use it alone; `FractonicaLink/Examples/MiniJournal` is one
   of a single file. See [FractonicaLink/README.md](FractonicaLink/README.md).
+  It also shows and drives the boards of a hub (`FleetLink`).
+- `FractonicaDevice`, a Swift package that makes an app a device of a hub,
+  with an example app of one file. See
+  [FractonicaDevice/README.md](FractonicaDevice/README.md).
 - Two modes. Pure mode shows only Fractonica units: no dates, clock times,
   Hz or metres, not even in accessibility text. Earth mode adds the
   Gregorian and SI translation beside each reading, marked with ⊕.
@@ -82,11 +99,11 @@ project.
 - Phone and desktop layouts. A wide Mac window or an iPad shows the desktop
   layout; a narrow window, Split View or an iPhone shows the phone layout.
 - Tests: 103 kit tests that check the core's readings against the SPEC test
-  vectors, 49 tests of the records and of the link against a private hub,
-  104 app unit tests, and UI tests that drive the running app on the
+  vectors, 63 tests of the records and of the link against a private hub,
+  14 of the app as a device, 236 app unit tests, and UI tests that drive the running app on the
   iPhone and iPad simulators.
 - A snapshot mode that renders every screen, mode and layout to PNG at a
-  pinned instant (132 pictures). Most pictures in `docs/` come from it.
+  pinned instant (188 pictures). Most pictures in `docs/` come from it.
 
 ## Status
 

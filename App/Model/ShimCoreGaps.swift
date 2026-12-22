@@ -31,7 +31,8 @@ import FractonicaKit
 // `quinarySyncOdometer(_:at:digits:)` (the Sun's two glyphs, which replaced
 // its three ternary ones); the Octant on NOW (SPEC §18): `octalGlyph(_:)`,
 // `octantOrdinal(_:)`, `octalLeading(_:digits:)`,
-// `octantNextChange(_:at:digits:)`.
+// `octantNextChange(_:at:digits:)`; a board's quantities (BOARDS):
+// `span(ofMicroseconds:_:at:)` and `rate(hertz:_:at:)`.
 // EARTH MODE ONLY: `timerTicks`, `oscillatorStep`, `civilHours`,
 // `step(_:field:by:zone:)`, `octantSlipMicroseconds(_:)` (the Sun's drift in
 // seconds, `seconds`, went with NOW's Sun block on 2026-12-15).
@@ -80,7 +81,12 @@ import FractonicaKit
 //     frc_time_t frc_octant_next_change(const frc_catalogue_t *, frc_time_t, uint8_t digits);
 //     an octal digit as a one-stroke glyph is frc_glyph5_state(digit, 1, ...)
 //     above (SPEC §18.2: §4.1's states with M = 2);
-//   the slip as a length of time (Earth mode): int64_t frc_octant_slip_us(int64_t slip).
+//   the slip as a length of time (Earth mode): int64_t frc_octant_slip_us(int64_t slip);
+//   a board's quantities in pure mode (the dashboard of `devices` composes the same two): a length
+//     of time given in microseconds as a span at an instant, frc_status_t frc_span_of_us(const
+//     frc_catalogue_t *, frc_time_t t, int64_t us, frc_span_t *out), and a frequency given in
+//     hertz as cycles per Blink there, frc_status_t frc_hertz_per_blink(const frc_catalogue_t *,
+//     frc_time_t t, uint64_t num, uint64_t den, uint64_t *out_num, uint64_t *out_den).
 // ============================================================================
 
 enum ShimCoreGaps {
@@ -93,6 +99,25 @@ enum ShimCoreGaps {
     /// Replace with a status from `frc_format_span` (or `frc_span_is_legible`).
     static func spanIsLegible(_ span: Span) -> Bool {
         span.blinks > 0 || span.fraction.value >= 0.001
+    }
+
+    /// A length of time a board tells in milliseconds or seconds, as the
+    /// span it is at `instant`: the one that ends there, or that begins there
+    /// where the catalogue has only just begun. Replace with `frc_span_of_us`.
+    static func span(ofMicroseconds length: Int64, _ clock: Catalogue, at instant: Instant) -> Span? {
+        if let span = try? clock.span(from: instant.advanced(byMicroseconds: -length), to: instant) { return span }
+        return try? clock.span(from: instant, to: instant.advanced(byMicroseconds: length))
+    }
+
+    /// A frequency a board tells in hertz, as cycles per Blink at `instant`:
+    /// hertz × the Blink's length there, kept as a ratio over 10⁹ for the
+    /// core to write. Never negative: the core writes magnitudes. Replace
+    /// with `frc_hertz_per_blink`.
+    static func rate(hertz: Double, _ clock: Catalogue, at instant: Instant) -> BlinkRate? {
+        guard let interval = try? clock.interval(at: instant) else { return nil }
+        let cycles = abs(hertz) * Level.blink.periodSeconds(interval)
+        guard cycles.isFinite, cycles < 1e9 else { return nil }
+        return BlinkRate(numerator: UInt64((cycles * 1e9).rounded()), denominator: 1_000_000_000)
     }
 
     /// Where a rung sits between the edges of its band, 0...1 on a

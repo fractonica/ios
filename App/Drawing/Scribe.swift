@@ -65,15 +65,18 @@ struct EngravedButton: View {
     let title: String
     let scribe: Scribe
     var lit = false
+    /// It stands over a camera's picture or a video: on a ground of its own.
+    var overPicture = false
     var identifier: String?
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            scribe.engraved(title, 7.5, lit ? scribe.palette.lumen : scribe.palette.ash)
+            scribe.engraved(title, 7.5, lit ? scribe.palette.lumen : overPicture ? scribe.palette.bone : scribe.palette.ash)
                 .padding(.horizontal, scribe.length(12))
                 .frame(minHeight: max(scribe.length(30), 30))
-                .overlay(Capsule().stroke(lit ? scribe.palette.lumenDim : scribe.palette.etch2, lineWidth: 1))
+                .background(Capsule().fill(scribe.palette.void.opacity(overPicture ? 0.5 : 0)))
+                .overlay(Capsule().stroke(lit ? scribe.palette.lumenDim : overPicture ? scribe.palette.etch3 : scribe.palette.etch2, lineWidth: 1))
                 .frame(minHeight: 44)
                 .contentShape(Rectangle())
         }

@@ -24,6 +24,11 @@ packages:
   # so another app can use it alone (FractonicaLink/Examples).
   FractonicaLink:
     path: FractonicaLink
+  # The app as a device of the hub (UNIFY-1 stage 3): the node core of
+  # ../devices, wrapped. Its own package, so that FractonicaLink alone needs
+  # no C++ and no checkout of `devices` beside it.
+  FractonicaDevice:
+    path: FractonicaDevice
 
 settings:
   base:
@@ -48,6 +53,8 @@ targets:
         product: FractonicaRecords
       - package: FractonicaLink
         product: FractonicaClient
+      - package: FractonicaDevice
+        product: FractonicaNode
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: org.fractonica.clock
@@ -57,7 +64,12 @@ targets:
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.utilities
         # A photo is picked with the system's picker, which needs no access to
         # the library; finding a hub asks for the local network once.
-        INFOPLIST_KEY_NSLocalNetworkUsageDescription: "Fractonica finds your hub on this network and keeps the journal in step with it."
+        INFOPLIST_KEY_NSLocalNetworkUsageDescription: "Fractonica finds your hub on this network and keeps the journal in step with it, and shows you the boards it knows."
+        # Asked once, for everything the app does with them: the stories, the
+        # QR code a hub shows for pairing, and the streams of DEVICE, which
+        # have a switch of their own in the app.
+        INFOPLIST_KEY_NSCameraUsageDescription: "Fractonica films your journal's stories, reads the pairing code your hub shows, and, when you switch a camera on under Device, streams it to your hub."
+        INFOPLIST_KEY_NSMicrophoneUsageDescription: "Fractonica records the sound of your stories and, when you switch the microphone on under Device, streams it to your hub."
         # The keys build settings cannot express (the launch screen's colour,
         # the pairing link's scheme, the local network keys of the hub's link)
         # are in App/Resources/Info.plist and merged with the generated ones.
@@ -71,11 +83,15 @@ targets:
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: UIInterfaceOrientationPortrait
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
         TARGETED_DEVICE_FAMILY: "1,2"
-        # The Mac build is signed ad hoc ("Sign to Run Locally"); the simulator
+        # Signed automatically for the owner's team, FROSTPIXEL: a device build
+        # needs no choice in Xcode (another team: set it there, or pass
+        # DEVELOPMENT_TEAM=... to xcodebuild). The Mac build is signed ad hoc
+        # ("Sign to Run Locally"), so it needs no certificate; the simulator
         # build is made with CODE_SIGNING_ALLOWED=NO (Tools/build.sh).
-        CODE_SIGN_STYLE: Manual
-        CODE_SIGN_IDENTITY: "-"
-        DEVELOPMENT_TEAM: ""
+        CODE_SIGN_STYLE: Automatic
+        DEVELOPMENT_TEAM: G23G724G3D
+        CODE_SIGN_IDENTITY: Apple Development
+        "CODE_SIGN_IDENTITY[sdk=macosx*]": "-"
         # No sandbox: snapshot mode writes PNG files to the directory it is given.
         ENABLE_APP_SANDBOX: NO
         ENABLE_HARDENED_RUNTIME: NO
@@ -86,6 +102,11 @@ targets:
     supportedDestinations: [macOS]
     sources:
       - path: AppTests
+      # A private hub for the tests that need one, and a viewer of its streams.
+      - path: FractonicaLink/Tests/FractonicaClientTests/TestHub.swift
+        group: AppTests/Hub
+      - path: FractonicaDevice/Tests/FractonicaNodeTests/StreamViewer.swift
+        group: AppTests/Hub
     dependencies:
       - target: Fractonica
     settings:
@@ -111,9 +132,10 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: org.fractonica.clock.uitests
         GENERATE_INFOPLIST_FILE: YES
-        CODE_SIGN_STYLE: Manual
-        CODE_SIGN_IDENTITY: "-"
-        DEVELOPMENT_TEAM: ""
+        CODE_SIGN_STYLE: Automatic
+        DEVELOPMENT_TEAM: G23G724G3D
+        CODE_SIGN_IDENTITY: Apple Development
+        "CODE_SIGN_IDENTITY[sdk=macosx*]": "-"
         TEST_TARGET_NAME: Fractonica
 
 schemes:
@@ -131,8 +153,11 @@ schemes:
       targets:
         Fractonica: all
         FractonicaTests: [test]
+    # What Xcode's Run button starts is what a person would use: the Release
+    # build, with no debugger. The tests are Debug, and so is what Tools/ builds.
     run:
-      config: Debug
+      config: Release
+      debugEnabled: false
     test:
       config: Debug
       targets:

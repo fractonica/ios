@@ -75,7 +75,8 @@ struct JournalTimeline: View {
         var parts = [row.place]
         if let earth = row.earth { parts.append(earth) }
         parts += [row.emoji, row.title, row.text].compactMap { $0 }
-        if !row.blobs.isEmpty { parts.append("\(row.blobs.count) \(row.blobs.count == 1 ? "file" : "files")") }
+        let files = row.blobs.shown.count
+        if files > 0 { parts.append("\(files) \(files == 1 ? "file" : "files")") }
         return parts.filter { !$0.isEmpty }.joined(separator: ", ")
     }
 }
@@ -122,12 +123,13 @@ struct JournalRow: View {
     }
 
     private var tiles: some View {
-        let shown = Array(row.blobs.prefix(JournalRow.tiles))
-        let more = row.blobs.count - shown.count
+        let files = row.blobs.shown
+        let shown = Array(files.prefix(JournalRow.tiles))
+        let more = files.count - shown.count
         return HStack(spacing: scribe.length(6)) {
-            ForEach(Array(shown.enumerated()), id: \.offset) { index, blob in
+            ForEach(Array(shown.enumerated()), id: \.offset) { index, file in
                 let counts = more > 0 && index == shown.count - 1
-                BlobTile(blob: blob, wordless: counts, scribe: scribe)
+                BlobTile(blob: file.blob, poster: file.poster, wordless: counts, scribe: scribe)
                     .frame(width: scribe.length(62), height: scribe.length(62))
                     .overlay {
                         if counts {

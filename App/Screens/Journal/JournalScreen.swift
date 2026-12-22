@@ -18,24 +18,31 @@ struct JournalScreen: View {
     @Environment(\.theme) private var theme
     @State private var opened: String?
     @State private var draft: EntryDraft?
+    /// The story camera is open.
+    @State private var filming: StoryStart?
+    /// A story the camera has made, waiting for the camera to close.
+    @State private var filmed: EntryDraft?
     @State private var isSearching = false
+    /// The swipe back from an opened entry to the list (where it covers it).
+    @State private var swipe = BackSwipe()
     @FocusState private var searchHasKeyboard: Bool
 
     var body: some View {
         @Bindable var journal = model.journal
-        let places = JournalPlaces(layout: space.layout)
+        let films = StoryFilming.isOffered(model)
+        let places = JournalPlaces(layout: space.layout, films: films)
         let scribe = Scribe(theme, space)
-        let reading = JournalReading.read(journal.entries, clock: model.clock, mode: model.mode, zone: model.timeZone)
+        let reading = journal.reading(clock: model.clock, mode: model.mode, zone: model.timeZone)
         let entry = journal.entry(opened).map { EntryReading.read($0, clock: model.clock, mode: model.mode, zone: model.timeZone) }
         let covered = entry != nil && places.entryCovers
         // With no hub nothing waits for one: the count is said only of a link.
         let state = HubReading.word(journal.status.state)
         let waiting = journal.status.state == .unpaired ? 0 : journal.status.pending
         let trouble = ![.idle, .syncing].contains(journal.status.state) || !journal.status.parked.isEmpty
-        let count = journal.count, search = journal.search, searching = isSearching, problem = journal.problem
+        let search = journal.search, count = search.isEmpty ? journal.count : journal.entries.count, searching = isSearching, problem = journal.problem
         ZStack {
             PlateView(center: places.plate, firstRadius: 150)
-            if !covered {
+            if !covered || swipe.isMoving {
                 DesignCanvas { ink in
                     let palette = ink.palette, theme = ink.theme
                     ink.text(Screen.journal.word, at: CGPoint(x: places.left, y: 85), theme.engraved(8.5, palette.ash))
@@ -61,6 +68,8 @@ struct JournalScreen: View {
                     ink.circle(at, radius: 10, stroke: palette.lumenMid, width: theme.line.sigil)
                     ink.line(from: CGPoint(x: at.x - 4.5, y: at.y), to: CGPoint(x: at.x + 4.5, y: at.y), palette.lumen, width: theme.line.sigil)
                     ink.line(from: CGPoint(x: at.x, y: at.y - 4.5), to: CGPoint(x: at.x, y: at.y + 4.5), palette.lumen, width: theme.line.sigil)
+                    // The mark that opens the story camera: a ring with a camera.
+                    if films { StoryMark.draw(center: places.film, radius: 10, in: &ink) }
                     if reading.isEmpty {
                         let words = problem ?? (search.isEmpty ? "Nothing written yet" : "Nothing found")
                         ink.text(words, at: CGPoint(x: places.timeline.midX, y: places.timeline.minY + 120), theme.engraved(7.5, palette.etch3), anchor: .middle)
@@ -109,6 +118,13 @@ struct JournalScreen: View {
                     .help("Write an entry (⌘N)")
                     .keyboardShortcut("n", modifiers: .command)
                     .designFrame(center: places.compose, radius: 24)
+                if films {
+                    Button { filming = StoryStart() } label: { Color.clear.contentShape(Rectangle()) }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Film a story")
+                        .accessibilityIdentifier("journal.film")
+                        .designFrame(center: places.film, radius: 24)
+                }
                 // Beside the list (a wide window) the open entry's own row
                 // closes it; on the phone the entry covers the list and has
                 // its own way back.
@@ -127,6 +143,13 @@ struct JournalScreen: View {
                     }
                 )
                 .designFrame(places.entry)
+                .offset(x: swipe.travel)
+                #if os(iOS)
+                if covered {
+                    BackEdge(swipe: $swipe, width: space.viewSize.width) { opened = nil }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                #endif
             }
         }
         .onChange(of: searchHasKeyboard) { _, has in
@@ -134,10 +157,23 @@ struct JournalScreen: View {
             if !has { isSearching = false }
         }
         .onDisappear { model.isTyping = false }
+        // An alarm that was pressed leads here: the composer opens for an
+        // entry written at that node.
+        .onAppear { takeAlarm() }
+        .onChange(of: model.alarms.opened) { _, _ in takeAlarm() }
         // On the phone the composer takes the whole screen: a sheet would
         // bring the system's status bar back, and with it an Earth clock.
         #if os(iOS)
         .fullScreenCover(isPresented: composing) { composer }
+        // The story camera takes the whole screen too. When it has made a
+        // story it closes, and then the composer opens with the story in it.
+        .fullScreenCover(item: $filming, onDismiss: afterFilming) { _ in
+            StoryScreen { blobs, began in filmed = EntryDraft(blobs: blobs, time: began) }
+                .environment(model)
+                .environment(\.theme, theme)
+                .carriesLiveLine(model.live, theme)
+                .showsIdentity(model, theme, space)
+        }
         #else
         .sheet(isPresented: composing) { composer }
         #endif
@@ -146,6 +182,21 @@ struct JournalScreen: View {
 
 
 extension JournalScreen {
+    /// An alarm pressed where nothing films (a Mac) leads to the composer,
+    /// for an entry at its node. Where there is a camera a node rings as a
+    /// call instead (`CallModel`).
+    private func takeAlarm() {
+        guard let node = model.alarms.opened else { return }
+        model.alarms.opened = nil
+        draft = EntryDraft(capture: node)
+    }
+
+    /// The camera has closed: the composer opens with the story it made.
+    private func afterFilming() {
+        if let story = filmed { draft = story }
+        filmed = nil
+    }
+
     private var composing: Binding<Bool> {
         Binding(get: { draft != nil }, set: { if !$0 { draft = nil } })
     }
@@ -155,6 +206,8 @@ extension JournalScreen {
             JournalComposer(draft: draft)
                 .environment(model)
                 .environment(\.theme, theme)
+                .carriesLiveLine(model.live, theme)
+                .showsIdentity(model, theme, space)
         }
     }
 }
@@ -162,6 +215,9 @@ extension JournalScreen {
 /// Where JOURNAL's pieces sit in each arrangement (design coordinates).
 struct JournalPlaces {
     let layout: LayoutClass
+    /// Whether the camera's mark stands beside the composer's (a story can
+    /// be filmed here): the line to search on is shorter by it.
+    var films = false
 
     private var phone: Bool { layout == .phone }
     /// The left edge of the column.
@@ -174,10 +230,13 @@ struct JournalPlaces {
     /// The whole of mark and words answers a tap: 40 design points tall.
     var hubFrame: CGRect { CGRect(x: left - 10, y: 84, width: 230, height: 40) }
     /// The line to search on, and the baseline of what is typed on it.
-    var search: CGRect { CGRect(x: left, y: 133, width: (phone ? 316 : 460) - left + (phone ? 0 : 132), height: 22) }
+    var search: CGRect { CGRect(x: left, y: 133, width: (phone ? 316 : 460) - left + (phone ? 0 : 132) - (films ? 40 : 0), height: 22) }
     var searchBaseline: CGFloat { 148 }
     /// Centre of the composer's mark, at the column's right end.
     var compose: CGPoint { CGPoint(x: phone ? 361 : 628, y: 141) }
+    /// Centre of the camera's mark, left of the composer's: each answers a
+    /// press in a square of 48 design points, side by side.
+    var film: CGPoint { CGPoint(x: compose.x - 48, y: compose.y) }
     /// The list. It runs the full width of its column; rows keep the margin.
     var timeline: CGRect {
         phone ? CGRect(x: 0, y: 166, width: 393, height: 588) : CGRect(x: 112, y: 166, width: 548, height: 610)

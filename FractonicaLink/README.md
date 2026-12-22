@@ -17,7 +17,7 @@ The API it speaks is the hub's client API, version 1: records in
 | Module | What it is |
 |---|---|
 | `FractonicaRecords` | The record itself, its canonical JSON and content hash, the last-writer rule, the store on this device (SQLite), the files that belong to records, and the journal entry kind. No network. |
-| `FractonicaClient` | The link to a hub: addresses and pairing codes, the HTTP calls, where the token is kept, the engine that keeps a store and a hub the same, and finding hubs on the local network. |
+| `FractonicaClient` | The link to a hub: addresses and pairing codes, the HTTP calls, where the token is kept, the engine that keeps a store and a hub the same, and finding hubs on the local network. Also the hub's boards: who is there, their values as they change, and commands to them. |
 
 ## The smallest use
 
@@ -49,6 +49,38 @@ for await _ in await store.updates() {
 ```
 
 `Examples/MiniJournal` is this, as an app of one file (see below).
+
+## The boards of the hub
+
+An app may also show the hub's boards and drive them (spec 13 §13.9). The
+hub's client needs the scope `devices`; a pairing gives it by default.
+
+```swift
+let link = FleetLink(catalogFile: folder.appendingPathComponent("catalog.json")) { await engine.api() }
+await link.start()                                   // stop() when the boards are no longer on screen
+for await status in await link.updates() {
+    for board in status.fleet.list {                 // those that are there first
+        // board.alias, board.isHere, board.lastSeen, board.instruments
+        // board.values["status"]?["on"]
+        // status.fleet.members(of: instrument): what it tells, and the commands this app may give it
+    }
+}
+let answer = await link.send("set", to: "status", of: board.id, arguments: ["on": true])
+// answer.ok, or answer.message: the board's or the hub's own words
+```
+
+- **The hub says what there is.** `Catalog` holds every capability's values and
+  commands with their types, units and ranges. It comes from the hub and is
+  kept in `catalogFile`, so a page made from it shows boards nobody had
+  thought of when the app was built. `PropertySetter` finds the command that
+  sets a value.
+- **A command is sent now or not at all.** Without a link it answers `away` at
+  once and nothing is sent later. When the link ends before the answer it says
+  `lost`: it may have been done.
+- **The link comes back by itself**, after a quarter of a second and then
+  slower, up to five. A client the hub revoked or that may not see boards is
+  told so (`refused`) and not tried again until `start()`.
+- Being a device oneself is another package: `../FractonicaDevice`.
 
 ## What to know
 

@@ -7,7 +7,8 @@ import FractonicaKit
 ///     --t <unix seconds>     freezes time at that instant (SPEC vector A: 1791460800)
 ///     --cursor <unix seconds> a scrubbed cursor: the moment shown, away from now (clamped to the catalogue)
 ///     --mode pure|earth
-///     --screen now|ladder|lens|wave|sequence|nuclide
+///     --screen now|journal|clock|boards|settings, one of CLOCK's five (ladder|lens|wave|sequence|nuclide), hub, alarms,
+///                            device, board or instrument
 ///     --focus <level>        0...13 (level, not depth: the Helion is 6)
 ///     --rung <level>         0...62: the rung the lens inspects and the ladder is turned to
 ///     --figure flower|earth  what NUCLIDE's figure shows: the flower, or the Earth's path in the Moon's frame
@@ -22,6 +23,22 @@ import FractonicaKit
 ///                            round the moment shown, or none. A launch that pins anything shows the
 ///                            made-up one unless told otherwise, so a test never reads or writes the
 ///                            person's journal
+///     --alarms off|on|system  the alarms at Helion nodes: off, shown switched on with a queue kept in
+///                            memory, or the system's own notifications. A launch that pins anything
+///                            has them in memory unless `system` is asked for: it never rings and
+///                            never asks the person for anything
+///     --boards off|demo      which boards are shown: none, or made-up ones kept in memory. A launch that
+///                            pins anything has none, and the made-up ones when it opens a screen of
+///                            BOARDS; with `--journal-home` they are the hub's that journal is paired with
+///     --live made|shown      what stands behind the instruments of DEVICE: made pictures and a tone, sent to
+///                            the hub as the phone's own are (a simulator has no camera), or all three shown
+///                            as live with nothing sent. A launch that pins anything never uses the
+///                            device's own cameras and microphone
+///     --story-film <movie>   a movie file that stands in for the camera when a story is filmed (a
+///                            simulator has no camera): pressing the record button "films" it. The file
+///                            is copied first and stays where it is
+///     --call ring            the next node after the moment shown rings as the app opens, without a sound: the
+///                            cameras are the movie of `--story-film`, or none
 ///     --journal-home <folder> keeps the journal (records, files, the hub's token) in that folder
 ///                            instead of the app's own: with it the journal is the live one
 ///
@@ -51,6 +68,18 @@ struct LaunchArguments: Equatable, Sendable {
     var journal: String?
     /// A folder of the caller's own for the live journal.
     var journalHome: String?
+    /// How the alarms stand: `off`, `on` (shown switched on, in memory) or
+    /// `system` (the system's own notifications, on a pinned launch too).
+    var alarms: String?
+    /// Which boards are shown: `off` or `demo`.
+    var boards: String?
+    /// What stands behind the instruments the app lends: `made` or `shown`.
+    var live: String?
+    /// A movie that stands in for the camera when a story is filmed: for a
+    /// simulator, which has none.
+    var storyFilm: String?
+    /// The next node rings at launch: `ring`.
+    var call: String?
 
     /// No pins: the live clock with the user's preferences.
     static let none = LaunchArguments()
@@ -102,6 +131,16 @@ struct LaunchArguments: Equatable, Sendable {
                 journal = ["live", "demo", "empty"].contains(value.lowercased()) ? value.lowercased() : nil
             case "--journal-home":
                 journalHome = value
+            case "--story-film":
+                storyFilm = value
+            case "--call":
+                call = value.lowercased() == "ring" ? "ring" : nil
+            case "--boards":
+                boards = ["off", "demo"].contains(value.lowercased()) ? value.lowercased() : nil
+            case "--live":
+                live = ["made", "shown"].contains(value.lowercased()) ? value.lowercased() : nil
+            case "--alarms":
+                alarms = ["off", "on", "system"].contains(value.lowercased()) ? value.lowercased() : nil
             case "--size":
                 let parts = value.lowercased().split(separator: "x").compactMap { Double($0) }
                 if parts.count == 2, parts[0] >= 100, parts[1] >= 100 {

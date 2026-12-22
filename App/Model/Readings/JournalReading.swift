@@ -109,6 +109,8 @@ struct EntryReading: Equatable, Sendable {
     let emoji: String?
     let title: String?
     let text: String
+    /// What was said in the entry's voice, when a client wrote it down.
+    let transcript: String?
     let blobs: [BlobRef]
 
     static func read(_ entry: StoredRecord, clock: Catalogue, mode: DisplayMode, zone: TimeZone) -> EntryReading {
@@ -119,7 +121,7 @@ struct EntryReading: Equatable, Sendable {
             id: entry.id, stamp: date?.text(.letters, finest: .flavon) ?? NowReading.read(clock, at: instant, focus: .helion).outOfCatalogue,
             pentad: (try? clock.pentad(at: instant))?.name ?? "", name: date?.helionName ?? "",
             earth: mode == .earth ? EarthText.dateLine(instant, zone: zone) : nil, emoji: journal.emoji, title: journal.title,
-            text: journal.markdown, blobs: entry.blobs)
+            text: journal.markdown, transcript: journal.transcript.flatMap { $0.isEmpty ? nil : $0 }, blobs: entry.blobs)
     }
 }
 

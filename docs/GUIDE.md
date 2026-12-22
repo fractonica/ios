@@ -24,13 +24,14 @@ The pictures are the app's own snapshots at SPEC test vector A
 (2026-10-08T12:00:00Z, `α#6 β#4 γ#4 δ#2 ε#7 34η 29ι 8λ 8ν`). They were
 drawn before SPEC 3.0.0 and still show that moment in the old sequence
 (`… γ#9 δ#3 ε#5 34η 29ι 21λ 3ν`, `Delta Trifracton`, the drift `−6 235λ`)
-until they are drawn again. More are in [`docs/screens/`](screens):
+until they are drawn again; the two of BOARDS are new. More are in [`docs/screens/`](screens):
 
 | | |
 |---|---|
 | ![NOW on the Mac, Earth mode](screens/now-desktop-earth.png) | ![WAVE on the Mac, Earth mode](screens/wave-desktop-earth.png) |
 | ![LADDER on the Mac at ζ1, the rung of visible light](screens/ladder-desktop-earth-rung29.png) | ![LENS on the Mac](screens/lens-desktop-earth-rung6.png) |
 | ![SEQUENCE on the Mac, Earth mode: Jesse running, the dial of all 77 names](screens/sequence-desktop-earth.png) | ![SEQUENCE on the Mac in 77η: YHWH, in red, closes the circle and Adam follows](screens/sequence-desktop-pure-closing.png) |
+| ![BOARDS on the Mac, Earth mode: the boards of a hub, one of them, its motor (made-up boards)](screens/boards-desktop-earth.png) | ![A board on the phone, pure mode (made up)](screens/board-phone-pure.png) |
 
 ## Repository layout
 
@@ -61,6 +62,7 @@ ios/
   project.yml      the Xcode project, as XcodeGen reads it (the .xcodeproj is generated)
   FractonicaKit/   Swift package: a thin, documented Swift face of the C core
   FractonicaLink/  Swift package: records, their store on the device, the link to a hub (its own README)
+  FractonicaDevice/ Swift package: the app as a device of a hub (its own README)
   App/             the app: Model, Design (tokens), Drawing, Instrument, Screens, Snapshot
   AppTests/        the app's unit tests
   AppUITests/      UI tests: the running app driven as a person would drive it
@@ -108,10 +110,11 @@ and XcodeGen 2.45; nothing older has been tried.
 ```
 Tools/build.sh             # generate the project, build for the iPhone simulator and for the Mac
 Tools/test-kit.sh          # the kit's tests (swift test): 103
-Tools/test-link.sh         # the records and hub-link package's tests (swift test): 49
-Tools/test-app.sh          # the app's unit tests, on the Mac: 104
+Tools/test-link.sh         # the records and hub-link package's tests (swift test): 63
+Tools/test-node.sh         # the app as a device, against a private hub (swift test): 14
+Tools/test-app.sh          # the app's unit tests, on the Mac: 236
 Tools/test-ui.sh           # the UI tests, on the iPhone simulator (or: Tools/test-ui.sh "iPad (A16)")
-Tools/snapshot.sh          # render every screen, mode and layout to build/snapshots/*.png (132 pictures)
+Tools/snapshot.sh          # render every screen, mode and layout to build/snapshots/*.png (188 pictures)
 Tools/simulator-shots.sh   # screenshot every screen in both modes on a simulator
 Tools/icon.sh              # redraw the app icon with the instrument's own renderer
 ```
@@ -120,9 +123,9 @@ Each script exits with xcodebuild's own status, so
 `Tools/build.sh && Tools/test-kit.sh && Tools/test-app.sh && Tools/test-ui.sh`
 stops at the first failure.
 
-`Tools/test-link.sh` tests the link against a hub it starts itself, on this
+`Tools/test-link.sh` and `Tools/test-node.sh` test against a hub they start themselves, on this
 machine only, from a `devices` checkout beside this repository (it needs
-Node). It never talks to a hub that is already running. Without the checkout
+Node). They never talk to a hub that is already running. Without the checkout
 or Node those tests are skipped and say so; the records' tests still run.
 
 Everything is built into `build/` (git-ignored), nothing outside this
@@ -139,8 +142,11 @@ Tools/snapshot.sh build/snapshots/wide --size 2560x1080   # how the design fits 
 ```
 
 To work in Xcode: `xcodegen generate`, then open `Fractonica.xcodeproj` and
-run the `Fractonica` scheme on "My Mac" or a simulator. The project file is
-generated: change `project.yml`, never the project.
+run the `Fractonica` scheme on "My Mac", a simulator or your phone. Run
+builds it for Release and starts it without the debugger. A device build is
+signed automatically for the owner's team (`DEVELOPMENT_TEAM` in
+`project.yml`): with another account, choose your own team in Xcode. The
+project file is generated: change `project.yml`, never the project.
 
 The Mac app, once built, is
 `build/DerivedData/Build/Products/Debug/Fractonica.app`.
@@ -161,7 +167,15 @@ The Mac app, once built, is
   scroll on a Mac, or press ← →. Tap a ring to focus it.
 - **The ring at the top right** (top left on the Mac) switches between
   *pure* (only Fractonica) and *Earth* (Gregorian translations added, each
-  led by ⊕). On the Mac: ⌘E. Screens: ⌘1 – ⌘6.
+  led by ⊕). On the Mac: ⌘E.
+- **The tabs** are NOW, JOURNAL and CLOCK, and a small fourth, SETTINGS.
+  CLOCK opens a pentagon with LADDER, LENS, WAVE, SEQUENCE and NUCLIDE at
+  its corners; press one to open it. On each of the five a small pentagon
+  stands before the title, the corner of that screen lit: press it (or
+  CLOCK again) to come back. Coming from another tab, CLOCK opens the one
+  you last looked at. SETTINGS holds HUB and ALARMS. Paired with a hub that
+  lets the app see its boards, BOARDS stands after CLOCK (⌘9). On the Mac: ⌘1 NOW, ⌘2 JOURNAL,
+  ⌘3 CLOCK, ⌘4 to ⌘8 the five, ⌘, SETTINGS; Esc leads back.
 - Tap the centre of the instrument to open the lens on the focused level.
 - **LADDER** is the spectral catalogue: all 63 rungs, from the Alpha to the
   Planck edge, on the rim of a great wheel. Drag to turn it (or drag the
@@ -173,6 +187,13 @@ The Mac app, once built, is
   and rate, the four thresholds of its running cycle, and how far light,
   sound and a nerve signal travel in one cycle. The limb at the bottom moves
   it across all 63 rungs. Swipe down, or press Escape, to go back.
+- **Back.** On an iPhone or iPad a swipe from the left edge goes one step
+  back wherever there is one: from a screen of CLOCK to the pentagon, from
+  an instrument to its board and from a board to the list, from
+  HUB or ALARMS to SETTINGS, from an entry to the list, and out of the
+  composer, the story camera and the code scanner. The screen follows your
+  finger; let go early and it stays. The composer asks before it drops
+  what you wrote, and a story that is being filmed is not left this way.
 
 - **WAVE** is the timeline: the cycles of the focused level laid along a
   line as a wave, lit up to a fixed hairline. **Drag the wave** to travel
@@ -212,16 +233,104 @@ The Mac app, once built, is
   Helion it was written in (`34η Jesse`), with a band where the Pentad or
   the Nuclide changes. The mark at the top right opens the composer: an
   emoji, a title, text and photos. A tap on an entry opens it, with Edit
-  and Delete. FIND narrows the list by words. Earth mode adds the ⊕ day and
+  and Delete; a film in it plays over the whole screen, a voice where it stands. FIND narrows the list by words. Earth mode adds the ⊕ day and
   minute. The journal is kept on the device and needs no hub.
+- **A story** is a short video for the journal, filmed in the app on an
+  iPhone or iPad. Press the camera mark beside the composer's. The first
+  time, the system asks for the camera and the microphone (without the
+  microphone a story has no sound). Hold the phone upright: the picture
+  fills the screen, and the buttons lie over it. BACK, BOTH and
+  FRONT choose the camera, before the filming and while it runs; a double
+  tap on the picture turns from back to front. BOTH shows the front camera
+  in the upper half and the back one in the lower (on an iPhone or iPad
+  that can run two cameras at once; elsewhere it is not offered). The app
+  remembers your choice. Press the round button to film and again to stop; a
+  ring round it fills, and the story stops by itself after three Flavons
+  (about a minute). The mirrored pair of the Earth stands at the top of
+  the picture, a disc at each side, as it will in the file; between them
+  the Helion's name (`Jesse`), the date (`δ#2 ε#7`) and the time, which
+  runs (`34η 29ι 8λ 41ν`), so every frame bears its own moment. The app then writes the story (a line
+  fills) and opens the composer with it: add an emoji, a title or words,
+  or just press SAVE. The entry bears the moment the filming began.
+  If a Helion begins, or has its Node, while you film, the story has a
+  short sound at that moment.
+  CANCEL drops the story. In the list a story shows its first frame with
+  a play mark; open the entry and press the picture: it plays over the
+  whole screen. Press it to stop and to play on; CLOSE or a swipe from the
+  left edge leaves it. The file is an MP4 with only picture and sound in it: no
+  place, no camera data, and the footage without the Earth and the moment
+  is not kept. With a hub paired, the story goes there as any file of an
+  entry does, and another device fetches it when you first play it.
+- **ALARMS** (under SETTINGS) makes the nodes of each Helion call you: three
+  Flavons (about a minute) before it begins and three before its Node,
+  about every half Helion. Press SWITCH ON; the system asks once for notifications, and on
+  an iPhone or iPad for alarms (iOS 26 and later), the camera and the
+  microphone. The next node, how far off it is and how many are queued
+  stand below. RING ONCE lets you try a whole call. Each ζ of a Nuclide
+  (eleven Helions: 1η to 11η, 12η to 22η and so on) rings with a sound of
+  its own; press one of the seven ranges to hear it. **EVENTS** are told of by an
+  ordinary notification, without a ring, as they pass: the Peak and the
+  Valley of each Helion, and all four points of each Nuclide and every
+  longer period (`Nuclide begins`, `Nuclide Peak`, `Nuclide Node`,
+  `Nuclide Valley`); press TOLD to leave them out. Nothing rings and
+  nothing is told in the quiet hours: they are hours of the Earth's
+  day, so Earth mode shows and sets them (23:00 to 07:00 at first). The
+  phone queues 32 nodes and 30 events ahead and fills the queue each time the app is
+  opened; left closed for some days, the last one says so. Each device has
+  its own switch.
+- **A call** rings for five Flavons. Its picture is an emoji drawn at
+  random, which its entry then bears. While the app is open it rings in the
+  app, over any screen; else as the system's alarm, which silence and a
+  Focus do not hold back, or, before iOS 26 or with alarms not allowed, as a
+  notification to press. **Slide to answer**: it films by itself, as a story
+  does, from a Flavon and a half before the node to as much after it, so
+  the node comes in the very middle of the story, with a short sound in
+  the file at that moment. Until then the page says how far off the
+  filming is; the round button begins it at once, the square one ends it
+  early. BACK, BOTH and
+  FRONT turn the cameras; a press on the picture keeps a photo as well.
+  Then the story and its entry (`Answered`) are written with nothing more
+  to do, at the node's moment. MUTE does the same with the screen dark.
+  DECLINE keeps a photo from each
+  camera. A call nobody takes leaves an entry that says `Missed`. If you
+  leave the app before the entry is written, it is written when you come
+  back. While you film a story or scan a code no call breaks in. On a Mac a
+  node sends a notification, and a press on it opens the composer.
 - **HUB** is the link to a Fractonica hub (the `devices` repository): on the
-  hub's machine `fr records pair` prints a code and a link; paste the link,
-  or type the address and the code, and press PAIR. From then on entries and
+  hub's machine `fr records pair` prints a code, a link and the link as a QR
+  code. On an iPhone or an iPad press SCAN CODE and hold the camera to it;
+  anywhere, paste the link, or type the address and the code. Then press
+  PAIR (reading a code fills the form and pairs nothing by itself). From then on entries and
   their files go both ways while the app is in front. The screen says how
   the link stands (`IN SYNC`, `OFFLINE`, `REVOKED`…), what waits to be sent,
-  and what the hub refused and why. On an iPhone it opens from the mark
-  under JOURNAL's name. Unpair forgets the hub on this device and tells the
+  and what the hub refused and why. It opens from SETTINGS, and from the
+  mark under JOURNAL's name. Unpair forgets the hub on this device and tells the
   hub, which then lists the app as revoked; the journal stays on both.
+- **BOARDS** lists the boards of the paired hub, those that are there first;
+  one that is away says for how long, as a span. Press a board to see what it
+  has: a light is switched right on its line, and IDENTIFY makes the board
+  show which one it is. Press an instrument for its page: first how it is and
+  what can be set (a switch, words to choose from, a line to slide along, a
+  colour, a number to type), then its commands, then what else it tells. A
+  value you set is drawn hollow until the board says it took it; a refusal is
+  shown in the board's or the hub's own words. On a Mac or an iPad the three
+  pages stand side by side. What is there and what it can do comes from the
+  hub, so a new kind of board needs no new version of the app.
+- **The app is a device of the hub too**, while it is on screen (on a Mac,
+  while it runs): the hub lists it with its battery, and "identify" on the
+  hub or in another app taps the phone and shows its name for a while. HUB
+  says whether the hub allows this and the boards. An app that was paired
+  before the hub knew either has to be allowed: HUB shows the command, or
+  pair anew.
+- **DEVICE** (on SETTINGS) lends the phone's cameras and its microphone to
+  the hub. Each has a switch, off until you press it, and iOS asks the first
+  time. From then on the hub's pages can show that camera, or let you hear the
+  microphone, while the app is on screen; nothing is kept unless someone
+  records it there. While something streams, a line at the foot of every
+  screen says what, with STOP; press its words to come to DEVICE. A story and
+  the code scanner take the cameras for themselves, and the hub's windows wait
+  and come back. Pairing with another hub switches all three off, and so does
+  the hub when it no longer takes the app as a device. A Mac lends nothing.
 - **Time travel is global.** Away from the present, every screen shows the
   scrubbed moment and a NOW mark with the offset as a span (`+3η 12ι`). Tap
   it (or ⌘0) to return. Time travel never leaves the catalogue.
@@ -237,10 +346,12 @@ The Mac app, once built, is
 For tests and screenshots the app can be pinned from the command line:
 `--t <unix seconds>` (freezes time), `--cursor <unix seconds>` (starts
 scrubbed to that moment), `--mode pure|earth`,
-`--screen now|ladder|lens|wave|sequence|nuclide|journal|hub`, `--focus <level 0…13>`, `--rung <level 0…62>`,
+`--screen now|ladder|lens|wave|sequence|nuclide|journal|hub|clock|settings|alarms|device|boards|board|instrument`, `--focus <level 0…13>`, `--rung <level 0…62>`,
 `--theme astrolabe|basalt`, `--layout phone|desktop`, `--zone <identifier>`,
 `--size <W>x<H>` (the Mac window, or the snapshots), `--snapshot <directory>`,
-`--icon <directory>`, `--journal live|demo|empty`, `--journal-home <folder>`.
+`--icon <directory>`, `--journal live|demo|empty`, `--journal-home <folder>`, `--alarms off|on|system`, `--boards off|demo`, `--live made|shown`,
+`--story-film <movie file>` (iOS: the movie stands in for the camera when a story is filmed; a simulator has no camera),
+`--call ring` (iOS: the next node calls as the app opens, without a sound).
 A launch pinned by any of these shows a made-up journal kept in memory, never
 the person's own. `AGENTS.md` §4 has the details.
 

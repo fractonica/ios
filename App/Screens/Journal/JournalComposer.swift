@@ -16,6 +16,9 @@ struct JournalComposer: View {
     @State private var picked: [PhotosPickerItem] = []
     @State private var isTaking = false
     @State private var isSaving = false
+    /// The draft as it was opened: a swipe back asks before it drops more.
+    @State private var opened: EntryDraft?
+    @State private var asksToDrop = false
     @FocusState private var focus: Field?
 
     private enum Field {
@@ -26,13 +29,28 @@ struct JournalComposer: View {
         let scribe = Scribe(sheet: theme), palette = theme.palette
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                EngravedButton(title: "Cancel", scribe: scribe, identifier: "composer.cancel") { dismiss() }
+                EngravedButton(title: "Cancel", scribe: scribe, identifier: "composer.cancel") { cancel() }
                 Spacer()
                 scribe.value(moment, 11, digits: palette.ash, letters: palette.etch3)
+                    .accessibilityIdentifier("composer.moment")
                 Spacer()
                 EngravedButton(title: "Save", scribe: scribe, lit: true, identifier: "composer.save") { save() }
                     .disabled(draft.isEmpty || isSaving || isTaking)
                     .opacity(draft.isEmpty ? 0.4 : 1)
+            }
+            if let node = draft.capture {
+                // The entry is written at a node an alarm rang for.
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    scribe.engraved("At", 6.5, palette.etch3)
+                    scribe.value(node.title, 13, digits: palette.lumen, letters: palette.lumenMid)
+                    scribe.engraved(node.what, 7, palette.ash)
+                    Spacer()
+                    scribe.value(node.stamp, 10, digits: palette.ash, letters: palette.etch3)
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Node")
+                .accessibilityValue("\(node.title), \(node.what), \(node.stamp)")
+                .accessibilityIdentifier("composer.node")
             }
             HStack(alignment: .lastTextBaseline, spacing: 12) {
                 line("Emoji") {
@@ -77,7 +95,21 @@ struct JournalComposer: View {
         .padding(20)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(palette.void)
+        #if os(iOS)
+        .leavesBySwipe(allows: {
+            // A swipe is easily made: what was written is asked about first.
+            let drops = draft.id == nil ? !draft.isEmpty : draft != opened
+            if drops { asksToDrop = true }
+            return !drops
+        }, go: cancel)
+        // An alert and no sheet of choices: an iPad shows that one without its way back.
+        .alert(draft.id == nil ? "Drop this entry?" : "Drop what you changed?", isPresented: $asksToDrop) {
+            Button("Drop", role: .destructive) { cancel() }
+            Button("Keep writing", role: .cancel) {}
+        }
+        #else
         .presentationBackground(palette.void)
+        #endif
         // The system's status bar shows an Earth clock: hidden here as on
         // every screen (AGENTS.md, rule 3).
         #if os(iOS)
@@ -86,13 +118,16 @@ struct JournalComposer: View {
         #if os(macOS)
         .frame(minWidth: 460, minHeight: 440)
         #endif
-        .onAppear { focus = draft.id == nil ? .text : nil }
+        .onAppear {
+            if opened == nil { opened = draft }
+            focus = draft.id == nil ? .text : nil
+        }
         .onChange(of: picked) { _, items in take(items) }
     }
 
     /// The moment the entry bears: its own when it is corrected, now when it is new.
     private var moment: String {
-        let instant = draft.id.flatMap { model.journal.entry($0) }.map { RecordTime.instant($0.time) } ?? model.now
+        let instant = draft.id.flatMap { model.journal.entry($0) }.map { RecordTime.instant($0.time) } ?? draft.time ?? model.now
         return (try? model.clock.date(at: instant))?.text(.shortLetters, finest: .preon) ?? ""
     }
 
@@ -108,11 +143,14 @@ struct JournalComposer: View {
         let word = isTaking ? "Adding" : "Add photo"
         return ScrollView(.horizontal) {
             HStack(spacing: 8) {
-                ForEach(draft.blobs, id: \.hash) { blob in
-                    BlobTile(blob: blob, scribe: scribe)
+                ForEach(draft.blobs.shown, id: \.blob.hash) { shown in
+                    BlobTile(blob: shown.blob, poster: shown.poster, scribe: scribe)
                         .frame(width: 72, height: 72)
                         .overlay(alignment: .topTrailing) {
-                            Button { draft.blobs.removeAll { $0.hash == blob.hash } } label: {
+                            Button {
+                                if draft.id == nil, shown.isVideo { model.journal.forgetStory(in: [shown.blob] + [shown.poster].compactMap { $0 }) }
+                                draft.blobs = draft.blobs.removing(shown.blob)
+                            } label: {
                                 scribe.letter("×", 15, scribe.palette.bone)
                                     .frame(width: 26, height: 26)
                                     .background(Circle().fill(scribe.palette.void.opacity(0.7)))
@@ -120,7 +158,7 @@ struct JournalComposer: View {
                                     .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
-                            .accessibilityLabel("Take the photo out")
+                            .accessibilityLabel(shown.isVideo ? "Take the story out" : "Take the photo out")
                         }
                 }
                 PhotosPicker(selection: $picked, maxSelectionCount: 12, matching: .images) {
@@ -147,6 +185,13 @@ struct JournalComposer: View {
             }
             isTaking = false
         }
+    }
+
+    /// Leaves without writing the entry.
+    private func cancel() {
+        // A story filmed for an entry that is not written is not kept.
+        if draft.id == nil { model.journal.forgetStory(in: draft.blobs) }
+        dismiss()
     }
 
     private func save() {

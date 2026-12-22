@@ -65,8 +65,7 @@ extension Theme {
         // Astrolabe's rule in this palette: ocean the seam, land dim at 62 %
         // over it, night basalt0 at 78 % over the day, the shadow basalt0.
         globe: Globe(
-            sea: 0x2E2821, land: 0x736959, nightSea: 0x13100D, nightLand: 0x241F1A,
-            shade: 0x0B0907, penumbra: 0.42, umbra: 0.9,
+            light: 0xECE2CC, dark: 0x120F0C, penumbra: 0.28, umbra: 1,
             limb: 0x6A5E4D, mirror: 0x9D917B, mark: 0xECE2CC
         )
     )

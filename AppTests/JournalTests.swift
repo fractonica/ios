@@ -1,5 +1,7 @@
 import XCTest
 import CoreGraphics
+import CoreImage
+import CoreImage.CIFilterBuiltins
 import FractonicaClient
 import FractonicaKit
 import FractonicaRecords
@@ -247,6 +249,54 @@ final class JournalTests: XCTestCase {
         XCTAssertNil(none)
     }
 
+    func testAHubsCodeIsReadFromAPicture() throws {
+        let text = "fractonica://pair?hub=http%3A%2F%2Fhub.test%3A7424&code=W9SR-JDWZ"
+        // Small and large, straight and askew, and light on dark as a dark
+        // terminal shows it.
+        let cases: [(scale: CGFloat, turn: CGFloat, inverted: Bool)] = [
+            (4, 0, false), (12, 0, false), (6, 0.3, false), (6, -1.2, false), (6, 0, true), (5, 0.2, true),
+        ]
+        for (scale, turn, inverted) in cases {
+            let picture = try qrPicture(text, scale: scale, turnedBy: turn, inverted: inverted)
+            let read = PairingScan.payloads(in: picture)
+            XCTAssertEqual(read, [text], "scale \(scale), turned \(turn), inverted \(inverted)")
+            let link = try XCTUnwrap(PairingScan.link(in: read))
+            XCTAssertEqual(link.address.description, "http://hub.test:7424")
+            XCTAssertEqual(PairingCode.shown(link.code), "W9SR-JDWZ")
+        }
+        // A code that is not a hub's is read and passed over; a hub's is found among others.
+        let other = PairingScan.payloads(in: try qrPicture("https://example.org/", scale: 6, turnedBy: 0, inverted: false))
+        XCTAssertEqual(other, ["https://example.org/"])
+        XCTAssertNil(PairingScan.link(in: other))
+        XCTAssertNil(PairingScan.link(in: []))
+        XCTAssertNil(PairingScan.link(in: ["fractonica://pair?code=W9SR-JDWZ", "code W9SR-JDWZ hub http://hub.test:7424"]))
+        XCTAssertEqual(PairingScan.link(in: ["https://example.org/", " \(text)\n"]).map { PairingCode.shown($0.code) }, "W9SR-JDWZ")
+        // A picture with no code in it says nothing.
+        let blank = try XCTUnwrap(CIContext().createCGImage(CIImage(color: .white).cropped(to: CGRect(x: 0, y: 0, width: 200, height: 200)), from: CGRect(x: 0, y: 0, width: 200, height: 200)))
+        XCTAssertEqual(PairingScan.payloads(in: blank), [])
+
+        // What was read fills the form and pairs nothing.
+        let journal = JournalModel(source: .empty, now: a)
+        journal.pairing.problem = "an earlier try"
+        journal.take(scanned: try XCTUnwrap(PairingScan.link(in: [text])))
+        XCTAssertEqual(journal.pairing, PairingDraft(address: "http://hub.test:7424", code: "W9SR-JDWZ"))
+        XCTAssertEqual(journal.status.state, .unpaired)
+    }
+
+    /// A QR code as a picture: `scale` pixels a module, a margin round it.
+    private func qrPicture(_ text: String, scale: CGFloat, turnedBy angle: CGFloat, inverted: Bool) throws -> CGImage {
+        let filter = CIFilter.qrCodeGenerator()
+        filter.message = Data(text.utf8)
+        filter.correctionLevel = "M"
+        var code = try XCTUnwrap(filter.outputImage).samplingNearest()
+            .transformed(by: CGAffineTransform(scaleX: scale, y: scale))
+        if inverted { code = code.applyingFilter("CIColorInvert") }
+        code = code.transformed(by: CGAffineTransform(rotationAngle: angle))
+        let frame = code.extent.insetBy(dx: -8 * scale, dy: -8 * scale).integral
+        let ground = CIImage(color: inverted ? .black : .white).cropped(to: frame)
+        return try XCTUnwrap(CIContext().createCGImage(code.composited(over: ground), from: frame))
+    }
+
     func testThePairingFormIsFilledAndNeverPairsByItself() async throws {
         let journal = JournalModel(source: .empty, now: a)
         let link = try XCTUnwrap(URL(string: "fractonica://pair?hub=http%3A%2F%2Fhub.test%3A7424&code=W9SR-JDWZ"))
@@ -278,24 +328,18 @@ final class JournalTests: XCTestCase {
 
     // MARK: The chrome
 
-    func testSevenSigilsOnThePhoneAndEightInTheRail() {
+    func testTheJournalAndTheHubInTheChrome() {
         let phone = ChromePlaces(layout: .phone), desktop = ChromePlaces(layout: .desktop)
-        XCTAssertEqual(phone.sigils, [.now, .ladder, .lens, .wave, .sequence, .nuclide, .journal])
-        XCTAssertEqual(desktop.sigils, Screen.allCases)
         XCTAssertEqual(Screen.journal.word, "JOURNAL")
         XCTAssertEqual(Screen.hub.word, "HUB")
-        // On the phone HUB lights the sigil it is reached from.
-        XCTAssertTrue(phone.isLit(.journal, on: .hub))
-        XCTAssertTrue(phone.isLit(.journal, on: .journal))
-        XCTAssertFalse(phone.isLit(.now, on: .hub))
-        XCTAssertFalse(desktop.isLit(.journal, on: .hub))
-        XCTAssertTrue(desktop.isLit(.hub, on: .hub))
-        XCTAssertEqual(phone.sigil(of: .hub), phone.sigil(of: .journal))
-        // The rail's eight stay inside the design, clear of the mode control.
-        let frames = desktop.sigils.map { desktop.hitFrame(of: $0) }
-        XCTAssertGreaterThan(frames.first?.minY ?? 0, desktop.modeHitFrame(on: .now).maxY)
-        XCTAssertLessThanOrEqual(frames.last?.maxY ?? 999, 800)
-        for (upper, lower) in zip(frames, frames.dropFirst()) { XCTAssertLessThanOrEqual(upper.maxY, lower.minY) }
+        // JOURNAL is a tab; HUB is one of the things SETTINGS holds, and
+        // lights its sigil (the tabs themselves: `TabsTests`).
+        for places in [phone, desktop] {
+            XCTAssertTrue(places.isLit(.journal, on: .journal))
+            XCTAssertTrue(places.isLit(.settings, on: .hub))
+            XCTAssertFalse(places.isLit(.journal, on: .hub))
+            XCTAssertEqual(places.sigil(of: .hub), places.sigil(of: .settings))
+        }
 
         // What is pressed on the two screens is clear of the mode control
         // and at least 44 view points each way on a phone drawn at 0.88.
@@ -310,10 +354,14 @@ final class JournalTests: XCTestCase {
             XCTAssertLessThanOrEqual(journal.search.maxX, compose.minX)
             XCTAssertLessThanOrEqual(journal.search.insetBy(dx: 0, dy: -8).maxY, journal.timeline.minY + 4)
         }
-        let hub = HubPlaces(layout: .phone)
-        XCTAssertFalse(hub.back.intersects(phone.modeHitFrame(on: .hub)))
-        XCTAssertGreaterThanOrEqual(hub.back.height * 0.88, 38)
-        XCTAssertLessThanOrEqual(hub.back.maxY, hub.content.minY + 4)
+        // HUB's way back to SETTINGS, on both arrangements.
+        for layout in [LayoutClass.phone, .desktop] {
+            let hub = HubPlaces(layout: layout)
+            XCTAssertFalse(hub.back.intersects(ChromePlaces(layout: layout).modeHitFrame(on: .hub)), "\(layout)")
+            XCTAssertGreaterThanOrEqual(hub.back.height * 0.88, 38)
+            XCTAssertLessThanOrEqual(hub.back.maxY, hub.content.minY + 4)
+            XCTAssertLessThanOrEqual(hub.back.maxX, hub.content.maxX)
+        }
     }
 
     func testTheModelStepsNothingOnTheTwoScreens() {

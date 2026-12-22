@@ -14,6 +14,9 @@ Package.resolved
 xcuserdata/
 *.xcuserstate
 
+# Ringtones made from other people's sounds (Tools/import-ringtones.swift): not ours to publish
+App/Resources/Rings/imported/
+
 # macOS and editors
 .DS_Store
 *.swp

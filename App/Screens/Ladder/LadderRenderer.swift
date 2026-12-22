@@ -66,7 +66,7 @@ enum LadderRenderer {
 
     private static func drawTitle(geometry g: LadderGeometry, in ink: inout Ink) {
         let palette = ink.palette, theme = ink.theme
-        ink.text("Spectral ladder", at: CGPoint(x: g.titleX, y: g.titleY), theme.engraved(8.5, palette.ash))
+        ink.text("Spectral ladder", at: CGPoint(x: g.titleX + ClockMark.titleShift, y: g.titleY), theme.engraved(8.5, palette.ash))
         ink.text("\(Level.count) rungs · \(Level.alpha.title) to the Planck edge",
                  at: CGPoint(x: g.titleX, y: g.titleY + 14), theme.engraved(6.5, palette.etch3))
     }

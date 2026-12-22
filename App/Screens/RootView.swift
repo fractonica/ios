@@ -11,21 +11,85 @@ struct RootView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @FocusState private var hasKeyboard: Bool
+    /// The swipe from the left edge that goes a step back.
+    @State private var swipe = BackSwipe()
 
     var body: some View {
         GeometryReader { proxy in
             let space = DesignSpace(viewSize: proxy.size, layout: model.forcedLayout, safeArea: proxy.safeAreaInsets)
+            // While a swipe goes back, the screen behind stands under the
+            // one in front. It keeps its identity when it takes its place.
+            let screens = [swipe.isMoving ? model.screenBehind : nil, model.screen].compactMap { $0 }
             ZStack {
-                screen
-                    .id(model.screen)
-                    .transition(.opacity)
-                NavigationChrome()
+                ForEach(screens, id: \.self) { shown in
+                    let isFront = shown == model.screen
+                    screen(shown)
+                        .background(swipe.isMoving ? model.theme.palette.void : .clear)
+                        .overlay(alignment: .leading) {
+                            if isFront, swipe.isMoving { model.theme.palette.etch2.frame(width: 1) }
+                        }
+                        .offset(x: isFront ? swipe.travel : swipe.behind(width: proxy.size.width))
+                        .zIndex(isFront ? 1 : 0)
+                        .allowsHitTesting(!swipe.isMoving)
+                        .accessibilityHidden(!isFront)
+                        .transition(.opacity)
+                }
+                #if os(iOS)
+                // Under the chrome, so that its marks keep the whole of their places.
+                if model.screenBehind != nil || swipe.isMoving {
+                    BackEdge(swipe: $swipe, width: proxy.size.width) { model.goBack() }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .zIndex(2)
+                }
+                #endif
+                NavigationChrome(travel: swipe.travel)
+                    .zIndex(3)
                 ReturnMark()
+                    .zIndex(3)
+                LiveMark()
+                    .zIndex(3)
+                IdentityMark()
+                    .zIndex(4)
             }
+            #if os(iOS)
+            .fullScreenCover(item: watched) { story in
+                StoryCover(story: story) { model.watched = nil }
+                    .leavesBySwipe { model.watched = nil }
+                    .carriesLiveLine(model.live, model.theme)
+                    .showsIdentity(model, model.theme, space)
+                    .environment(model)
+                    .environment(\.theme, model.theme)
+            }
+            #else
+            // A window has no cover: the story fills it.
+            .accessibilityHidden(model.watched != nil)
+            .overlay {
+                if let story = model.watched {
+                    StoryCover(story: story) { model.watched = nil }
+                        .transition(.opacity)
+                }
+            }
+            #endif
             .environment(\.designSpace, space)
             .animation(Motion.screen.animation(reduceMotion: reduceMotion), value: model.screen)
             .onChange(of: space.layout, initial: true) { _, layout in
                 model.layout = layout
+            }
+            // The boards' link is open only while one of their screens is shown.
+            .onChange(of: model.screen.tab == .boards, initial: true) { _, shown in
+                model.fleet.isWatched = shown
+            }
+            #if os(iOS)
+            // A call stands over whatever is shown, in a window of its own.
+            .onChange(of: model.calls.session?.id, initial: true) { _, _ in CallWindow.shared.show(model.calls.session, model) }
+            // Another had the cameras when a node rang: it rings now.
+            .onChange(of: model.live.takers) { _, takers in
+                if takers.isEmpty { model.calls.look() }
+            }
+            #endif
+            // Unpaired, or no longer allowed: there is nothing left to show there.
+            .onChange(of: model.fleet.showsTab) { _, shows in
+                if !shows, model.screen.tab == .boards { model.screen = .settings }
             }
         }
         .environment(\.theme, model.theme)
@@ -49,20 +113,19 @@ struct RootView: View {
         }
         .onKeyPress(.upArrow) { vertical(-1) }
         .onKeyPress(.downArrow) { vertical(1) }
-        // Return opens the lens on the ladder's rung; Escape leaves the lens.
+        // Return opens the lens on the ladder's rung; Escape goes a step back.
         .onKeyPress(.return) {
             guard model.screen == .ladder else { return .ignored }
             model.openLens(on: model.lensLevel)
             return .handled
         }
         .onKeyPress(.escape) {
-            // The hub is reached from the journal, and leaves to it.
-            if model.screen == .hub {
-                model.screen = .journal
+            if model.watched != nil {
+                model.watched = nil
                 return .handled
             }
-            guard model.screen == .lens else { return .ignored }
-            model.closeLens()
+            guard model.screenBehind != nil else { return .ignored }
+            model.goBack()
             return .handled
         }
         .onAppear { hasKeyboard = true }
@@ -80,12 +143,18 @@ struct RootView: View {
         #endif
     }
 
+    private var watched: Binding<WatchedStory?> {
+        Binding(get: { model.watched }, set: { model.watched = $0 })
+    }
+
     private func step(_ steps: Int) -> KeyPress.Result {
+        guard model.watched == nil else { return .ignored }
         model.step(by: steps)
         return .handled
     }
 
     private func vertical(_ steps: Int) -> KeyPress.Result {
+        guard model.watched == nil else { return .ignored }
         if model.screen == .wave {
             model.stepStamp(by: steps)
         } else {
@@ -95,8 +164,8 @@ struct RootView: View {
     }
 
     @ViewBuilder
-    private var screen: some View {
-        switch model.screen {
+    private func screen(_ shown: Screen) -> some View {
+        switch shown {
         case .now: NowScreen()
         case .ladder: LadderScreen()
         case .lens: LensScreen()
@@ -105,6 +174,13 @@ struct RootView: View {
         case .nuclide: NuclideScreen()
         case .journal: JournalScreen()
         case .hub: HubScreen()
+        case .alarms: AlarmsScreen()
+        case .device: DeviceScreen()
+        case .clock: ClockScreen()
+        case .settings: SettingsScreen()
+        case .boards: BoardsScreen(depth: 0)
+        case .board: BoardsScreen(depth: 1)
+        case .instrument: BoardsScreen(depth: 2)
         }
     }
 }

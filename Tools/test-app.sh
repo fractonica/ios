@@ -15,7 +15,8 @@ xcodegen generate --quiet
 # xcodebuild's own status decides the script's: the log is only filtered for
 # the summary, never piped (a pipe would hand back grep's status instead).
 status=0
-xcodebuild -project Fractonica.xcodeproj -scheme Fractonica -configuration Debug \
+# Some tests start a private hub with Node: they need this shell's PATH.
+TEST_RUNNER_PATH="$PATH" xcodebuild -project Fractonica.xcodeproj -scheme Fractonica -configuration Debug \
     -derivedDataPath "$ROOT/build/DerivedData" -destination "platform=macOS" test >"$LOG" 2>&1 || status=$?
 grep -E "^(Test Suite|Test Case .*failed|/.*: error:|[[:space:]]+Executed|\*\* TEST|.*BUILD FAILED)" "$LOG" || true
 if [ "$status" -ne 0 ]; then

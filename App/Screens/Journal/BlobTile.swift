@@ -5,6 +5,8 @@ import FractonicaRecords
 /// empty frame with a word for what it is (`PHOTO`, `VIDEO`, `VOICE`, `FILE`).
 struct BlobTile: View {
     let blob: BlobRef
+    /// A video's still: its picture is shown, under a mark that says it plays.
+    var poster: BlobRef?
     /// The whole picture (an opened entry) or a thumbnail (a tile).
     var large = false
     /// No word in an empty frame: something else is written over the tile.
@@ -16,7 +18,9 @@ struct BlobTile: View {
 
     var body: some View {
         let palette = scribe.palette
-        let picture = loaded ?? model.journal.picture(blob, large: large)
+        let pictured = poster ?? blob
+        let picture = loaded ?? model.journal.picture(pictured, large: large)
+        let plays = BlobType.role(for: blob.type) == "video"
         // The tile keeps the size it is given: a picture that fills it is
         // laid over the plate and cut at the tile's edge.
         Rectangle()
@@ -30,11 +34,14 @@ struct BlobTile: View {
                     scribe.engraved(BlobTile.word(blob), 6.2, palette.etch3)
                 }
             }
+            .overlay {
+                if plays, picture != nil, !wordless { PlayMark(radius: scribe.length(large ? 24 : 11), palette: palette) }
+            }
             .clipShape(RoundedRectangle(cornerRadius: scribe.length(3)))
             .overlay(RoundedRectangle(cornerRadius: scribe.length(3)).stroke(palette.etch2, lineWidth: picture == nil ? 1 : 0))
-            .task(id: blob.hash) {
+            .task(id: pictured.hash) {
                 guard !model.drawsStill else { return }
-                loaded = await model.journal.loadPicture(blob, large: large)
+                loaded = await model.journal.loadPicture(pictured, large: large)
             }
             .accessibilityLabel(BlobTile.word(blob).capitalized)
     }
@@ -52,5 +59,28 @@ struct BlobTile: View {
     static func shape(_ blob: BlobRef) -> CGFloat {
         guard let width = blob.width, let height = blob.height, width > 0, height > 0 else { return 4.0 / 3.0 }
         return CGFloat(width) / CGFloat(height)
+    }
+}
+
+/// The mark on a video's still: a ring with a triangle, which says it plays.
+struct PlayMark: View {
+    let radius: CGFloat
+    let palette: Palette
+
+    var body: some View {
+        ZStack {
+            Circle().fill(palette.void.opacity(0.55))
+            Circle().stroke(palette.bone, lineWidth: 1)
+            Path { path in
+                // A triangle about the centre, its point to the right.
+                path.move(to: CGPoint(x: radius * 1.42, y: radius))
+                path.addLine(to: CGPoint(x: radius * 0.78, y: radius * 0.62))
+                path.addLine(to: CGPoint(x: radius * 0.78, y: radius * 1.38))
+                path.closeSubpath()
+            }
+            .fill(palette.bone)
+        }
+        .frame(width: radius * 2, height: radius * 2)
+        .accessibilityHidden(true)
     }
 }

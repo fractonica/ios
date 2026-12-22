@@ -78,7 +78,8 @@ struct WaveScreen: View {
                 // The Earth texts exist only while Earth mode is on screen.
                 let earthLines = earth > 0 ? WaveEarth.read(reading, clock: clock, at: instant, zone: zone) : nil
                 let shift = layout.shift(CGFloat(earth))
-                ink.text(Screen.wave.word, at: layout.title, ink.theme.engraved(8.5, ink.palette.ash))
+                ink.text(Screen.wave.word, at: CGPoint(x: layout.title.x + ClockMark.titleShift, y: layout.title.y),
+                         ink.theme.engraved(8.5, ink.palette.ash))
                 WaveStampRenderer.draw(reading, layout: layout, selected: selected, ghosts: ghosts, pull: pulled,
                                        earthFields: earthLines?.fields, earth: earth, in: &ink)
                 WaveSunRenderer.draw(reading.live?.sun, layout: layout, y: layout.sunY + shift, window: window,

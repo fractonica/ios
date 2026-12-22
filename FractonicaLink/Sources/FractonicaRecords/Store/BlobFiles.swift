@@ -55,6 +55,28 @@ public struct BlobFiles: Sendable, Hashable {
         return BlobRef(hash: hash, type: type, size: data.count, role: role ?? BlobType.role(for: type), name: name, width: width, height: height, duration: duration)
     }
 
+    /// Keeps a file made here and answers its reference for a record: a video is hashed in
+    /// pieces and moved to its place, never held whole in memory. The file at `file` is gone
+    /// afterwards (moved, or removed when the same bytes were kept already).
+    public func add(
+        fileAt file: URL, type: String, role: String? = nil, name: String? = nil, width: Int? = nil, height: Int? = nil,
+        duration: Double? = nil, poster: String? = nil
+    ) throws -> BlobRef {
+        let hash = try SHA256Text.hex(ofFileAt: file)
+        let size = (try file.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+        _ = try move(file, to: ownURL(hash: hash, type: type))
+        return BlobRef(
+            hash: hash, type: type, size: size, role: role ?? BlobType.role(for: type), name: name, width: width, height: height,
+            duration: duration, poster: poster)
+    }
+
+    /// Removes a file made here that no record came to name: a story that
+    /// was filmed and not kept. A file a record names is never to be
+    /// removed this way: the hub may not have it yet.
+    public func removeOwn(_ blob: BlobRef) {
+        try? FileManager.default.removeItem(at: ownURL(hash: blob.hash, type: blob.type))
+    }
+
     /// Moves a finished download to its place, after checking that its bytes are the ones
     /// asked for. A file whose hash differs is removed and refused.
     public func keepFetched(_ file: URL, hash: String, type: String) throws -> URL {

@@ -46,7 +46,7 @@ enum NuclideRenderer {
     private static func drawTitle(_ reading: NuclideReading, figure: Double, sky: NuclideSky?, geometry g: NuclideGeometry,
                                   in ink: inout Ink) {
         let palette = ink.palette, theme = ink.theme
-        ink.text(FractonicaKit.Unit.nuclide.name, at: CGPoint(x: g.titleX, y: g.titleY), theme.engraved(8.5, palette.ash))
+        ink.text(FractonicaKit.Unit.nuclide.name, at: CGPoint(x: g.titleX + ClockMark.titleShift, y: g.titleY), theme.engraved(8.5, palette.ash))
         guard reading.stops > 0 else { return }
         let at = CGPoint(x: g.titleX, y: g.titleY + 14), style = theme.engraved(6.5, palette.etch3)
         ink.text(subtitle(reading), at: at, style, opacity: 1 - figure)

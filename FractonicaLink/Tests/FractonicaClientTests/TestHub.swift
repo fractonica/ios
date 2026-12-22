@@ -13,6 +13,8 @@ final class TestHub: @unchecked Sendable {
     let home: URL
     let apiPort: Int
     let clientPort: Int
+    /// Where nodes connect, and where their streams go.
+    let nodePorts: (link: Int, streams: Int)
     private let process: Process
     private let ownsHome: Bool
 
@@ -24,9 +26,9 @@ final class TestHub: @unchecked Sendable {
         return url.appendingPathComponent("devices")
     }
 
-    /// Starts a hub. `home` set starts it on the data of an earlier one; `port` asks for
-    /// a client port (the one an earlier hub had).
-    init(home: URL? = nil, port wantedPort: Int = 0) throws {
+    /// Starts a hub. `home` set starts it on the data of an earlier one; `port` and `nodePorts`
+    /// ask for a client port and for the nodes' ports (those an earlier hub had).
+    init(home: URL? = nil, port wantedPort: Int = 0, nodePorts wantedNodePorts: (link: Int, streams: Int) = (0, 0)) throws {
         guard let devices = TestHub.devicesCheckout(),
               FileManager.default.fileExists(atPath: devices.appendingPathComponent("packages/hub/src/main.ts").path) else {
             throw XCTSkip("no devices checkout beside ios (set FRACTONICA_DEVICES): the tests against a hub were not run")
@@ -42,8 +44,8 @@ final class TestHub: @unchecked Sendable {
         process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
         process.arguments = [
             "node", "--conditions=@fractonica/source", devices.appendingPathComponent("packages/hub/src/main.ts").path,
-            "--port", "0", "--node-host", "127.0.0.1", "--node-port", "0", "--node-http-port", "0", "--peer-port", "0",
-            "--client-port", String(wantedPort), "--no-serial", "--no-advert",
+            "--port", "0", "--node-host", "127.0.0.1", "--node-port", String(wantedNodePorts.link),
+            "--node-http-port", String(wantedNodePorts.streams), "--peer-port", "0", "--client-port", String(wantedPort), "--no-serial", "--no-advert",
         ]
         var environment = ProcessInfo.processInfo.environment
         for name in ["FR_HUB", "FR_PORT", "FR_LEASE", "FR_DEVICE", "FR_CLIENT"] { environment[name] = nil }
@@ -60,14 +62,14 @@ final class TestHub: @unchecked Sendable {
         let started = process
         let watchdog = DispatchWorkItem { started.terminate() }
         DispatchQueue.global().asyncAfter(deadline: .now() + 30, execute: watchdog)
-        var text = "", ports: (api: Int, client: Int)?
+        var text = "", ports: (api: Int, client: Int, node: (link: Int, streams: Int))?
         while ports == nil {
             let data = output.fileHandleForReading.availableData
             if data.isEmpty { break }
             text += String(decoding: data, as: UTF8.self)
             for line in text.split(separator: "\n") where line.contains("\"listening\"") {
                 if let json = try? JSONValue(parsing: String(line)), let api = json["port"]?.integer, let client = json["client_port"]?.integer {
-                    ports = (Int(api), Int(client))
+                    ports = (Int(api), Int(client), (Int(json["node_port"]?.integer ?? 0), Int(json["node_http_port"]?.integer ?? 0)))
                 }
             }
         }
@@ -78,6 +80,7 @@ final class TestHub: @unchecked Sendable {
         }
         apiPort = ports.api
         clientPort = ports.client
+        nodePorts = ports.node
         // Whatever else it prints is read and dropped, so it never waits on a full pipe.
         output.fileHandleForReading.readabilityHandler = { handle in _ = handle.availableData }
     }
@@ -158,7 +161,10 @@ func entry(_ id: String, _ text: String, time: Double = 1791460800, updated: Dou
 }
 
 /// Waits until `condition` holds, asking every 50 ms; fails the test when it never does.
-func eventually(_ what: String, within seconds: Double = 15, file: StaticString = #filePath, line: UInt = #line, _ condition: () async throws -> Bool) async rethrows {
+func eventually(
+    _ what: String, within seconds: Double = 15, isolation: isolated (any Actor)? = #isolation, file: StaticString = #filePath, line: UInt = #line,
+    _ condition: () async throws -> Bool
+) async rethrows {
     let end = Date().addingTimeInterval(seconds)
     while Date() < end {
         if try await condition() { return }

@@ -62,6 +62,7 @@ final class SyncTests: XCTestCase {
         let info = try await HubAPI(address: hub.address).info()
         XCTAssertEqual(info.api, 1)
         XCTAssertTrue(info.id.hasPrefix("h_"))
+        XCTAssertNotNil(info.streamPort, "where the cameras of an app that is a device send their pictures")
 
         try await device.pair(with: hub)
         status = await device.engine.sync()
@@ -109,6 +110,48 @@ final class SyncTests: XCTestCase {
         XCTAssertEqual(status.state, .unpaired)
         let kept = try await device.store.count()
         XCTAssertEqual(kept, 3)
+    }
+
+    /// A video story: the video and its still as two files of one entry, the
+    /// video kept and sent from disk, and fetched whole on another device.
+    func testAStoryGoesToTheHubAndToAnotherDevice() async throws {
+        let hub = try hub(), phone = try device(), tablet = try device()
+        try await phone.pair(with: hub, name: "Phone")
+        try await tablet.pair(with: hub, name: "Tablet")
+
+        // A few megabytes that say they are an MP4 (the hub keeps bytes; it plays nothing).
+        var bytes = Data([0, 0, 0, 24]) + Data("ftypmp42".utf8) + Data([0, 0, 0, 1]) + Data("isommp41mp42".utf8)
+        bytes.append(Data((0 ..< 2_600_000).map { UInt8(truncatingIfNeeded: ($0 &* 2_654_435_761) >> 13) }))
+        try FileManager.default.createDirectory(at: phone.folder, withIntermediateDirectories: true)
+        let made = phone.folder.appendingPathComponent("story.mp4")
+        try bytes.write(to: made)
+        let still = try phone.files.add(jpeg(540, 960, red: 0.4), type: "image/jpeg", role: "poster", width: 540, height: 960)
+        let video = try phone.files.add(fileAt: made, type: "video/mp4", width: 1080, height: 1920, duration: 12.5, poster: still.hash)
+        XCTAssertEqual(video.role, "video")
+        XCTAssertEqual(video.size, bytes.count)
+        _ = try await phone.store.write(entry("a-story", "", blobs: [video, still]))
+
+        var status = await phone.engine.sync()
+        XCTAssertEqual(status.state, .idle, status.problem ?? "")
+        XCTAssertEqual(status.pending, 0)
+        let other = try await hub.otherClient()
+        let missing = try await other.api.missingBlobs([video.hash, still.hash])
+        XCTAssertEqual(missing, [])
+        let onHub = try await other.api.record(id: "a-story")
+        XCTAssertEqual(onHub.blobs, [video, still])                                   // the reference as written: role, size, duration, poster
+
+        // The other device has the entry with the feed, and the files when it asks.
+        status = await tablet.engine.sync()
+        XCTAssertEqual(status.state, .idle, status.problem ?? "")
+        let got = try await tablet.store.record(id: "a-story")
+        XCTAssertEqual(got?.blobs, [video, still])
+        XCTAssertNil(tablet.files.localURL(for: video))
+        let fetched = try await tablet.engine.file(for: video)
+        XCTAssertEqual(fetched.pathExtension, "mp4")
+        XCTAssertEqual(try SHA256Text.hex(ofFileAt: fetched), video.hash)
+        XCTAssertEqual(tablet.files.localURL(for: video), fetched)
+        let poster = try await tablet.engine.file(for: still)
+        XCTAssertEqual(try SHA256Text.hex(ofFileAt: poster), still.hash)
     }
 
     func testAFileGoesBothWays() async throws {

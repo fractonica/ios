@@ -1,13 +1,15 @@
 import Foundation
 import FractonicaKit
 
-/// What survives a relaunch: the mode and the focus level (UserDefaults).
+/// What survives a relaunch: the mode, the focus level and the cameras a
+/// story was last filmed with (UserDefaults).
 /// A launch that pins state (``LaunchArguments/pinsState``) gets an
 /// ``ephemeral`` store that reads the defaults and writes nothing.
 struct Preferences: Sendable {
     private let writes: Bool
     private static let modeKey = "mode"
     private static let focusKey = "focus"
+    private static let camerasKey = "storyCameras"
 
     /// Reads and writes the user's defaults.
     static let standard = Preferences(writes: true)
@@ -24,6 +26,17 @@ struct Preferences: Sendable {
               let level = Level(UserDefaults.standard.integer(forKey: Preferences.focusKey))
         else { return .helion }
         return AppModel.focusable(level)
+    }
+
+    /// The cameras a story was last filmed with; both until the user turns.
+    var storyCameras: StoryCameras {
+        guard writes else { return .both }
+        return UserDefaults.standard.string(forKey: Preferences.camerasKey).flatMap(StoryCameras.init(rawValue:)) ?? .both
+    }
+
+    func save(storyCameras: StoryCameras) {
+        guard writes else { return }
+        UserDefaults.standard.set(storyCameras.rawValue, forKey: Preferences.camerasKey)
     }
 
     func save(mode: DisplayMode) {

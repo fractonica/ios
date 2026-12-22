@@ -82,13 +82,13 @@ final class OctantAndGlobeTests: XCTestCase {
     }
 
     /// The picture is the core's raster painted: clear in the corners, the
-    /// Earth in the middle, at least four pixels a point; kept for a Flavon.
+    /// Earth in the middle, a pixel for each of the screen's; kept for a Flavon.
     func testPictures() throws {
         for picture in CentreEarth.allCases {
             let image = try XCTUnwrap(GlobeRenderer.image(clock, at: a, picture: picture, radius: 37,
                                                           pixelsPerPoint: 3, theme: .astrolabe))
             XCTAssertEqual(image.width, image.height)
-            XCTAssertEqual(image.width, Int((GlobeRenderer.box * 37 * GlobeRenderer.minimumPixelsPerPoint).rounded()))
+            XCTAssertEqual(image.width, Int((GlobeRenderer.box * 37 * 3).rounded()))
             let pixels = try rgba(image)
             XCTAssertEqual(pixels[0], 0, "a corner is clear")
             let middle = (image.height / 2) * image.width + image.width / 2
@@ -103,17 +103,68 @@ final class OctantAndGlobeTests: XCTestCase {
         XCTAssertFalse(one === next)
     }
 
-    /// Every surface ink has an opaque colour, empty space none; the shadow
-    /// darkens what it falls on.
+    /// The picture's edges are smooth: besides the two colours of the face
+    /// there are pixels between them.
+    func testSmoothEdges() throws {
+        let globe = Theme.astrolabe.globe
+        let image = try XCTUnwrap(GlobeRenderer.image(clock, at: a, picture: .leftHalf, radius: 93,
+                                                      pixelsPerPoint: 3, theme: .astrolabe))
+        let pixels = try rgba(image)
+        let faces = [globe.light, globe.dark].map { $0 << 8 | 0xFF }
+        XCTAssertGreaterThan(pixels.filter { $0 == faces[0] }.count, pixels.count / 10)
+        XCTAssertGreaterThan(pixels.filter { $0 == faces[1] }.count, pixels.count / 10)
+        // Across a coast on the middle row the light runs from one to the other over a pixel between.
+        let between = pixels.filter { pixel in
+            let red = pixel >> 24
+            return pixel & 0xFF == 0xFF && red > globe.dark >> 16 + 30 && red < globe.light >> 16 - 30
+        }
+        XCTAssertGreaterThan(between.count, image.width, "coasts and the terminator are smooth")
+    }
+
+    /// Where time runs, the next Flavon's picture is made before it is due,
+    /// once however often the screen is redrawn, and is the one then shown.
+    func testTheNextPictureIsMadeAhead() async throws {
+        // A moment no other test draws.
+        let b = Instant(unixSeconds: 1_791_547_200)!, flavon = try clock.cycle(.flavon, at: b)
+        let side = Int((GlobeRenderer.box * 41 * 3).rounded())
+        for _ in 0 ..< 3 {
+            _ = GlobeRenderer.image(clock, at: b, picture: .whole, radius: 41, pixelsPerPoint: 3, theme: .astrolabe, ahead: true)
+        }
+        let line = max(1, Int((Theme.astrolabe.line.engraving * CGFloat(side) / (GlobeRenderer.box * 41)).rounded()))
+        let next = GlobeCache.Key(instant: flavon.end, picture: .whole, side: side, line: line, theme: Theme.astrolabe.name)
+        var made: CGImage?
+        for _ in 0 ..< 100 where made == nil {
+            try await Task.sleep(for: .milliseconds(20))
+            made = GlobeCache.shared.image(for: next)
+        }
+        let ahead = try XCTUnwrap(made)
+        let shown = GlobeRenderer.image(clock, at: flavon.end, picture: .whole, radius: 41, pixelsPerPoint: 3, theme: .astrolabe)
+        XCTAssertTrue(shown === ahead)
+        XCTAssertFalse(GlobeCache.shared.awaits(next), "it is kept, so it is not made again")
+    }
+
+    /// Every surface ink has an opaque colour, empty space none. Night
+    /// inverts land and ocean instead of darkening them, and so does the
+    /// Moon's shadow: in part in the penumbra, wholly in the umbra.
     func testInkColours() {
         let table = GlobeRenderer.colours(Theme.astrolabe.globe)
         XCTAssertEqual(table.count, EarthInk.count)
         XCTAssertEqual(table[Int(EarthInk.space)], 0)
-        let sea = Int(EarthInk.earth), land = Int(EarthInk.earth | EarthInk.land)
-        XCTAssertEqual(table[sea], Theme.astrolabe.globe.sea << 8 | 0xFF)
-        XCTAssertEqual(table[land], Theme.astrolabe.globe.land << 8 | 0xFF)
-        let shaded = table[Int(EarthInk.earth | EarthInk.land | EarthInk.penumbra)]
-        XCTAssertLessThan(shaded >> 24, table[land] >> 24)
+        let light = Theme.astrolabe.globe.light << 8 | 0xFF, dark = Theme.astrolabe.globe.dark << 8 | 0xFF
+        func colour(_ flags: UInt8) -> UInt32 { table[Int(EarthInk.earth | flags)] }
+        XCTAssertEqual(colour(EarthInk.land), light, "land by day")
+        XCTAssertEqual(colour(0), dark, "the ocean by day")
+        XCTAssertEqual(colour(EarthInk.land | EarthInk.night), dark, "land by night")
+        XCTAssertEqual(colour(EarthInk.night), light, "the ocean by night")
+        XCTAssertEqual(colour(EarthInk.land | EarthInk.umbra), dark, "the umbra is a night")
+        XCTAssertEqual(colour(EarthInk.umbra), light)
+        // The penumbra goes part of the way, and land and ocean stay apart in it.
+        let land = colour(EarthInk.land | EarthInk.penumbra) >> 24, sea = colour(EarthInk.penumbra) >> 24
+        XCTAssertLessThan(land, light >> 24)
+        XCTAssertGreaterThan(sea, dark >> 24)
+        XCTAssertGreaterThan(land, sea + 0x30)
+        // Where it is night already the shadow changes nothing.
+        XCTAssertEqual(colour(EarthInk.night | EarthInk.penumbra), light)
         XCTAssertEqual(table[Int(EarthInk.limb)], Theme.astrolabe.globe.limb << 8 | 0xFF)
     }
 

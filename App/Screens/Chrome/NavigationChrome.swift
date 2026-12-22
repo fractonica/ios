@@ -1,16 +1,21 @@
 import SwiftUI
 
-/// The navigation every screen shares (DESIGN.md §8): the sigils, one per screen
-/// (bottom centre on the phone, the left rail on the desktop) and the mode
-/// toggle (top right on the phone, top of the rail on the desktop). Drawn
-/// with the instrument's own line: no bar, no background, no badge.
+/// The navigation every screen shares (DESIGN.md §8): the sigils of the tabs
+/// (NOW, JOURNAL, CLOCK, BOARDS while a hub lets the app see them, and the
+/// small SETTINGS: the bottom row on the phone, the left rail on the desktop), the mode toggle (top right on the phone,
+/// top of the rail on the desktop), and on each of CLOCK's five the small
+/// pentagon before the title that leads back to CLOCK's page. Drawn with
+/// the instrument's own line: no bar, no background, no badge.
 struct NavigationChrome: View {
     @Environment(AppModel.self) private var model
     @Environment(\.designSpace) private var space
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// How far a swipe back has moved the screen in front, view points: the
+    /// small pentagon belongs to its title and goes with it.
+    var travel: CGFloat = 0
 
     var body: some View {
-        let places = ChromePlaces(layout: space.layout)
+        let places = ChromePlaces(layout: space.layout, hasBoards: model.fleet.showsTab)
         let active = model.screen
         ZStack {
             MotionCanvas(value: model.mode == .earth ? 1.0 : 0.0) { ink, earth in
@@ -19,7 +24,7 @@ struct NavigationChrome: View {
             .animation(Motion.mode.animation(reduceMotion: reduceMotion), value: model.mode)
 
             ForEach(places.sigils, id: \.self) { screen in
-                Button { model.screen = screen } label: { Color.clear.contentShape(Rectangle()) }
+                Button { model.open(tab: screen) } label: { Color.clear.contentShape(Rectangle()) }
                     .buttonStyle(.plain)
                     .accessibilityLabel(screen.word.capitalized)
                     .accessibilityIdentifier("sigil.\(screen.rawValue)")
@@ -27,6 +32,22 @@ struct NavigationChrome: View {
                     // The Mac's hover hint (before `.designFrame`, like accessibility).
                     .help(screen.hint)
                     .designFrame(places.hitFrame(of: screen))
+            }
+            // On one of CLOCK's five: the pentagon before the title, back to the page.
+            if active.isOfPentagon {
+                MotionCanvas(value: 0) { ink, _ in
+                    ClockMark.draw(center: places.clockMark, lit: active, in: &ink)
+                }
+                .offset(x: travel)
+                .allowsHitTesting(false)
+                Button { model.screen = .clock } label: { Color.clear.contentShape(Rectangle()) }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Clock")
+                    .accessibilityValue(active.word.capitalized)
+                    .accessibilityHint("Shows the five screens of the clock")
+                    .accessibilityIdentifier("clock.back")
+                    .help(Screen.clock.hint)
+                    .designFrame(places.clockMarkFrame)
             }
             // The toggle says the mode it is in; pure and Earth are the only words.
             Button { model.toggleMode() } label: { Color.clear.contentShape(Rectangle()) }
@@ -51,6 +72,8 @@ struct NavigationChrome: View {
         if let rule = places.railRule {
             ink.line(from: rule.0, to: rule.1, palette.etch1, width: 1)
         }
+        let apart = places.tabRule
+        ink.line(from: apart.0, to: apart.1, palette.etch1, width: 1)
         Marks.modeSign(center: places.mode, earth: earth, in: &ink)
         // PURE fades out as EARTH fades in: same place, 200 ms.
         for (mode, opacity) in [(DisplayMode.pure, 1 - earth), (DisplayMode.earth, earth)] {
@@ -64,41 +87,37 @@ struct NavigationChrome: View {
 /// Where the chrome sits in each arrangement (design coordinates).
 struct ChromePlaces {
     let layout: LayoutClass
+    /// Whether BOARDS is among the tabs.
+    var hasBoards = false
 
-    /// The screens that have a sigil here: seven in the phone's row (HUB
-    /// opens from JOURNAL's head), all eight in the desktop's rail.
-    var sigils: [Screen] { Screen.sigils(in: layout) }
+    /// The screens that have a sigil: the tabs, in the row and in the rail
+    /// alike (the owner, 2026-12-21).
+    var sigils: [Screen] { Screen.tabs(boards: hasBoards) }
 
-    /// Whether a sigil is the lit one. A screen without a sigil of its own
-    /// (HUB on the phone) lights the one it is reached from, JOURNAL.
+    /// Whether a sigil is the lit one: it is the tab of the screen shown.
+    /// One of CLOCK's five lights CLOCK, HUB lights SETTINGS.
     func isLit(_ screen: Screen, on active: Screen) -> Bool {
-        screen == active || (screen == .journal && active == .hub && !sigils.contains(.hub))
+        screen == active.tab
     }
 
-    /// Centre of a screen's sigil: the row (phone) or the column (desktop) is
-    /// centred, 74 points apart in the rail as the design spaces its four. On
-    /// the phone the design's 70 holds up to five; six were 62 apart and
-    /// seven are 53, so that the names at the ends (`NOW`, `JOURNAL`) stay
-    /// clear of the edges and `SEQUENCE` clear of its neighbours. A screen
-    /// with no sigil here is placed on the one it is reached from.
+    /// Centre of the sigil of a screen's tab. The three the owner named
+    /// stand together, JOURNAL on the design's axis (196.5 on the phone,
+    /// the rail's middle on the desktop); the small one stands apart, at
+    /// the row's right end and at the rail's foot. With BOARDS the four
+    /// share the same part of the row, and stand about the rail's middle.
     func sigil(of screen: Screen) -> CGPoint {
-        let sigils = sigils
-        let middle = CGFloat(sigils.count - 1) / 2
-        let index = CGFloat(sigils.firstIndex(of: screen) ?? sigils.firstIndex(of: .journal) ?? 0) - middle
+        let tab = screen.tab
+        let index = CGFloat(sigils.firstIndex(of: tab) ?? 0)
         switch layout {
-        case .phone: return CGPoint(x: 196.5 + index * phoneSpacing, y: 784)
-        case .desktop: return CGPoint(x: 44, y: 400 + index * 74)
+        case .phone:
+            return tab == .settings ? CGPoint(x: 357, y: 784) : CGPoint(x: (hasBoards ? 46 : 112.5) + index * phoneSpacing, y: 784)
+        case .desktop:
+            return tab == .settings ? CGPoint(x: 44, y: 718) : CGPoint(x: 44, y: (hasBoards ? 289 : 326) + index * 74)
         }
     }
 
-    /// How far apart the phone's sigils are.
-    var phoneSpacing: CGFloat {
-        switch sigils.count {
-        case ...5: return 70
-        case 6: return 62
-        default: return 53
-        }
-    }
+    /// How far apart the phone's three, or four, are.
+    var phoneSpacing: CGFloat { hasBoards ? 77 : 84 }
 
     /// The sigil's name sits this far under its centre.
     var nameOffset: CGFloat { layout == .desktop ? 24 : 22 }
@@ -107,12 +126,40 @@ struct ChromePlaces {
         let center = sigil(of: screen)
         switch layout {
         case .phone:
-            // As wide as the spacing leaves (66 for five, 60 for six, 52 for
-            // seven): still 44 view points and more on an iPhone SE, drawn
-            // at 0.88.
-            let width = min(66, phoneSpacing - 1)
+            // The three have what their spacing leaves; the small one 60,
+            // to the design's right edge: 44 view points and more on an
+            // iPhone SE, drawn at 0.88.
+            let width: CGFloat = screen.tab == .settings ? 60 : phoneSpacing - 4
             return CGRect(x: center.x - width / 2, y: center.y - 22, width: width, height: 56)
         case .desktop: return CGRect(x: center.x - 38, y: center.y - 22, width: 76, height: 58)
+        }
+    }
+
+    /// The hairline that sets the small tab apart from the others.
+    var tabRule: (CGPoint, CGPoint) {
+        switch layout {
+        case .phone: return (CGPoint(x: 322, y: 772), CGPoint(x: 322, y: 800))
+        case .desktop: return (CGPoint(x: 30, y: 684), CGPoint(x: 58, y: 684))
+        }
+    }
+
+    /// Where the title of one of CLOCK's five begins: every one of them
+    /// writes it there (`titleX`, `titleY` of its own layout).
+    var title: CGPoint { layout == .desktop ? CGPoint(x: 132, y: 58) : CGPoint(x: 20, y: 85) }
+
+    /// Centre of the small pentagon before that title (the title itself
+    /// stands `ClockMark.titleShift` to the right).
+    var clockMark: CGPoint { CGPoint(x: title.x + 6.5, y: title.y - 3.2) }
+
+    /// What answers a press on it: the mark and the start of the title. 52
+    /// by 50 design points on the phone (44 view points and more on an
+    /// iPhone SE), from the design's left edge, ending above what lies
+    /// under the head (LENS's swipe area begins at 110); 80 by 76 on the
+    /// desktop, drawn at 0.58 on an upright iPad mini, clear of the rail.
+    var clockMarkFrame: CGRect {
+        switch layout {
+        case .phone: return CGRect(x: 0, y: 57, width: 52, height: 50)
+        case .desktop: return CGRect(x: 96, y: 18, width: 80, height: 76)
         }
     }
 

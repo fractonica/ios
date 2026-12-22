@@ -4,8 +4,9 @@ import SwiftUI
 /// line as everything else: ring-with-planet (NOW), rungs (LADDER), reticle
 /// (LENS), two half-arcs (WAVE), a ring of seven arcs (SEQUENCE: the seven
 /// ζ of a Nuclide, eleven names each), a small flower with its anchor's bead
-/// (NUCLIDE), a written leaf (JOURNAL), a hub with three spokes (HUB). No
-/// bar, no background, no badge.
+/// (NUCLIDE), a written leaf (JOURNAL), a hub with three spokes (HUB), a
+/// pentagon (CLOCK: the five it holds), a board with its pins (BOARDS), a
+/// small toothed wheel (SETTINGS, the small tab). No bar, no background, no badge.
 enum SigilRenderer {
     static func draw(_ screen: Screen, center: CGPoint, color: Color, in ink: inout Ink) {
         let width = ink.theme.line.sigil
@@ -68,7 +69,74 @@ enum SigilRenderer {
             }
         case .hub:
             HubMark.draw(center: center, radius: 7.5, color: color, in: &ink)
+        case .clock:
+            // A pentagon, a corner at the top, set a little low so that it
+            // sits level with the round sigils beside it.
+            ink.stroke(ClockMark.outline(center: CGPoint(x: x, y: y + 0.7), radius: 8.2), color, width: width)
+        case .alarms:
+            NodeMark.draw(center: center, radius: 7.5, color: color, in: &ink)
+        case .device:
+            PhoneMark.draw(center: center, radius: 7.5, color: color, in: &ink)
+        case .boards, .board, .instrument:
+            BoardMark.draw(center: center, radius: 7.5, color: color, in: &ink)
+        case .settings:
+            // A toothed wheel, smaller than the others: the small tab.
+            ink.circle(center, radius: 2.6, stroke: color, width: width)
+            for tooth in 0 ..< 8 {
+                let angle = CGFloat(tooth) * .pi / 4
+                ink.line(from: center.polar(4.4, angle), to: center.polar(6, angle), color, width: width)
+            }
         }
+    }
+}
+
+/// The mark of the alarms: a Helion's wave over its zero line, with a bead
+/// at each of the two nodes that ring: its start, where the wave rises
+/// through zero, and its Node, where it falls through it.
+enum NodeMark {
+    static func draw(center: CGPoint, radius: CGFloat, color: Color, in ink: inout Ink) {
+        let width = ink.theme.line.sigil
+        let wave = CGMutablePath()
+        let steps = 24
+        for step in 0 ... steps {
+            let along = CGFloat(step) / CGFloat(steps)
+            let point = CGPoint(x: center.x - radius + along * 2 * radius, y: center.y - sin(along * 2 * .pi) * radius * 0.62)
+            if step == 0 { wave.move(to: point) } else { wave.addLine(to: point) }
+        }
+        ink.stroke(wave, color, width: width)
+        ink.circle(CGPoint(x: center.x - radius, y: center.y), radius: radius * 0.2, fill: color)
+        ink.circle(center, radius: radius * 0.2, fill: color)
+    }
+}
+
+/// The mark of the device: a phone on its foot, with the eye of its camera.
+enum PhoneMark {
+    static func draw(center: CGPoint, radius: CGFloat, color: Color, in ink: inout Ink) {
+        let half = radius * 0.55
+        let body = CGPath(
+            roundedRect: CGRect(x: center.x - half, y: center.y - radius, width: 2 * half, height: 2 * radius),
+            cornerWidth: radius * 0.28, cornerHeight: radius * 0.28, transform: nil)
+        ink.stroke(body, color, width: ink.theme.line.sigil)
+        ink.circle(CGPoint(x: center.x, y: center.y - radius * 0.55), radius: radius * 0.2, fill: color)
+    }
+}
+
+/// The mark of the boards: a small board with three pins on either side and
+/// a bead on it, its light.
+enum BoardMark {
+    static func draw(center: CGPoint, radius: CGFloat, color: Color, in ink: inout Ink) {
+        let width = ink.theme.line.sigil, half = radius * 0.6
+        let body = CGPath(
+            roundedRect: CGRect(x: center.x - half, y: center.y - radius, width: 2 * half, height: 2 * radius),
+            cornerWidth: radius * 0.2, cornerHeight: radius * 0.2, transform: nil)
+        ink.stroke(body, color, width: width)
+        for side in [-1.0, 1] {
+            for pin in -1 ... 1 {
+                let y = center.y + CGFloat(pin) * radius * 0.55
+                ink.line(from: CGPoint(x: center.x + side * half, y: y), to: CGPoint(x: center.x + side * radius, y: y), color, width: width)
+            }
+        }
+        ink.circle(CGPoint(x: center.x, y: center.y - radius * 0.4), radius: radius * 0.2, fill: color)
     }
 }
 

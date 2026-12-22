@@ -1,5 +1,6 @@
 import Foundation
 import CoreGraphics
+import os
 import FractonicaKit
 
 /// The Earth seen from the Moon (SPEC §19) as NOW shows it at the
@@ -9,12 +10,15 @@ import FractonicaKit
 /// this file only paints the inks in the theme's ``Globe`` colours and
 /// places the image.
 ///
-/// The raster is made at ``minimumPixelsPerPoint`` or the screen's density,
-/// whichever is more, and drawn smaller, so that the disc's edge is smooth
-/// (the core's inks have none). It is drawn at the start of the running
-/// Flavon (about 20 s, in which the Earth turns a sixth of a pixel at the
-/// centre of the phone's disc) and kept: a new picture is made when the
-/// Flavon, the view, the size or the theme changes, not at every redraw.
+/// The core's inks have hard edges, so the raster is made at ``samples``
+/// pixels for each of the picture's and averaged: black against white, a
+/// coast or a terminator would show its steps. It is made in bands, side by
+/// side on the processor's cores (the core draws any band by itself). It is
+/// drawn at the start of the running Flavon (about 20 s, in which the Earth
+/// turns a sixth of a pixel at the centre of the phone's disc) and kept: a
+/// new picture is made when the Flavon, the view, the size or the theme
+/// changes, not at every redraw. While time runs, the next Flavon's is made
+/// in the background beforehand, so that no frame waits for it.
 enum GlobeRenderer {
     /// What the face shows: land, night and the Moon's shadow, and the limb
     /// (as the DIARY's Earths). No axis: the mirror pair's discs come without
@@ -25,29 +29,45 @@ enum GlobeRenderer {
     /// the mirror pair in a box 2.24 radii wide (`frc_raster_mirror`), and
     /// the whole Earth is given the same box.
     static let box: CGFloat = 2.24
-    /// Raster pixels per design point, at least.
-    static let minimumPixelsPerPoint: CGFloat = 4
-    /// The largest raster side, in pixels (about 9 ms of the core's work).
-    static let maximumSide = 640
+    /// The picture's pixels per design point, at least.
+    static let minimumPixelsPerPoint: CGFloat = 2
+    /// The largest side of a picture, in pixels.
+    static let maximumSide = 960
+    /// Raster pixels for each pixel of the picture, along a side.
+    static let samples = 2
+    /// Bands the raster is made in.
+    private static let bands = 12
 
     /// The picture of `picture` at `instant` for a disc of `radius` design
     /// points; `nil` where the core has no view (outside 1000 ... 3000).
+    /// - Parameter ahead: whether to make the next Flavon's picture too, in
+    ///   the background: where time runs.
     static func image(
         _ clock: Catalogue, at instant: Instant, picture: CentreEarth, radius: CGFloat,
-        pixelsPerPoint: CGFloat, theme: Theme
+        pixelsPerPoint: CGFloat, theme: Theme, ahead: Bool = false
     ) -> CGImage? {
         let density = max(pixelsPerPoint, minimumPixelsPerPoint)
         let side = min(max(Int((box * radius * density).rounded()), 16), maximumSide)
         let line = max(1, Int((theme.line.engraving * CGFloat(side) / (box * radius)).rounded()))
         // The running Flavon's start: one picture per Flavon.
-        let seen = (try? clock.cycle(.flavon, at: instant).start) ?? instant
-        let key = GlobeCache.Key(instant: seen, picture: picture, side: side, line: line, theme: theme.name)
+        let flavon = try? clock.cycle(.flavon, at: instant)
+        let key = GlobeCache.Key(instant: flavon?.start ?? instant, picture: picture, side: side, line: line, theme: theme.name)
+        let globe = theme.globe
+        if ahead, let end = flavon?.end {
+            let next = GlobeCache.Key(instant: end, picture: picture, side: side, line: line, theme: theme.name)
+            if GlobeCache.shared.awaits(next) {
+                Task.detached(priority: .utility) { GlobeCache.shared.keep(make(next, globe: globe), for: next) }
+            }
+        }
         if let kept = GlobeCache.shared.image(for: key) { return kept }
-        guard let inks = try? raster(at: seen, picture: picture, side: side, line: line),
-              let image = paint(inks, side: side, globe: theme.globe)
-        else { return nil }
+        let image = make(key, globe: globe)
         GlobeCache.shared.keep(image, for: key)
         return image
+    }
+
+    private static func make(_ key: GlobeCache.Key, globe: Globe) -> CGImage? {
+        guard let view = try? MoonView(at: key.instant) else { return nil }
+        return paint(view, picture: key.picture, side: key.side, line: key.line, globe: globe)
     }
 
     /// Draws the picture with its disc of `radius` centred on `center`.
@@ -59,41 +79,47 @@ enum GlobeRenderer {
 
     // MARK: The core's raster
 
-    /// `side` × `side` inks: the whole Earth, or the upper (left half) or
-    /// lower (right half) disc of the mirror pair, which the core lays in
-    /// the two square halves of a picture twice as tall when the radius is
-    /// the width over 2.24.
-    private static func raster(at instant: Instant, picture: CentreEarth, side: Int, line: Int) throws -> [UInt8] {
-        let view = try MoonView(at: instant)
+    /// Rows `rows` of the raster `side` × `side` inks: the whole Earth, or
+    /// the upper (left half) or lower (right half) disc of the mirror pair,
+    /// which the core lays in the two square halves of a picture twice as
+    /// tall when the radius is the width over 2.24.
+    private static func raster(_ view: MoonView, picture: CentreEarth, side: Int, rows: Range<Int>, line: Int) throws -> [UInt8] {
         let style = EarthStyle(draw: face, mirror: .view, radius: Float(side) / Float(box), line: line)
         switch picture {
         case .whole:
-            return try view.rasterEarth(width: side, height: side, style: style)
+            return try view.rasterEarth(width: side, height: side, rows: rows, style: style)
         case .leftHalf, .rightHalf:
-            let rows = picture == .leftHalf ? 0 ..< side : side ..< 2 * side
-            return try view.rasterMirror(width: side, height: 2 * side, rows: rows, style: style)
+            let first = picture == .leftHalf ? 0 : side
+            return try view.rasterMirror(width: side, height: 2 * side, rows: first + rows.lowerBound ..< first + rows.upperBound, style: style)
         }
     }
 
     // MARK: Painting
 
-    /// The inks in the globe's colours, premultiplied RGBA; empty space clear.
-    private static func paint(_ inks: [UInt8], side: Int, globe: Globe) -> CGImage? {
-        let table = colours(globe)
-        var bytes = [UInt8](repeating: 0, count: inks.count * 4)
-        bytes.withUnsafeMutableBufferPointer { out in
-            table.withUnsafeBufferPointer { table in
-                for (index, ink) in inks.enumerated() {
-                    let colour = table[Int(ink) & (EarthInk.count - 1)]
-                    out[4 * index] = UInt8(truncatingIfNeeded: colour >> 24)
-                    out[4 * index + 1] = UInt8(truncatingIfNeeded: colour >> 16)
-                    out[4 * index + 2] = UInt8(truncatingIfNeeded: colour >> 8)
-                    out[4 * index + 3] = UInt8(truncatingIfNeeded: colour)
-                }
+    /// Where the bands are painted, each its own rows and no other's.
+    private struct Canvas: @unchecked Sendable {
+        let bytes: UnsafeMutablePointer<UInt8>
+    }
+
+    /// The picture, premultiplied RGBA: each pixel the mean of its samples'
+    /// colours, empty space clear.
+    private static func paint(_ view: MoonView, picture: CentreEarth, side: Int, line: Int, globe: Globe) -> CGImage? {
+        let table = colours(globe), fine = side * samples
+        let count = min(bands, side)
+        var data = Data(count: 4 * side * side)
+        let made = data.withUnsafeMutableBytes { raw -> Bool in
+            guard let base = raw.bindMemory(to: UInt8.self).baseAddress else { return false }
+            let canvas = Canvas(bytes: base), failed = OSAllocatedUnfairLock(initialState: false)
+            DispatchQueue.concurrentPerform(iterations: count) { band in
+                let rows = band * side / count ..< (band + 1) * side / count
+                guard let inks = try? raster(view, picture: picture, side: fine,
+                                             rows: rows.lowerBound * samples ..< rows.upperBound * samples, line: line * samples)
+                else { return failed.withLock { $0 = true } }
+                average(inks, fine: fine, table: table, into: canvas.bytes + 4 * side * rows.lowerBound, side: side, rows: rows.count)
             }
+            return !failed.withLock { $0 }
         }
-        guard let provider = CGDataProvider(data: Data(bytes) as CFData),
-              let space = CGColorSpace(name: CGColorSpace.sRGB)
+        guard made, let provider = CGDataProvider(data: data as CFData), let space = CGColorSpace(name: CGColorSpace.sRGB)
         else { return nil }
         return CGImage(
             width: side, height: side, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: 4 * side,
@@ -102,19 +128,51 @@ enum GlobeRenderer {
         )
     }
 
-    /// The colour of every ink as `0xRRGGBBAA`: the surface by its flags
-    /// (land or ocean, day or night, then the Moon's shadow laid over it),
-    /// the marks by what they are, empty space clear.
+    /// One band's inks as `rows` rows of the picture.
+    private static func average(_ inks: [UInt8], fine: Int, table: [UInt32], into out: UnsafeMutablePointer<UInt8>, side: Int, rows: Int) {
+        inks.withUnsafeBufferPointer { inks in
+            table.withUnsafeBufferPointer { table in
+                let whole = UInt32(samples * samples), mask = EarthInk.count - 1
+                for row in 0 ..< rows {
+                    for column in 0 ..< side {
+                        // Two channels at a time, 16 bits each: the sums of a few bytes fit.
+                        var high: UInt32 = 0, low: UInt32 = 0
+                        for y in 0 ..< samples {
+                            let start = (row * samples + y) * fine + column * samples
+                            for x in 0 ..< samples {
+                                let colour = table[Int(inks[start + x]) & mask]
+                                high &+= (colour >> 8) & 0x00FF_00FF
+                                low &+= colour & 0x00FF_00FF
+                            }
+                        }
+                        let pixel = out + 4 * (row * side + column)
+                        pixel[0] = UInt8(truncatingIfNeeded: (high >> 16) / whole)
+                        pixel[1] = UInt8(truncatingIfNeeded: (low >> 16) / whole)
+                        pixel[2] = UInt8(truncatingIfNeeded: (high & 0xFFFF) / whole)
+                        pixel[3] = UInt8(truncatingIfNeeded: (low & 0xFFFF) / whole)
+                    }
+                }
+            }
+        }
+    }
+
+    /// The colour of every ink as `0xRRGGBBAA`: the surface by its flags,
+    /// the marks by what they are, empty space clear. Land is light by day
+    /// and dark by night, the ocean the other way round; the Moon's shadow
+    /// takes the face towards those inverted colours (``Globe``).
     static func colours(_ globe: Globe) -> [UInt32] {
         var table = [UInt32](repeating: 0, count: EarthInk.count)
         for ink in 1 ..< Int(EarthInk.firstMark) where UInt8(ink) & EarthInk.earth != 0 {
             let flags = UInt8(ink)
             let land = flags & EarthInk.land != 0, night = flags & EarthInk.night != 0
-            var colour = land ? (night ? globe.nightLand : globe.land) : (night ? globe.nightSea : globe.sea)
-            if flags & EarthInk.umbra != 0 {
-                colour = mix(colour, globe.shade, globe.umbra)
-            } else if flags & EarthInk.penumbra != 0 {
-                colour = mix(colour, globe.shade, globe.penumbra)
+            // Night inverts the two, so land by night is as the ocean by day.
+            var colour = land != night ? globe.light : globe.dark
+            let inverted = land != night ? globe.dark : globe.light
+            // The shadow falls on the day side; where it is night already it changes nothing.
+            if !night, flags & EarthInk.umbra != 0 {
+                colour = mix(colour, inverted, globe.umbra)
+            } else if !night, flags & EarthInk.penumbra != 0 {
+                colour = mix(colour, inverted, globe.penumbra)
             }
             table[ink] = colour << 8 | 0xFF
         }
@@ -149,10 +207,12 @@ final class GlobeCache: @unchecked Sendable {
     }
 
     static let shared = GlobeCache()
-    /// The three views of one Flavon, and one more.
-    private let capacity = 4
+    /// The three views of one Flavon and of the next.
+    private let capacity = 6
     private let lock = NSLock()
     private var images: [(key: Key, image: CGImage)] = []
+    /// What is being made in the background.
+    private var coming: Set<Key> = []
 
     func image(for key: Key) -> CGImage? {
         lock.lock()
@@ -160,9 +220,21 @@ final class GlobeCache: @unchecked Sendable {
         return images.first { $0.key == key }?.image
     }
 
-    func keep(_ image: CGImage, for key: Key) {
+    /// Whether `key` is to be made: neither kept nor being made. Answered
+    /// yes once; ``keep(_:for:)`` ends the wait.
+    func awaits(_ key: Key) -> Bool {
         lock.lock()
         defer { lock.unlock() }
+        guard !images.contains(where: { $0.key == key }) else { return false }
+        return coming.insert(key).inserted
+    }
+
+    /// Keeps a picture; none, where the core has no view.
+    func keep(_ image: CGImage?, for key: Key) {
+        lock.lock()
+        defer { lock.unlock() }
+        coming.remove(key)
+        guard let image else { return }
         images.removeAll { $0.key == key }
         images.append((key, image))
         if images.count > capacity { images.removeFirst(images.count - capacity) }

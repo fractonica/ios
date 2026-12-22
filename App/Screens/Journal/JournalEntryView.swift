@@ -51,9 +51,37 @@ struct JournalEntryView: View {
                             .textSelection(.enabled)
                             .accessibilityIdentifier("entry.text")
                     }
-                    ForEach(Array(reading.blobs.enumerated()), id: \.offset) { _, blob in
-                        BlobTile(blob: blob, large: true, scribe: scribe)
-                            .aspectRatio(BlobTile.shape(blob), contentMode: .fit)
+                    ForEach(Array(reading.blobs.shown.enumerated()), id: \.offset) { _, file in
+                        VStack(alignment: .leading, spacing: scribe.length(5)) {
+                            if file.isVideo {
+                                // A story plays over the whole screen.
+                                StoryTile(
+                                    story: WatchedStory(
+                                        blob: file.blob, poster: file.poster, emoji: reading.emoji, title: reading.title, caption: file.caption),
+                                    scribe: scribe)
+                                    .aspectRatio(BlobTile.shape(file.blob), contentMode: .fit)
+                                    .frame(maxHeight: scribe.length(520))
+                            } else if file.isVoice {
+                                VoicePlayer(blob: file.blob, scribe: scribe)
+                            } else {
+                                BlobTile(blob: file.blob, large: true, scribe: scribe)
+                                    .aspectRatio(BlobTile.shape(file.blob), contentMode: .fit)
+                            }
+                            // Which camera's it is, where the entry says so.
+                            if let caption = file.caption {
+                                scribe.engraved(caption, 6.5, palette.etch3)
+                                    .accessibilityIdentifier("entry.caption")
+                            }
+                        }
+                    }
+                    if let transcript = reading.transcript {
+                        // What was said in the voice, as a client wrote it down.
+                        Text(transcript)
+                            .font(scribe.font(12.5))
+                            .foregroundStyle(palette.listText)
+                            .lineSpacing(scribe.length(3))
+                            .textSelection(.enabled)
+                            .accessibilityIdentifier("entry.transcript")
                     }
                     HStack(spacing: scribe.length(10)) {
                         EngravedButton(title: "Edit", scribe: scribe, identifier: "entry.edit", action: edit)

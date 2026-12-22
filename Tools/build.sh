@@ -11,7 +11,7 @@
 #
 # The script prints xcodebuild's warnings and errors and fails on either an
 # error or a warning in our own Swift code (App/, AppTests/, FractonicaKit/,
-# FractonicaLink/).
+# FractonicaLink/, FractonicaDevice/).
 set -eu
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -35,7 +35,7 @@ build() {
         exit 1
     fi
     # Warnings in our own sources fail the build; the C core's are its own business.
-    if grep -E "warning:" "$log" | grep -E "/ios/(App|AppTests|FractonicaKit|FractonicaLink)/" | sort -u | grep . ; then
+    if grep -E "warning:" "$log" | grep -E "/ios/(App|AppTests|FractonicaKit|FractonicaLink|FractonicaDevice)/" | sort -u | grep . ; then
         echo "== $label: warnings in our own code (full log: $log)"
         exit 1
     fi

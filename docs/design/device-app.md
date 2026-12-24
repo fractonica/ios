@@ -167,8 +167,8 @@ app's own node that asks a switched-on sensor for a value a second, so it does t
 - DEVICE on the iPhone 16 Pro and the iPad (A16) simulators, its UI tests on both; the other UI tests on the iPhone, before §8. The big app's 188 pictures are byte for byte those from before this stage.
 
 **On a phone, the same day:** the app ended a second after the barometer was switched on, and at every start after it. The barometer calls on a queue of its own, and our block for it was taken for
-the main thread's. Mended (`AirSensor`), with a test that plays the barometer (`Tools/test-phone.sh`); the built app was searched for more of the kind, and there is none. The mended app has not
-been on a phone yet.
+the main thread's. Mended (`AirSensor`), with a test that plays the barometer (`Tools/test-phone.sh`); the built app was searched for more of the kind, and there is none. The mended app
+runs on the same phone since that evening: the air pressure reaches the hub, and was watched there for a minute.
 
 **Not tried** before that: `PhoneSensors.swift` and the light's reading of the camera are compiled for iOS 15 and later, and no more. So these are open: the signs of roll, pitch
 and the axes as a real phone gives them; how near the light comes to the truth; iOS's questions for "Motion & Fitness" and the place; how warm a phone gets with `light` on; the place

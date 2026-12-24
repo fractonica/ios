@@ -171,14 +171,28 @@ final class HubsOwnPageTests: XCTestCase {
         let knows = try await view?.evaluateJavaScript("typeof fractonicaScreen.recording") as? String
         try XCTSkipIf(knows != "function", "the page that is built in the devices checkout is from before `recording`: build it anew")
         let id = try await ask(["title": "Say it", "parts": [["audio": "said", "ask": "Say something"]]])
+        let voice = try XCTUnwrap(screen.voice.recorder as? MadeVoice)
+        voice.isAsking = true
         await press("Record")
+        // Longer than the page waits for an app from before that word.
+        try await Task.sleep(for: .milliseconds(700))
+        var said = await words().lowercased()
+        XCTAssertFalse(said.contains("listening"), "it counts while the person is asked: \(said)")
+        voice.isAsking = false
+        await eventually("it counts") { await words().lowercased().contains("listening") }
         try await Task.sleep(for: .milliseconds(900))
-        screen.voice.recorder.onTaken?()
+        said = await words().lowercased()
+        XCTAssertTrue(said.contains("listening"), said)
+        voice.onTaken?()
         await eventually("without a press") { await isRecorded() }
         try await Task.sleep(for: .milliseconds(500))
         await press("Done")
         let answer = try await hub.op("widget_wait", ["widget_id": id, "wait_s": 15])
         XCTAssertEqual(answer["state"]?.string, "answered", "\(answer.text)")
+        let file = answer["answers"]?["said"], one = file?.array?.first ?? file
+        let path = try XCTUnwrap(one?["file"]?.string ?? one?.string, "\(answer.text)")
+        let sound = try AVAudioFile(forReading: URL(fileURLWithPath: path))
+        XCTAssertEqual(Double(sound.length) / sound.fileFormat.sampleRate, 1, accuracy: 0.4, "from the yes to the call, without the time they were asked")
     }
 
     /// The page's process ends: it is loaded anew, and has again what it had.

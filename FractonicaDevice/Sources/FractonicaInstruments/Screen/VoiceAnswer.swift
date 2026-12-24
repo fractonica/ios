@@ -5,8 +5,6 @@ import FractonicaEarlier
 /// over `http` (docs/design/screen-s1.md, S9 and S10). One at a time.
 @MainActor
 final class VoiceAnswer {
-    /// How long one may be, in seconds.
-    static let longest = 600.0
     /// What speech needs, and small enough for a page: ten minutes are under 5 MB.
     static let settings: [String: Any] = [
         AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: 44_100, AVNumberOfChannelsKey: 1, AVEncoderBitRateKey: 64_000,
@@ -21,10 +19,12 @@ final class VoiceAnswer {
     var onEnd: ((String) -> Void)?
 
     let recorder: any VoiceRecorder
+    /// How long one may be, in seconds.
+    private let longest: Double
     private var limit: Task<Void, Never>?
 
-    init(_ recorder: any VoiceRecorder) {
-        self.recorder = recorder
+    init(_ recorder: any VoiceRecorder, longest: Double) {
+        (self.recorder, self.longest) = (recorder, longest)
         recorder.onTaken = { [weak self] in self?.end() }
     }
 
@@ -48,8 +48,8 @@ final class VoiceAnswer {
             self.id = nil
             return false
         }
-        limit = Task { [weak self] in
-            try? await Task.pause(seconds: VoiceAnswer.longest)
+        limit = Task { [weak self, longest] in
+            try? await Task.pause(seconds: longest)
             if !Task.isCancelled { self?.end() }
         }
         return true
@@ -110,9 +110,15 @@ protocol VoiceRecorder: AnyObject {
 @MainActor
 final class MadeVoice: VoiceRecorder {
     var onTaken: (() -> Void)?
+    /// For the tests: the person is still asked, and what they say.
+    var isAsking = false
+    var allows = true
     private var began: Tick?
 
-    func mayRecord() async -> Bool { true }
+    func mayRecord() async -> Bool {
+        while isAsking { try? await Task.pause(seconds: 0.02) }
+        return allows
+    }
 
     func begin() async -> Bool {
         began = .now

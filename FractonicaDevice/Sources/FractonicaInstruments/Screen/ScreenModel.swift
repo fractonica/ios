@@ -54,6 +54,8 @@ public final class ScreenModel: Telling {
         /// The first wait after a page that did not come. It doubles, up to `most`.
         var again = 1.0
         var most = 30.0
+        /// How long a spoken answer may be: ten minutes.
+        var voice = 600.0
     }
 
     private let live: LiveModel
@@ -108,7 +110,7 @@ public final class ScreenModel: Telling {
         address: @escaping () async throws -> URL?
     ) {
         (self.place, self.live, self.page, self.light, self.pace, self.address) = (place, live, page, light, pace, address)
-        self.voice = VoiceAnswer(voice ?? NoVoice())
+        self.voice = VoiceAnswer(voice ?? NoVoice(), longest: pace.voice)
         isUp = place == .isTheApp
         page.onEvent = { [weak self] in self?.took($0) }
         self.voice.onEnd = { [weak page] in page?.tell(.over, of: $0) }

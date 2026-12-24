@@ -1081,7 +1081,7 @@ AppModel ──instant, focus, mode──▶ Reading (kit calls) ──▶ Rende
 By running (the phone's screen for the hub: SCREEN-1 stage 2,
 `docs/design/screen-s1.md` §6, 2026-12-24):
 
-- `Tools/build.sh`: all four builds, no warnings in our code. App tests 359
+- `Tools/build.sh`: all four builds, no warnings in our code. App tests 360
   (six of them need the hub's page as built from its sources of that day, and
   ran on a hub from a copy of `devices`), `FractonicaLink` 72,
   `FractonicaDevice` 22. The UI tests on the
@@ -1092,7 +1092,8 @@ By running (the phone's screen for the hub: SCREEN-1 stage 2,
   a recording, the pickers, and "in use" while an entry was being written.
 - The owner ran it on an iPhone with the lab hub: it works, but the app ended
   a second after the switch of the barometer went on. Mended, and seen to fail
-  without the mending in `Tools/test-phone.sh`; not yet run on a phone again.
+  without the mending in `Tools/test-phone.sh`. On the same phone it runs since:
+  its values reach the hub.
 - **Not checked there one by one:** the brightness, the screen kept awake, a
   real voice, a photo taken for an answer. The small app's pages were not
   looked at in a simulator.

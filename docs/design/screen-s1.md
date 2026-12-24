@@ -105,7 +105,7 @@ On private hubs only, with made-up sound and pictures and no real camera or micr
 - **In the running big app**, iPhone 16 Pro and iPad (A16) simulators, driven by a private hub's own commands: paired by typing, the screen switched on; the clock did not come up; a text came over NOW and went after its six seconds;
   a picture, a film; a form with a choice, words typed on the keyboard, a recording (a tone) and the system's pickers for photos and files, opened and cancelled; answered at the hub; "in use on the device itself" while the
   composer was open.
-- **All of it:** `Tools/build.sh` (four builds, no warnings in our code), app tests 359, FractonicaLink 72, FractonicaDevice 22; the UI tests on the iPhone 16 Pro (all), and those of DEVICE and SCREEN on the iPad (A16).
+- **All of it:** `Tools/build.sh` (four builds, no warnings in our code), app tests 360, FractonicaLink 72, FractonicaDevice 22; the UI tests on the iPhone 16 Pro (all), and those of DEVICE and SCREEN on the iPad (A16).
   The big app's 188 pictures are byte for byte those from before. (DEVICE is drawn there as a Mac's, which has no screen to lend.)
 
 ### 6.3 Not checked

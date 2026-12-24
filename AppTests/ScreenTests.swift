@@ -69,7 +69,7 @@ final class ScreenTests: XCTestCase {
     private var reach: Result<URL?, HubError> = .success(URL(string: "http://hub.test:7424/device#screen=fs_1"))
     private var asksOfHub = 0
 
-    private func make(_ place: ScreenModel.Place = .comesOver, isOn: Bool = true, hasHub: Bool = true) async {
+    private func make(_ place: ScreenModel.Place = .comesOver, isOn: Bool = true, hasHub: Bool = true, longest: Double = 600) async {
         page = FakePage()
         voice = MadeVoice()
         live = LiveModel(
@@ -78,7 +78,7 @@ final class ScreenTests: XCTestCase {
         let light = ScreenLight(read: { self.glass }, write: { self.glass = $0 })
         screen = ScreenModel(
             place: place, live: live, page: page, voice: voice, light: light,
-            pace: .init(answer: 0.4, leave: 0.15, close: 0.3, fade: 0.05, again: 0.1, most: 0.4)
+            pace: .init(answer: 0.4, leave: 0.15, close: 0.3, fade: 0.05, again: 0.1, most: 0.4, voice: longest)
         ) {
             self.asksOfHub += 1
             return try self.reach.get()
@@ -420,6 +420,35 @@ final class ScreenTests: XCTestCase {
         screen.lookAway()
         page.says(.voice("e", .start))
         await eventually("nothing is recorded") { self.page.voices["e"] == .some(.none) }
+    }
+
+    /// The page counts from the moment it records, not from the press.
+    func testItSaysHowARecordingStands() async throws {
+        await make(.isTheApp, longest: 0.3)
+        await eventually("it is there") { self.screen.isThere }
+        voice.isAsking = true
+        page.says(.voice("a", .start))
+        try await Task.sleep(for: .milliseconds(200))
+        XCTAssertEqual(page.states, ["a wait"], "the person is still asked")
+        voice.isAsking = false
+        await eventually("they said yes") { self.page.states == ["a wait", "a runs"] }
+        await eventually("its longest time is up") { self.page.states == ["a wait", "a runs", "a over"] }
+        XCTAssertNil(page.voices["a"], "nothing is handed over before it is asked for")
+        page.says(.voice("a", .stop))
+        await eventually("it was kept") { (self.page.voices["a"] ?? nil) != nil }
+        // The person says no.
+        voice.allows = false
+        page.says(.voice("b", .start))
+        await eventually("there is none") { self.page.voices["b"] == .some(.none) }
+        XCTAssertEqual(page.states.last, "b wait", "it never ran")
+        // The question goes while they are asked.
+        (voice.allows, voice.isAsking) = (true, true)
+        page.says(.voice("c", .start))
+        try await Task.sleep(for: .milliseconds(50))
+        page.says(.voice("c", .drop))
+        voice.isAsking = false
+        try await Task.sleep(for: .milliseconds(150))
+        XCTAssertEqual(page.states.last, "c wait", "nor did this one")
     }
 
     func testWhatThePageSaysIsReadCarefully() {

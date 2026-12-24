@@ -1,6 +1,6 @@
 # ANDROID-1: the two apps on Android
 
-> **Status (2026-12-25): built on the branch `android`; every part stands and is tested on an emulator. No real phone has run either app.** The owner's words: "Lets build android app that has same functionality as ios app
+> **Status (2026-12-25): built on the branch `android`; every part stands and is tested on an emulator, and the owner has tested it on a real Android phone.** The owner's words: "Lets build android app that has same functionality as ios app
 > (both device and with journal capabilities) do it in seaprate branch". §5 says what was tried and where, §6 what was not.
 > *Inferred* marks what was neither read in the code nor tried.
 
@@ -84,9 +84,10 @@ lock held on when the system refused the ringing service; letter spacing, which 
 
 ## 6. What was not
 
-- **A real phone.** So: real cameras (two at once, the 0.5× lens), microphone, sound, vibration, flashlight, the sensors' signs beside an iPhone's, warmth, speed,
-  the feel of the gestures, the encoders of real phones.
-- Android 8 to 15. The branches for them are written from the documentation; only Android 16 ran.
+- **On a real phone, part by part.** The owner has tested it on one (2026-12-25); the phone and what was tried are not written down. So these are not known to
+  be checked: real cameras (two at once, the 0.5× lens), microphone, sound, vibration, flashlight, the sensors' signs beside an iPhone's, warmth, speed, the feel
+  of the gestures, the encoders of real phones.
+- Android 8 to 15, unless the owner's phone has one of them. The branches for them are written from the documentation; the emulator ran only Android 16.
 - A reboot and a change of clock or zone with alarms set; a node ringing at its own time after hours of sleep, and how a maker's battery saver treats it.
 - The hub's https with an installed certificate; TalkBack; a hardware keyboard on a tablet; a phone call during a film.
 - The iPhone's code has two slips that were carried over, not mended: in the catalogue's last, shortened Nuclide (year 2857) NUCLIDE lights only the first

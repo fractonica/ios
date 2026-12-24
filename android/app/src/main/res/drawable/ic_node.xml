@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The mark of the alarms (NodeMark) beside a notification: a Helion's wave with a bead at each of the two nodes that ring. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path
+        android:pathData="M3,12C4.47,9.14 5.87,6.42 7.5,6.42S10.53,9.14 12,12S14.87,17.58 16.5,17.58S19.53,14.86 21,12"
+        android:strokeColor="#FFFFFFFF" android:strokeWidth="1.6" android:strokeLineCap="round" />
+    <path android:pathData="M0.9,12a2.1,2.1 0,1 1,4.2 0a2.1,2.1 0,1 1,-4.2 0M9.9,12a2.1,2.1 0,1 1,4.2 0a2.1,2.1 0,1 1,-4.2 0" android:fillColor="#FFFFFFFF" />
+</vector>

@@ -1,0 +1,19 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- What the system gives without a question. For the rest the person is asked, and each app says itself what it asks for. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <application>
+        <!-- Where the system's camera puts a photo or a film that a page of the hub asked for (AnswerFiles). -->
+        <provider
+            android:name="org.fractonica.instruments.AnswerProvider"
+            android:authorities="${applicationId}.answers"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/answers" />
+        </provider>
+    </application>
+    <queries>
+        <intent><action android:name="android.media.action.IMAGE_CAPTURE" /></intent>
+        <intent><action android:name="android.media.action.VIDEO_CAPTURE" /></intent>
+    </queries>
+</manifest>

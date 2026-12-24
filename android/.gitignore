@@ -1,0 +1,10 @@
+# Gradle's output, the host's libraries, the machine's own paths
+build/
+.gradle/
+.kotlin/
+.cxx/
+local.properties
+captures/
+# The owner's ring sounds, made by tools/import-rings.sh: not ours to publish
+app/src/main/res/raw/ring_imported_*
+app/src/main/res/raw/mark_imported_*

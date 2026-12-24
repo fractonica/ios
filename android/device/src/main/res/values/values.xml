@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Fractonica Device</string>
+    <color name="plate">#040506</color>
+    <style name="Plate" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/plate</item>
+        <item name="android:windowLayoutInDisplayCutoutMode" tools:targetApi="27" xmlns:tools="http://schemas.android.com/tools">shortEdges</item>
+    </style>
+</resources>

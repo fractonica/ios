@@ -330,6 +330,7 @@ you where everything is and what you must not break. Read it before the code.
 ```
 ios/
   AGENTS.md  README.md (the GitHub front page)  LICENSE  .gitignore
+  android/                    the same two apps for Android, in Kotlin: a Gradle project with its own AGENTS.md (docs/design/android.md)
   project.yml                 XcodeGen: the source of truth. Fractonica.xcodeproj is generated, git-ignored
   FractonicaKit/              Swift package: the thin Swift face of ../core            (section 3)
     Package.swift             depends on .package(path: "../../core"), product CFractonica

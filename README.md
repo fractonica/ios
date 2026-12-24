@@ -32,6 +32,7 @@ BOARDS, lists them, and each value and command of a board has its control.
 While it is on screen the app is one of the hub's devices itself, and the
 person may lend the hub the phone's cameras and microphone, or a Mac's, each
 by its own switch.
+The same two apps for Android are in [`android/`](android/AGENTS.md) (`docs/design/android.md`).
 The same clock runs in the browser at [fractonica.com](https://fractonica.com).
 
 ## The Fractonica repositories

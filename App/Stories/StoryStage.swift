@@ -34,25 +34,25 @@ final class StoryMixer {
         ] as CFDictionary, &pool)
     }
 
-    /// The picture: one camera's filling it, or the front one's in the
-    /// upper half and the back one's in the lower. `nil` when the camera it
-    /// is to show has shown nothing yet.
+    /// The picture, under the strip at its top, which is left black: one
+    /// camera's filling it, or the front one's square and under it the back
+    /// one's. `nil` when the camera it is to show has shown nothing yet.
     func picture(_ cameras: StoryCameras, back: CVPixelBuffer?, front: CVPixelBuffer?) -> CVPixelBuffer? {
         let whole = CGRect(x: 0, y: 0, width: width, height: height)
+        // Core Image counts from the foot: the strip is the last of it, the upper square the later one.
+        let seen = CGRect(x: 0, y: 0, width: whole.width, height: whole.height - StoryFrame.strip(of: whole.height))
+        var image = CIImage(color: .black).cropped(to: whole)
         switch cameras {
-        case .back:
-            return back.flatMap { draw(StoryMixer.fill(whole, with: $0)) }
-        case .front:
-            return front.flatMap { draw(StoryMixer.fill(whole, with: $0)) }
+        case .back, .front:
+            guard let one = cameras == .back ? back : front else { return nil }
+            image = StoryMixer.fill(seen, with: one).composited(over: image)
         case .both:
             guard back != nil || front != nil else { return nil }
-            // Core Image counts from the foot: the upper half is the later one.
-            let (lower, upper) = whole.divided(atDistance: whole.height / 2, from: .minYEdge)
-            var image = CIImage(color: .black).cropped(to: whole)
+            let (lower, upper) = seen.divided(atDistance: seen.height / 2, from: .minYEdge)
             if let back { image = StoryMixer.fill(lower, with: back).composited(over: image) }
             if let front { image = StoryMixer.fill(upper, with: front).composited(over: image) }
-            return draw(image)
         }
+        return draw(image)
     }
 
     /// Any image as a picture of this size.
@@ -93,6 +93,11 @@ private final class StoryRecorder: @unchecked Sendable {
     private let sound: AVAssetWriterInput?
     private(set) var first: CMTime?
     private var last = CMTime.negativeInfinity
+    /// Until when the movie has its sound, and how that sound is made up.
+    private var heard = CMTime.invalid
+    private var format: CMAudioFormatDescription?
+    /// How far the sound may be behind the picture before it is silence.
+    private static let patience = 0.5
 
     init(width: Int, height: Int, hears: Bool) throws {
         url = FileManager.default.temporaryDirectory.appendingPathComponent("film-\(UUID().uuidString).mov")
@@ -140,18 +145,66 @@ private final class StoryRecorder: @unchecked Sendable {
             writer.startSession(atSourceTime: time)
             first = time
         }
+        // The microphone is someone else's for a while: the picture goes on in silence.
+        if heard.isNumeric, (time - heard).seconds > StoryRecorder.patience { keepSilent(until: time) }
         guard picture.isReadyForMoreMediaData, adaptor.append(frame, withPresentationTime: time) else { return false }
         last = time
         return true
     }
 
     func hear(_ sample: CMSampleBuffer) {
+        let start = CMSampleBufferGetPresentationTimeStamp(sample)
         // The movie begins with its first frame: what was heard before is not in it.
-        guard writer.status == .writing, let sound, let first, CMSampleBufferGetPresentationTimeStamp(sample) >= first,
-              sound.isReadyForMoreMediaData
-        else { return }
-        sound.append(sample)
+        guard writer.status == .writing, let sound, let first, start >= first else { return }
+        if heard.isNumeric {
+            // Silence stands there already, or something is missing before it.
+            guard (start - heard).seconds > -0.01 else { return }
+            if (start - heard).seconds > 0.05 { keepSilent(until: start) }
+        }
+        guard sound.isReadyForMoreMediaData, sound.append(sample) else { return }
+        heard = start + CMSampleBufferGetDuration(sample)
+        format = CMSampleBufferGetFormatDescription(sample)
     }
+
+    /// Silence from where the sound ended to `time`, so that what is heard
+    /// later stands at its own moment.
+    private func keepSilent(until time: CMTime) {
+        guard let sound, let format, let described = CMAudioFormatDescriptionGetStreamBasicDescription(format)?.pointee,
+              described.mSampleRate > 0, described.mBytesPerFrame > 0
+        else { return }
+        let rate = described.mSampleRate
+        var left = Int((time - heard).seconds * rate)
+        while left > 0, sound.isReadyForMoreMediaData {
+            let count = min(left, Int(rate))
+            guard let silence = StoryRecorder.silence(count, format, bytes: count * Int(described.mBytesPerFrame), at: heard), sound.append(silence)
+            else { return }
+            heard = heard + CMTime(value: CMTimeValue(count), timescale: CMTimeScale(rate))
+            left -= count
+        }
+    }
+
+    private static func silence(_ count: Int, _ format: CMAudioFormatDescription, bytes: Int, at time: CMTime) -> CMSampleBuffer? {
+        var block: CMBlockBuffer?, made: CMSampleBuffer?
+        guard CMBlockBufferCreateWithMemoryBlock(
+            allocator: nil, memoryBlock: nil, blockLength: bytes, blockAllocator: nil, customBlockSource: nil, offsetToData: 0, dataLength: bytes,
+            flags: kCMBlockBufferAssureMemoryNowFlag, blockBufferOut: &block) == noErr, let block,
+            CMBlockBufferFillDataBytes(with: 0, blockBuffer: block, offsetIntoDestination: 0, dataLength: bytes) == noErr
+        else { return nil }
+        CMAudioSampleBufferCreateReadyWithPacketDescriptions(
+            allocator: nil, dataBuffer: block, formatDescription: format, sampleCount: count, presentationTimeStamp: time,
+            packetDescriptions: nil, sampleBufferOut: &made)
+        return made
+    }
+
+    /// Whether the disk has room for more of it, and for the story made of
+    /// it, a third as large.
+    func hasRoom(_ free: Int64) -> Bool {
+        let size = (try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? Int64) ?? 0
+        return free > StoryRecorder.reserve + size / 2
+    }
+
+    /// Bytes that are left to the rest of the phone.
+    static let reserve: Int64 = 500_000_000
 
     /// - Parameter seconds: how long the movie is, where it ran its whole
     ///   length: its last picture stands until then, though the writer may
@@ -187,30 +240,35 @@ final class StoryStage: @unchecked Sendable {
     /// Everything here happens on it; the sources hand their frames over on it.
     let queue = DispatchQueue(label: "org.fractonica.story", qos: .userInitiated)
     // The rest is touched on `queue` only.
-    private var mixer: StoryMixer
+    private let mixer: StoryMixer
     private var cameras = StoryCameras.back
     private var seen: (back: CVPixelBuffer?, front: CVPixelBuffer?)
     private var show: (@Sendable (CVPixelBuffer) -> Void)?
     private var recorder: StoryRecorder?
-    private var longest = 0.0
+    /// How many seconds the film that runs lasts: for ever, but for a muted call's.
+    private var longest = Double.infinity
     private var lasts: (@Sendable (Instant) -> Double)?
+    /// The bytes the disk has left, asked for every few seconds of a film.
+    private let free: @Sendable () -> Int64
+    private var looked = CMTime.negativeInfinity
     private var hears = false
     private var clock: CMClock?
     private var start: Instant?
     private var began: (@Sendable (Instant) -> Void)?
     private var ended: CheckedContinuation<Film?, Never>?
 
-    init(width: Int = 1080, height: Int = 1920) {
+    init(
+        width: Int = StoryFrame.pixels.width, height: Int = StoryFrame.pixels.height, free: @escaping @Sendable () -> Int64 = StoryStage.freeSpace
+    ) {
         mixer = StoryMixer(width: width, height: height)
+        self.free = free
     }
 
-    /// Films in the shape of the display it is shown on
-    /// (``StoryFrame/pixels(display:isPhone:)``). A film that runs keeps its own.
-    func fit(_ size: (width: Int, height: Int)) {
-        queue.async {
-            guard self.recorder == nil, self.mixer.width != size.width || self.mixer.height != size.height else { return }
-            self.mixer = StoryMixer(width: size.width, height: size.height)
-        }
+    /// The bytes left on the disk the films are written to; as many as one
+    /// likes where the system does not say.
+    static let freeSpace: @Sendable () -> Int64 = {
+        let found = try? FileManager.default.attributesOfFileSystem(forPath: NSTemporaryDirectory())[.systemFreeSize] as? Int64
+        return (found ?? nil) ?? .max
     }
 
     /// What the sources are: whether they hear, and the clock their frames
@@ -256,35 +314,39 @@ final class StoryStage: @unchecked Sendable {
     private func record(_ picture: CVPixelBuffer, at time: CMTime) {
         guard let recorder, ended != nil else { return }
         if let first = recorder.first, (time - first).seconds >= longest { return finish(after: longest) }
+        // A disk that fills up would spoil the whole film: what there is of it is kept.
+        if (time - looked).seconds >= 5 {
+            looked = time
+            guard recorder.hasRoom(free()) else { return finish() }
+        }
         guard recorder.take(picture, at: time), start == nil else { return }
         // The moment the first frame was seen: a little before it came here.
         let late = clock.map { ($0.time - time).seconds } ?? 0
         let moment = StoryFrame.moment(.now, after: -min(max(late.isFinite ? late : 0, 0), 1))
         start = moment
-        if let lasts { longest = min(lasts(moment), longest) }
+        if let lasts { longest = lasts(moment) }
         began?(moment)
     }
 
     // MARK: Filming
 
-    /// Films until ``stop()``, or for `seconds` at the longest.
+    /// Films until ``stop()``, however long that is (the owner, 2026-12-23).
+    /// Only a disk that is nearly full ends it before.
     /// - Parameters:
-    ///   - lasts: how many seconds it runs, told the moment of the first
-    ///     frame: a call's film ends as long after its node as it began
-    ///     before it.
+    ///   - lasts: for a film nobody stops: how many seconds it runs, told
+    ///     the moment of the first frame.
     ///   - began: told the moment of the first frame, as it is filmed.
     /// - Returns: the plain movie; `nil` when nothing was filmed.
-    func film(
-        longest seconds: Double, lasts: (@Sendable (Instant) -> Double)? = nil, began: @escaping @Sendable (Instant) -> Void
-    ) async -> Film? {
+    func film(lasts: (@Sendable (Instant) -> Double)? = nil, began: @escaping @Sendable (Instant) -> Void) async -> Film? {
         await withCheckedContinuation { continuation in
             queue.async {
                 guard self.recorder == nil, let recorder = try? StoryRecorder(width: self.mixer.width, height: self.mixer.height, hears: self.hears)
                 else { return continuation.resume(returning: nil) }
                 (self.recorder, self.ended, self.began) = (recorder, continuation, began)
-                (self.start, self.longest, self.lasts) = (nil, seconds, lasts)
-                // Were the cameras to fall silent, the story still ends.
-                self.queue.asyncAfter(deadline: .now() + seconds + 1) {
+                (self.start, self.longest, self.lasts, self.looked) = (nil, .infinity, lasts, .negativeInfinity)
+                guard let lasts else { return }
+                // Were the cameras to fall silent, it still ends.
+                self.queue.asyncAfter(deadline: .now() + lasts(.now) + 1) {
                     if self.recorder === recorder { self.finish() }
                 }
             }

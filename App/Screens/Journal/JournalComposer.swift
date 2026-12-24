@@ -197,7 +197,9 @@ struct JournalComposer: View {
     private func save() {
         isSaving = true
         Task {
-            if await model.journal.save(draft, at: model.now, zone: model.timeZone) { dismiss() }
+            // The app's own moment stands still while the story camera is open.
+            let now = model.isTimeFrozen ? model.now : .now
+            if await model.journal.save(draft, at: now, zone: model.timeZone) { dismiss() }
             isSaving = false
         }
     }

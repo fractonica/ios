@@ -39,6 +39,7 @@ struct FractonicaApp: App {
                     model.journal.activate()
                     model.live.activate()
                     model.fleet.activate()
+                    model.watch.activate()
                     Task { await model.refillAlarms() }
                     model.openPinnedCall()
                     #if os(macOS)
@@ -61,6 +62,7 @@ struct FractonicaApp: App {
                         #if os(iOS)
                         model.live.rest()
                         #endif
+                        model.watch.rest()
                         model.fleet.rest()
                         model.calls.rest()
                         AlarmRefill.ask(model.alarms)
@@ -69,6 +71,7 @@ struct FractonicaApp: App {
                         model.journal.activate()
                         model.live.activate()
                         model.fleet.activate()
+                        model.watch.activate()
                     }
                     // In front the app rings a node's call itself.
                     if phase == .active { model.calls.activate() }
@@ -82,6 +85,10 @@ struct FractonicaApp: App {
                     if model.journal.take(link: url) { model.screen = .hub }
                 }
                 #if os(macOS)
+                // Back from the system's settings, where a camera may have been allowed.
+                .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+                    model.live.activate()
+                }
                 // Narrow enough to tile into half of a laptop's screen: a
                 // window narrower than it is wide gets the phone arrangement
                 // (`LayoutClass.fitting`).
@@ -131,6 +138,13 @@ struct InstrumentCommands: Commands {
             Button("Return to Now") { model.returnToNow() }
                 .keyboardShortcut("0", modifiers: .command)
                 .disabled(model.isAtNow)
+            #if os(macOS)
+            // The live line's, for when the window is closed.
+            Divider()
+            Button("Stop What Is Live") { model.live.stop() }
+                .keyboardShortcut(".", modifiers: .command)
+                .disabled(model.live.live.isEmpty)
+            #endif
             Divider()
             // The ladder's long press, for the keyboard: the instrument
             // focuses on the rung the ladder or the lens is turned to.

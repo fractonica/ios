@@ -20,7 +20,7 @@ Later stages put the phone's other instruments there. It is kept between starts.
 - a switch that is on while iOS has since withdrawn its permission stands OFF;
 - **unpairing, or pairing with another hub, switches all three off**: the consent was given to one hub.
 
-**D2. Only an iPhone or an iPad has them.** The Mac app lists none. All three are always in the node's table, in this
+**D2. An iPhone or an iPad has these three** (a Mac has two of its own since 2026-12-23: `mac-devices.md`). All three are always in the node's table, in this
 order (`back`, `front`, `mic`), because the order is the port; one the device lacks stays OFF.
 
 **D3. The live line.** `● BACK CAMERA  MICROPHONE        STOP`, above the tabs on the phone, at the lower right on the wide

@@ -1,8 +1,9 @@
 import XCTest
 
 /// DEVICE and the live line on the running app. A pinned launch keeps the
-/// switches in memory and has nothing behind them; `--live shown` shows all
-/// three as live. No camera and no microphone is opened, and no hub is asked.
+/// switches in memory and has nothing behind them; `--live shown` shows them
+/// all as live. No camera, no microphone and no sensor is opened, and no hub
+/// is asked.
 final class DeviceUITests: XCTestCase {
     private var app: XCUIApplication!
 
@@ -20,18 +21,37 @@ final class DeviceUITests: XCTestCase {
         launch("--screen", "device")
         let state = element("device.state")
         XCTAssertTrue(state.waitForExistence(timeout: 15))
-        XCTAssertEqual(spoken(state), "Off")
+        XCTAssertEqual(spoken(state), "On")
         XCTAssertTrue(element("sigil.settings").isSelected)
-        for name in ["back", "front", "mic"] {
-            XCTAssertEqual(spoken(element("device.\(name)")), "Off")
-            XCTAssertEqual(spoken(element("device.\(name).switch")), "Off")
+        for name in ["back", "front", "mic", "air", "near", "light", "place", "haptic", "torch", "screen"] {
+            XCTAssertEqual(spoken(element("device.\(name)")), "Off", name)
+            XCTAssertEqual(spoken(element("device.\(name).switch")), "Off", name)
+        }
+        for name in ["button", "motion", "compass"] {
+            XCTAssertEqual(spoken(element("device.\(name).switch")), "On", "what needs no question is on at first: \(name)")
         }
         XCTAssertFalse(element("live.stop").exists, "nothing is live")
+        // The field to press is there as long as the button is lent.
+        let field = element("device.press")
+        XCTAssertTrue(field.isHittable)
+        field.press(forDuration: 0.3)
+        XCTAssertTrue(wait { self.spoken(self.element("device.button")) == "Ready" }, "it is let go again")
+        attach("device-field")
+        for name in ["button", "motion", "compass"] { element("device.\(name).switch").tap() }
+        XCTAssertTrue(wait { self.spoken(state) == "Off" }, spoken(state))
+        XCTAssertFalse(field.exists)
         element("device.front.switch").tap()
         XCTAssertTrue(wait { self.spoken(self.element("device.front")) == "Ready" })
         XCTAssertEqual(spoken(state), "On")
         XCTAssertEqual(spoken(element("device.back")), "Off")
         attach("device")
+        // At the end of the page: what the hub does with the phone.
+        for name in ["haptic", "torch"] {
+            element("device.\(name).switch").tap()
+            XCTAssertTrue(wait { self.spoken(self.element("device.\(name)")) == "Ready" }, name)
+        }
+        attach("device-end")
+        for name in ["haptic", "torch"] { element("device.\(name).switch").tap() }
         element("device.close").tap()
         let line = element("settings.device")
         XCTAssertTrue(line.waitForExistence(timeout: 5))
@@ -58,7 +78,7 @@ final class DeviceUITests: XCTestCase {
         launch("--screen", "now", "--live", "shown", "--journal", "empty")
         let words = element("live.words"), stop = element("live.stop")
         XCTAssertTrue(words.waitForExistence(timeout: 15))
-        XCTAssertEqual(spoken(words), "Both cameras, Microphone")
+        XCTAssertEqual(spoken(words), "Both cameras, Microphone, 6 sensors")
         for (tab, mark) in [("journal", "journal.compose"), ("clock", "clock.moment"), ("settings", "settings.device"), ("now", "sigil.now")] {
             element("sigil.\(tab)").tap()
             XCTAssertTrue(element(mark).waitForExistence(timeout: 5), tab)
@@ -87,6 +107,15 @@ final class DeviceUITests: XCTestCase {
         XCTAssertTrue(element("device.state").waitForExistence(timeout: 5))
         XCTAssertEqual(spoken(element("device.state")), "Live")
         attach("live-device")
+        stop.tap()
+        XCTAssertTrue(wait { !stop.exists })
+        app.terminate()
+
+        // With a hub: what was stopped is still switched on. The button's field is over the line.
+        launch("--screen", "device", "--live", "shown")
+        XCTAssertTrue(stop.waitForExistence(timeout: 15))
+        XCTAssertTrue(element("device.press").isHittable)
+        attach("live-device-field")
         stop.tap()
         XCTAssertTrue(wait { !stop.exists })
         XCTAssertEqual(spoken(element("device.back")), "Ready", "stopped, and still switched on")

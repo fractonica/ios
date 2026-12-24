@@ -60,12 +60,25 @@ struct RootView: View {
                     .environment(model)
                     .environment(\.theme, model.theme)
             }
+            .fullScreenCover(isPresented: isFull) {
+                if let target = model.watch.target {
+                    WatchCover(target: target) { model.watch.isFull = false }
+                        .leavesBySwipe { model.watch.isFull = false }
+                        .carriesLiveLine(model.live, model.theme)
+                        .showsIdentity(model, model.theme, space)
+                        .environment(model)
+                        .environment(\.theme, model.theme)
+                }
+            }
             #else
-            // A window has no cover: the story fills it.
-            .accessibilityHidden(model.watched != nil)
+            // A window has no cover: the story, or a camera's picture, fills it.
+            .accessibilityHidden(isCovered)
             .overlay {
                 if let story = model.watched {
                     StoryCover(story: story) { model.watched = nil }
+                        .transition(.opacity)
+                } else if model.watch.isFull, let target = model.watch.target {
+                    WatchCover(target: target) { model.watch.isFull = false }
                         .transition(.opacity)
                 }
             }
@@ -79,12 +92,26 @@ struct RootView: View {
             .onChange(of: model.screen.tab == .boards, initial: true) { _, shown in
                 model.fleet.isWatched = shown
             }
+            // A camera is watched while its page is shown.
+            .onChange(of: model.watchable, initial: true) { _, target in model.watch.show(target) }
+            // What another hub was taking is none of this one's.
+            .onChange(of: model.fleet.standing?.client) { _, _ in model.watch.belongs() }
             #if os(iOS)
-            // A call stands over whatever is shown, in a window of its own.
-            .onChange(of: model.calls.session?.id, initial: true) { _, _ in CallWindow.shared.show(model.calls.session, model) }
+            // A call stands over whatever is shown, in a window of its own,
+            // and has the sound to itself.
+            .onChange(of: model.calls.session?.id, initial: true) { _, call in
+                if call != nil { model.live.hold(.call) } else { model.live.giveBack(.call) }
+                CallWindow.shared.show(model.calls.session, model)
+            }
+            .onChange(of: model.isInterrupted, initial: true) { _, now in model.watch.isHushed = now }
+            // What the hub puts on the screen has a window of its own too, under a call's.
+            .onChange(of: [model.fleet.device.screen?.isNeeded, model.fleet.device.screen?.isUp], initial: true) { _, _ in
+                if let screen = model.fleet.device.screen { ScreenWindow.shared.follow(screen, model) }
+            }
+            .onChange(of: model.mode, initial: true) { _, mode in model.fleet.device.screen?.isEarth = mode == .earth }
             // Another had the cameras when a node rang: it rings now.
-            .onChange(of: model.live.takers) { _, takers in
-                if takers.isEmpty { model.calls.look() }
+            .onChange(of: model.live.isFilming) { _, filming in
+                if !filming { model.calls.look() }
             }
             #endif
             // Unpaired, or no longer allowed: there is nothing left to show there.
@@ -124,6 +151,10 @@ struct RootView: View {
                 model.watched = nil
                 return .handled
             }
+            if model.watch.isFull {
+                model.watch.isFull = false
+                return .handled
+            }
             guard model.screenBehind != nil else { return .ignored }
             model.goBack()
             return .handled
@@ -147,14 +178,21 @@ struct RootView: View {
         Binding(get: { model.watched }, set: { model.watched = $0 })
     }
 
+    private var isFull: Binding<Bool> {
+        Binding(get: { model.watch.isFull && model.watch.target != nil }, set: { model.watch.isFull = $0 })
+    }
+
+    /// Something fills the screen over the app's own.
+    private var isCovered: Bool { model.watched != nil || model.watch.isFull }
+
     private func step(_ steps: Int) -> KeyPress.Result {
-        guard model.watched == nil else { return .ignored }
+        guard !isCovered else { return .ignored }
         model.step(by: steps)
         return .handled
     }
 
     private func vertical(_ steps: Int) -> KeyPress.Result {
-        guard model.watched == nil else { return .ignored }
+        guard !isCovered else { return .ignored }
         if model.screen == .wave {
             model.stepStamp(by: steps)
         } else {

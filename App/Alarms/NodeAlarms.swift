@@ -16,9 +16,6 @@ struct HelionNode: Hashable, Sendable {
     let instant: Instant
     /// When it rings: the lead before the node.
     let rings: Instant
-    /// When its film begins at the earliest: half a story before the node,
-    /// so that the node is in the story's middle.
-    let films: Instant
     /// When it has rung out (``NodeAlarms/ringFlavons`` after ``rings``).
     let ends: Instant
     /// Until when an alarm's Answer still films: the system may ring one
@@ -91,13 +88,14 @@ struct AlarmSettings: Equatable, Sendable, Codable {
 /// (`Catalogue.nextThreshold`) and steps back the lead; nothing is computed
 /// here (AGENTS.md, rule 1).
 enum NodeAlarms {
-    /// It rings this many Flavons before the node: half of them to take the
-    /// phone, the other half filmed, so that the node comes in the very
-    /// middle of the story (the owner, 2026-12-22).
-    static let leadFlavons = 3
+    /// It rings this many Flavons before the node: the time to take the
+    /// phone. It is filmed from the pick-up on, so the node comes soon after
+    /// (the owner, 2026-12-23: three were too early). The first Fractonica
+    /// app rang as long before, in seconds: its Flavon was shorter.
+    static let leadFlavons = 1
     /// It rings on for this many Flavons in all, then it was missed: as long
-    /// as the first Fractonica app's calls did, whose Flavon was shorter.
-    static let ringFlavons = 5
+    /// as the first app's calls did.
+    static let ringFlavons = 4
     /// One rung by hand comes this many Flavons later.
     static let testFlavons = 1
     /// How many are queued. iOS keeps at most 64 waiting notifications for
@@ -136,17 +134,14 @@ enum NodeAlarms {
     static func node(_ clock: Catalogue, _ kind: NodeKind, at instant: Instant) -> HelionNode? {
         guard let date = try? clock.date(at: instant), let helion = try? clock.cycle(.helion, at: instant),
               let rings = try? clock.instant(byStepping: .flavon, by: -leadFlavons, from: instant),
-              let story = try? clock.instant(byStepping: .flavon, by: -StoryFilming.flavons, from: instant),
               let ends = try? clock.instant(byStepping: .flavon, by: ringFlavons, from: rings),
               let closes = try? clock.instant(byStepping: .preon, by: 1, from: instant),
               let lead = try? clock.span(from: rings, to: instant)
         else { return nil }
-        // Half of a story: the other half comes after the node.
-        let films = Instant(microseconds: instant.microseconds - (instant.microseconds - story.microseconds) / 2)
         let name = date.helionName ?? ""
         let what = kind == .start ? "Begins" : Quarter.node.name
         return HelionNode(
-            kind: kind, instant: instant, rings: rings, films: films, ends: ends, closes: closes, rank: NodeRank.of(clock, kind, at: instant),
+            kind: kind, instant: instant, rings: rings, ends: ends, closes: closes, rank: NodeRank.of(clock, kind, at: instant),
             helion: helion.index,
             group: RingGroup.of(clock, at: instant),
             title: name.isEmpty ? date.term(.helion) : "\(date.term(.helion)) \(name)",
@@ -189,7 +184,7 @@ enum NodeAlarms {
               let ends = try? clock.instant(byStepping: .flavon, by: ringFlavons, from: rings), let node = node(clock, .node, at: instant)
         else { return nil }
         return HelionNode(
-            kind: .node, instant: instant, rings: rings, films: node.films, ends: ends, closes: node.closes, rank: .helion, helion: node.helion,
+            kind: .node, instant: instant, rings: rings, ends: ends, closes: node.closes, rank: .helion, helion: node.helion,
             group: node.group, title: node.title,
             subtitle: "A test: so a node rings", stamp: node.stamp, isTest: true)
     }

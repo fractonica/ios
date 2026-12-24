@@ -21,16 +21,18 @@ import PackageDescription
 let package = Package(
     name: "FractonicaLink",
     platforms: [
-        .iOS(.v17),
+        .iOS(.v15),
         .macOS(.v14),
     ],
     products: [
         .library(name: "FractonicaRecords", targets: ["FractonicaRecords"]),
         .library(name: "FractonicaClient", targets: ["FractonicaClient"]),
+        .library(name: "FractonicaEarlier", targets: ["FractonicaEarlier"]),
     ],
     targets: [
         .target(name: "FractonicaRecords"),
-        .target(name: "FractonicaClient", dependencies: ["FractonicaRecords"]),
+        .target(name: "FractonicaEarlier"),
+        .target(name: "FractonicaClient", dependencies: ["FractonicaRecords", "FractonicaEarlier"]),
         .testTarget(name: "FractonicaRecordsTests", dependencies: ["FractonicaRecords"]),
         .testTarget(name: "FractonicaClientTests", dependencies: ["FractonicaClient", "FractonicaRecords"]),
     ]

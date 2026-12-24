@@ -34,6 +34,12 @@
 	<array>
 		<string>_fractonica-hub._tcp</string>
 	</array>
+	<!-- No status bar anywhere, the system's own pickers included: it carries an
+	     Earth clock (AGENTS.md, rule 3). A view's own wish does not reach them. -->
+	<key>UIStatusBarHidden</key>
+	<true/>
+	<key>UIViewControllerBasedStatusBarAppearance</key>
+	<false/>
 	<key>UILaunchScreen</key>
 	<dict>
 		<key>UIColorName</key>

@@ -3,11 +3,18 @@
 A Swift package that makes an app **a device of a Fractonica hub**: it stands
 in the hub's list beside the boards, with a name and an address, says whether
 it is there and how full its battery is, and can be asked to show itself
-("identify"). It can also have cameras and microphones, which the hub's pages
-then show live.
+("identify"). It can also have cameras, microphones and sensors, which the
+hub's pages then show live, buttons, a lamp and a vibration, and a screen.
 
-One module, `FractonicaNode`. It builds for iOS 17 and macOS 14, in Swift 6
-with complete concurrency checking. It needs two packages beside it: 
+Two modules. **`FractonicaNode`** is the device itself, and all that another
+app needs. **`FractonicaInstruments`** is what the two apps of this repository
+share on top of it: the phone's and the Mac's cameras and microphone, a
+phone's sensors, its button, its lamp, its vibration and its screen, their switches, what is live, the pairing form, and the life of an app as a device.
+It has no page in it, but it does speak to the person (the words of a switch,
+of a refusal).
+
+The package builds for iOS 15 and macOS 14, in Swift 6 with complete
+concurrency checking. It needs two packages beside it: 
 `../FractonicaLink` (pairing and the hub's HTTP API) and `../../devices`: the
 node is the firmware's own code, compiled for the phone and the Mac.
 
@@ -54,9 +61,84 @@ let hub = try await api.info()
 await node.start(with: enrolment, streamPort: hub.streamPort, battery: SystemBattery.now)
 ```
 
-The package opens no camera and no microphone: that, the person's consent and
-saying what is live are the app's. The app in this repository does it in
-`App/Live/`.
+### Buttons and sensors
+
+```swift
+let motion = NodeInstrument(name: "motion", kind: .sensor(
+    // The quantity fixes the unit: whole numbers of mm/s², of a thousandth of a degree, ...
+    [NodeChannel("ax", .acceleration), NodeChannel("ay", .acceleration), NodeChannel("az", .acceleration)], most: 100))
+let button = NodeInstrument(name: "button", kind: .button)      // up to fourteen instruments in all
+
+// Give samples at this rate, or (nil) rest. Without a stream the hub wants one a second.
+node.onSensor = { number, wish in /* wish?.rate, wish?.isStreaming */ }
+feed.give(sample: [0, 0, -9807], of: 0, age: 0)                 // NodeChannel.noValue where there is none to say
+feed.press(true, of: 1)                                         // and false: the hub makes a click or a long press of it
+```
+
+A sensor with `isQuiet: true` is asked only when somebody at the hub reads or
+watches it: for what the hub should not collect, as a place. One that only
+knows changes gives its state again at the rate asked for: the hub listens a
+moment after it asks.
+
+### A lamp and a vibration
+
+```swift
+let torch = NodeInstrument(name: "torch", kind: .lamp)
+let haptic = NodeInstrument(name: "haptic", kind: .vibration)
+
+node.onLamp = { number, brightness in /* up to 1; 0 is out. A blink is a call each time */ }
+node.onVibration = { number, step in /* step?.level, step?.seconds; nil is still */ }
+```
+
+The node keeps the time of a blink and of a pattern, and ends both when their
+access closes, when the hub falls silent for ten seconds, and when it stops.
+
+### A screen
+
+```swift
+let screen = NodeInstrument(name: "screen", kind: .screen(width: 1206, height: 2622))   // in pixels
+
+node.onShow = { number, show in                 // show.what, .text, .milliseconds, .id: hand it to the hub's page
+    node.showed(show, .up, of: number)          // or .failed, .busy, ...: always, once, within ten seconds
+}
+node.onBrightness = { number, brightness in /* 0 to 1 */ }
+node.set(showing: .text, words: "Dinner is ready", of: 0)   // what is there now, whoever put it there
+```
+
+What is shown is drawn by the hub's own page, which an app opens in a web view
+with a key for it (`HubAPI.screen()`; `devices/docs/spec/13-clients.md`,
+§13.13). `FractonicaInstruments` has all of that: `device.screen`, a
+`ScreenModel`, and `ScreenView`, the page as a SwiftUI view. An app says where
+it stands: `.isTheApp`, or `.comesOver` what the person does.
+
+This module opens no camera, no microphone and no sensor, and lights no lamp: that, the person's consent and
+saying what is live are left to the app, or to `FractonicaInstruments`.
+
+### The instruments
+
+```swift
+import FractonicaInstruments
+
+// An app that is only a device. (An app with a pairing of its own puts LiveModel and DeviceModel together itself.)
+let model = LoneDevice(folder: folder, vault: Vaults.standard(service: "my.app", fallback: file))
+
+model.activate()                                    // on screen; rest() when it leaves it
+model.pairing.draft = PairingDraft(link)            // from a QR code, or typed
+await model.pairing.pair()
+await model.live.setSwitch(true, of: .back)         // asks the person, once
+model.live.live                                     // what streams now: show it, with a button for
+model.live.stop()
+await model.pairing.forget()                        // and the hub is told
+```
+
+`pairing`, `live` and `device` are observable in both ways: a SwiftUI view on
+iOS 17 follows them by itself, one on iOS 15 with `@ObservedObject`
+(`Told.swift`). The app's Info.plist needs the texts for the camera, the
+microphone, motion, the location in use and the local network, and `_fractonica-hub._tcp` among
+`NSBonjourServices`. Tests and demos take `source: .made`: made pictures, a
+tone and made measurements; with `table: .phone` on a Mac too.
+
+A new instrument is added here, and both apps have it.
 
 ## What to know
 

@@ -5,7 +5,8 @@ import FractonicaRecords
 
 /// One instrument: its values, each with the control that sets it where a
 /// command does, the commands that remain, then what else it tells. All of it comes of the hub's
-/// catalog, so an instrument nobody thought of here has its page too.
+/// catalog, so an instrument nobody thought of here has its page too. A
+/// camera or a microphone is seen and heard over them (`WatchPane`).
 struct InstrumentPage: View {
     @Environment(AppModel.self) private var model
     let board: Board
@@ -35,6 +36,7 @@ struct InstrumentPage: View {
             .accessibilityIdentifier("instrument.state")
             Scroll {
                 VStack(alignment: .leading, spacing: 0) {
+                    if let target = model.watchable { WatchPane(target: target, board: board, scribe: scribe) }
                     if !isHere {
                         scribe.letter("\(board.alias) is out of reach: these are the last values it told.", 10.5, palette.ash)
                             .fixedSize(horizontal: false, vertical: true)

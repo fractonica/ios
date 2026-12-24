@@ -1,5 +1,6 @@
 #if os(iOS)
 import AVFoundation
+import FractonicaInstruments
 import FractonicaKit
 
 /// A call's cameras: the story camera's own (`StoryCamera`, or the movie
@@ -63,10 +64,8 @@ final class PhoneCallCameras: CallCameras {
         if let camera { camera.turn(to: choice) } else { stage.turn(to: choice) }
     }
 
-    func film(
-        longest seconds: Double, lasts: @escaping @Sendable (Instant) -> Double, began: @escaping @Sendable (Instant) -> Void
-    ) async -> StoryStage.Film? {
-        await stage.film(longest: seconds, lasts: lasts, began: began)
+    func film(lasts: (@Sendable (Instant) -> Double)?, began: @escaping @Sendable (Instant) -> Void) async -> StoryStage.Film? {
+        await stage.film(lasts: lasts, began: began)
     }
 
     func stopFilming() { stage.stop() }

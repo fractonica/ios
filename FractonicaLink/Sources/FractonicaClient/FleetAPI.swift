@@ -98,6 +98,19 @@ extension HubAPI {
         _ = try await send(request("DELETE", "v1/me/node"))
     }
 
+    /// `POST /v1/me/screen`: the address of the hub's page as this device's screen (spec 13
+    /// §13.13), with the page's own key in it. The key is the same each time, and opens only what
+    /// this screen shows: keep the address out of logs. Needs `node`, and the app to be a device.
+    public func screen(timeout: TimeInterval = HubAPI.timeout) async throws -> URL {
+        let (status, json) = try await send(request("POST", "v1/me/screen", timeout: timeout), json: [:])
+        guard let key = json["key"]?.string, !key.isEmpty, let page = json["page"]?.string, page.hasPrefix("/"),
+              var parts = URLComponents(url: address.url, resolvingAgainstBaseURL: false) else { throw HubError.badAnswer(status, "no page") }
+        parts.path += page
+        parts.fragment = "screen=" + key
+        guard let url = parts.url else { throw HubError.badAnswer(status, "no page") }
+        return url
+    }
+
     /// `POST /v1/op/{name}`: one of the operations spec 13a opens to clients. Needs `devices`.
     public func op(_ name: String, _ input: JSONObject = [:]) async throws -> OpAnswer {
         let (status, json) = try await send(request("POST", "v1/op/\(name)", timeout: 40), json: .object(input))

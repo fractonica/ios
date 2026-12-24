@@ -1,4 +1,5 @@
 import Foundation
+import FractonicaEarlier
 import FractonicaRecords
 
 /// Keeps a record store on this device and one hub the same (spec 12 §12.6, 13 §13.6).
@@ -118,8 +119,8 @@ public actor SyncEngine {
     /// The hub's API with this app's token, when there is a hub and a token. What an app uses
     /// for the hub's other half, the fleet (``FleetLink``, ``HubAPI/enrol(_:)``).
     public func api() async -> HubAPI? {
-        guard let link = try? await store.link(), let token = vault.token(for: link.hub), let address = HubAddress(link.address) else { return nil }
-        return HubAPI(address: address, token: token, session: session)
+        guard let link = try? await store.link() else { return nil }
+        return HubLink(link).api(vault: vault, session: session)
     }
 
     // MARK: Pairing
@@ -128,20 +129,11 @@ public actor SyncEngine {
     /// what the hub will call this app; `platform` says what it runs on (`iOS 26.1`).
     @discardableResult
     public func pair(address: HubAddress, code: String, name: String, platform: String) async throws -> HubInfo {
-        guard let code = PairingCode.normalized(code) else {
-            throw HubError(status: 400, code: "bad_request", message: "a pairing code is 8 letters and digits")
-        }
-        let api = HubAPI(address: address, session: session)
-        let info = try await api.info()
-        guard info.api == 1 else {
-            throw HubError(status: 0, code: "bad_answer", message: "the hub speaks API version \(info.api); this app speaks version 1")
-        }
-        let pairing = try await api.pair(code: code, name: name, platform: platform, device: vault.deviceID())
-        try vault.setToken(pairing.token, for: pairing.hub.id)
-        try await store.setLink(hub: pairing.hub.id, name: pairing.hub.name, address: address.description, client: pairing.client.id)
+        let (link, hub) = try await HubLink.pair(address: address, code: code, name: name, platform: platform, vault: vault, session: session)
+        try await store.setLink(hub: link.hub, name: link.name, address: link.address, client: link.client)
         await set(.idle)
         wake()
-        return pairing.hub
+        return hub
     }
 
     /// Unpairs: this device forgets the token, and the hub is told to revoke it
@@ -156,18 +148,10 @@ public actor SyncEngine {
     public func unpair() async -> Bool {
         // The token, while it is still held: the hub is told with this copy of it.
         let api = await api()
-        if let link = try? await store.link() { try? vault.setToken(nil, for: link.hub) }
+        if let link = try? await store.link() { HubLink(link).forget(in: vault) }
         await set(.unpaired)
         wake()                                                    // the held request ends, and finds no token
-        guard let api else { return false }
-        do {
-            try await api.revokeSelf(timeout: SyncEngine.unpairTimeout)
-            return true
-        } catch let error as HubError where error.isUnauthorized {
-            return true                                           // revoked there before
-        } catch {
-            return false
-        }
+        return await api?.leave() ?? false
     }
 
     /// How long unpairing waits for the hub: it must not hold the person up when the hub is away.
@@ -386,7 +370,7 @@ public actor SyncEngine {
         guard nudge == nil, await hasToSend() else { return }
         let delay = pushDelay
         nudge = Task {
-            try? await Task.sleep(for: .seconds(delay))
+            try? await Task.pause(seconds: delay)
             if !Task.isCancelled { self.nudgeDue() }
         }
     }
@@ -404,7 +388,7 @@ public actor SyncEngine {
 
     /// Waits `seconds`, or less when something wakes the loop.
     private func pause(_ seconds: Double) async {
-        _ = await wait { try await Task.sleep(for: .seconds(seconds)); return nil }
+        _ = await wait { try await Task.pause(seconds: seconds); return nil }
     }
 
     /// Holds the hub's change feed open and takes what it tells, until there is something to
@@ -473,4 +457,8 @@ public actor SyncEngine {
 
     /// An image above this size is not fetched whole just to stand in for a thumbnail.
     public static let largestImageInPlaceOfThumbnail = 25 * 1024 * 1024
+}
+
+extension HubLink {
+    init(_ link: RemoteLink) { self.init(hub: link.hub, name: link.name, address: link.address, client: link.client) }
 }

@@ -97,6 +97,24 @@ final class StoreTests: XCTestCase {
         XCTAssertEqual(after.map(\.id), ["s", "a"])
     }
 
+    func testAsksForKindsAndFamiliesOfThem() async throws {
+        let store = try SQLiteRecordStore()
+        _ = try await store.write(entry("a", "written", time: 10))
+        for (id, kind, time) in [("p", "feed.photo", 30.0), ("sky", "feed.sky", 20), ("s", "sensor.temperature", 40), ("odd", "feeding.time", 50)] {
+            _ = try await store.write(Record(id: id, kind: kind, time: time, data: ["title": "written"], created: time, updated: time))
+        }
+        let feed = try await store.records(RecordQuery(kinds: ["feed.*"]))
+        XCTAssertEqual(feed.map(\.id), ["p", "sky"])
+        let both = try await store.records(RecordQuery(kinds: [JournalEntry.kind, FeedEntry.kinds], search: "written"))
+        XCTAssertEqual(both.map(\.id), ["p", "sky", "a"])
+        let one = try await store.records(RecordQuery(kinds: ["feed.sky"]))
+        XCTAssertEqual(one.map(\.id), ["sky"])
+        let every = try await store.count(RecordQuery(kinds: []))
+        XCTAssertEqual(every, 5)
+        let counted = try await store.count(RecordQuery(kinds: [JournalEntry.kind, FeedEntry.kinds]))
+        XCTAssertEqual(counted, 3)
+    }
+
     func testTheBookOfWhatTheHubHasNotHeard() async throws {
         let store = try SQLiteRecordStore()
         // With no hub yet, what is written waits all the same.

@@ -1,5 +1,6 @@
 import SwiftUI
 import FractonicaClient
+import FractonicaInstruments
 import FractonicaKit
 
 /// HUB: the link between this device's journal and the hub that keeps the
@@ -7,10 +8,11 @@ import FractonicaKit
 ///
 /// It says how the link stands (`NOT PAIRED`, `IN SYNC`, `SYNCING`,
 /// `OFFLINE`, `REVOKED`, `ANOTHER HUB`), what waits to be sent and what the
-/// hub refused, and it is where a link is made: with the link or the code
-/// that `fr records pair` prints on the hub's machine (on an iPhone or an
-/// iPad its QR code can be read with the camera, `PairingScanner`), to an
-/// address typed or to a hub found on the local network.
+/// hub refused, and it is where a link is made: with the code that PAIR on
+/// the hub's DEVICES page shows, or the link or the code that `fr records pair`
+/// prints on its machine (on an iPhone or an iPad the QR code of either can be
+/// read with the camera, `PairingScanner`), to an address typed or to a hub
+/// found on the local network.
 ///
 /// The journal works with no hub at all: nothing here is needed to read or
 /// to write.
@@ -107,6 +109,7 @@ struct HubScreen: View {
         #if os(iOS)
         .fullScreenCover(isPresented: $scans) {
             PairingScanner(live: model.live) { link in model.journal.take(scanned: link) }
+                .leavesBySwipe { scans = false }
                 .environment(\.theme, theme)
                 .carriesLiveLine(model.live, theme)
                 .showsIdentity(model, theme, space)
@@ -219,14 +222,14 @@ struct HubScreen: View {
     /// How a link is made, in one sentence: with the camera where there is one to hold up.
     private static var howToPair: String {
         #if os(iOS)
-        "On the hub's machine run  fr records pair . Scan the code it shows, paste its link here, or type the address and the code."
+        "On the hub's DEVICES page press PAIR. Scan the code it shows, or type the address and the code. On its machine  fr records pair  does the same, and prints a link to paste here."
         #else
-        "On the hub's machine run  fr records pair  and paste its link here, or type the address and the code."
+        "On the hub's DEVICES page press PAIR, and type the address and the code. On its machine  fr records pair  does the same, and prints a link to paste here."
         #endif
     }
 
     private func takeIfPasted(_ text: String) {
-        guard text.contains("\(PairingLink.scheme)://") else { return }
+        guard PairingDraft.holdsLink(text) else { return }
         model.journal.take(pasted: text)
     }
 }

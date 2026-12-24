@@ -8,6 +8,8 @@ import FractonicaKit
 ///     icon-ios.png   1024 × 1024, full bleed, no alpha (iOS masks it itself)
 ///     icon-mac.png   1024 × 1024, the plate as a rounded square inside the
 ///                    margins a Mac icon keeps, on a transparent ground
+///     icon-device.png  1024 × 1024, the small app Fractonica Device: the
+///                    device's own mark on the same plate
 ///
 /// The picture is the hero ring of a Helion on the plate: the same
 /// `InstrumentRenderer`, bare (no orrery, no words), reading SPEC vector A
@@ -42,6 +44,14 @@ enum IconRenderer {
                 failures += 1
                 continue
             }
+        }
+        let size = CGSize(width: side, height: side)
+        let device = ImageRenderer(content: DeviceIconView(theme: theme).frame(width: side, height: side))
+        device.proposedSize = ProposedViewSize(size)
+        if let image = SnapshotRunner.rasterize(device, size: size, scale: 1, opaque: true) {
+            if !SnapshotRunner.write(image, to: folder.appendingPathComponent("icon-device.png")) { failures += 1 }
+        } else {
+            failures += 1
         }
         return failures == 0 ? 0 : 1
     }
@@ -83,6 +93,30 @@ private struct IconView: View {
             PlateRenderer.draw(center: center, firstRadius: IconView.ringRadius * 1.37, in: &ink)
             let metrics = InstrumentMetrics.inspector(center: center, radius: IconView.ringRadius)
             InstrumentRenderer.draw(reading, geometry: InstrumentGeometry(metrics: metrics, focus: reading.focus), in: &ink)
+        }
+    }
+}
+
+/// The small app's icon: a phone with the eye of its camera, lit, on the plate.
+private struct DeviceIconView: View {
+    let theme: Theme
+    private static let box: CGFloat = 150
+
+    var body: some View {
+        let theme = theme
+        Canvas { context, size in
+            context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(theme.palette.void))
+            let scale = size.width / DeviceIconView.box, center = CGPoint(x: DeviceIconView.box / 2, y: DeviceIconView.box / 2)
+            context.scaleBy(x: scale, y: scale)
+            var ink = Ink(context: context, theme: theme, layout: .phone, pixelsPerPoint: scale, pixelOrigin: .zero)
+            ink.circle(center, radius: DeviceIconView.box, fill: theme.palette.plate)
+            PlateRenderer.draw(center: center, firstRadius: 62, in: &ink)
+            // The mark is drawn small everywhere else: its line grows with it here.
+            var pen = context
+            pen.translateBy(x: center.x, y: center.y)
+            pen.scaleBy(x: 3.4, y: 3.4)
+            var large = Ink(context: pen, theme: theme, layout: .phone, pixelsPerPoint: 0, pixelOrigin: .zero)
+            PhoneMark.draw(center: .zero, radius: 12, color: theme.palette.lumen, in: &large)
         }
     }
 }

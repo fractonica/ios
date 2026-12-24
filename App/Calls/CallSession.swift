@@ -15,11 +15,9 @@ protocol CallCameras: AnyObject {
     /// What this device can show, once it runs.
     var offers: [StoryCameras] { get }
     func turn(to cameras: StoryCameras)
-    /// Films until ``stopFilming()``, `seconds` at the longest; `lasts` says
-    /// how long, told the moment of the first frame.
-    func film(
-        longest seconds: Double, lasts: @escaping @Sendable (Instant) -> Double, began: @escaping @Sendable (Instant) -> Void
-    ) async -> StoryStage.Film?
+    /// Films until ``stopFilming()``; where there is a `lasts`, for as many
+    /// seconds as it says at the longest, told the moment of the first frame.
+    func film(lasts: (@Sendable (Instant) -> Double)?, began: @escaping @Sendable (Instant) -> Void) async -> StoryStage.Film?
     func stopFilming()
     /// What a camera sees now.
     func still(_ side: StorySide) async -> CGImage?
@@ -76,12 +74,11 @@ struct CallHands {
 /// Fractonica app did it (docs/design/calls.md).
 ///
 /// - **Answered**: nothing more is asked. The cameras run from the first
-///   ring. The filming begins half a story before the node (at once, when
-///   picked up later than that, or when the person begins it) and ends by
-///   itself as long after the node as it began before it: the node is in
-///   the story's very middle (the owner, 2026-12-22). It may be hung up
-///   before. Then the story is made and the entry written.
-/// - **Muted**: the same with the screen dark.
+///   ring, and film from the pick-up until it is hung up, however long that
+///   is (the owner, 2026-12-23). Then the story is made and the entry
+///   written.
+/// - **Muted**: the same with the screen dark; nobody looks at it, so its
+///   film ends by itself a Flavon after the node, as the first app's did.
 /// - **Declined**: a photo from each camera.
 /// - **Rung out**: an entry that says it was missed.
 @MainActor
@@ -111,10 +108,10 @@ final class CallSession: Identifiable {
     private(set) var picture = CallPicture.none
     /// Whether the cameras were asked for and have answered.
     private(set) var isPictureKnown = false
-    /// The cameras run, and the filming waits for its time.
-    private(set) var isWaiting = false
     /// The filming runs.
     private(set) var isFilming = false
+    /// When it began, on the app's clock.
+    private(set) var began: Instant?
     /// How far the story's writing is, 0 ... 1.
     private(set) var written = 0.0
     /// Photos taken while it films.
@@ -132,7 +129,6 @@ final class CallSession: Identifiable {
     @ObservationIgnored private var pause: Task<Void, Never>?
     @ObservationIgnored private var work: Task<Void, Never>?
     @ObservationIgnored private var isHungUp = false
-    @ObservationIgnored private var beginsNow = false
     /// What waits to be kept, for another try.
     @ObservationIgnored private var film: StoryStage.Film?
     /// The film a story was made of, until the entry is kept.
@@ -193,26 +189,6 @@ final class CallSession: Identifiable {
         }
     }
 
-    /// Begins the filming now, before its time.
-    func filmNow() {
-        guard isWaiting else { return }
-        beginsNow = true
-        pause?.cancel()
-    }
-
-    /// Returns when the filming is to begin.
-    private func untilItsTime() async {
-        while !isHungUp, !beginsNow {
-            let left = Double(node.films.microseconds - hands.now().microseconds) / 1_000_000
-            guard left > 0 else { break }
-            isWaiting = true
-            let pause = Task { _ = try? await Task.sleep(for: .seconds(left), tolerance: .milliseconds(5)) }
-            self.pause = pause
-            await pause.value
-        }
-        isWaiting = false
-    }
-
     private func run(muted: Bool) async {
         // The second after the pick-up passes while the cameras are asked for.
         let pause = Task { [settle] in _ = try? await Task.sleep(for: .seconds(settle)) }
@@ -222,13 +198,14 @@ final class CallSession: Identifiable {
         if picture == .ready {
             if isHungUp { pause.cancel() }
             await pause.value
-            await untilItsTime()
             if !isHungUp {
                 // The first frame's moment is the device's; the call's own clock may be pinned.
-                let shift = hands.now().microseconds - Instant.now.microseconds, length = length
+                let shift = hands.now().microseconds - Instant.now.microseconds, length = mutedLength
+                let onClock: @Sendable (Instant) -> Instant = { Instant(microseconds: $0.microseconds + shift) }
+                let ends: @Sendable (Instant) -> Double = { length(onClock($0)) }
                 film = await cameras.film(
-                    longest: length(hands.now()), lasts: { length(Instant(microseconds: $0.microseconds + shift)) },
-                    began: { [weak self] _ in Task { @MainActor in self?.filmingBegan() } })
+                    lasts: muted ? ends : nil,
+                    began: { [weak self] start in Task { @MainActor in self?.filmingBegan(at: onClock(start)) } })
             }
         } else {
             // Nothing to film with: the call goes on until it is hung up.
@@ -240,23 +217,29 @@ final class CallSession: Identifiable {
         await finish()
     }
 
-    private func filmingBegan() {
+    private func filmingBegan(at start: Instant) {
         guard phase == .filming else { return }
-        isFilming = true
+        (isFilming, began) = (true, start)
         // Hung up before the first frame came.
         if isHungUp { cameras.stopFilming() }
     }
 
-    /// How many seconds a film lasts that begins at a moment: as long after
-    /// the node as before it, a Flavon at the least. One that begins after
-    /// the node has none in it: it runs until it is hung up, a story's
-    /// length at the most.
-    var length: @Sendable (Instant) -> Double {
+    /// How many seconds a muted call's film lasts that begins at a moment:
+    /// until a Flavon after the node, or after its own beginning.
+    var mutedLength: @Sendable (Instant) -> Double {
         { [clock, node] start in
-            guard start < node.instant else { return StoryFilming.longest(clock, from: start) }
-            let both = Double(node.instant.microseconds - start.microseconds) * 2 / 1_000_000
-            return max(both, StoryFilming.longest(clock, from: start, flavons: 1))
+            let from = max(start, node.instant)
+            return Double(from.microseconds - start.microseconds) / 1_000_000 + StoryFilming.flavon(clock, from: from)
         }
+    }
+
+    /// How far the film is towards having its node in the very middle: 1
+    /// once as much is filmed after the node as before it. The film runs on
+    /// until it is hung up. `nil` where no node is in it.
+    func balance(at now: Instant) -> Double? {
+        guard let began, began < node.instant else { return nil }
+        let half = Double(node.instant.microseconds - began.microseconds)
+        return min(max(Double(now.microseconds - began.microseconds) / (2 * half), 0), 1)
     }
 
     @ObservationIgnored private var hangsUp: CheckedContinuation<Void, Never>?
@@ -269,7 +252,7 @@ final class CallSession: Identifiable {
     /// The button that ends the call; leaving the screen is the same.
     func hangUp() {
         guard phase == .filming, !isHungUp else { return }
-        (isHungUp, isWaiting) = (true, false)
+        isHungUp = true
         pause?.cancel()
         hangsUp?.resume()
         hangsUp = nil

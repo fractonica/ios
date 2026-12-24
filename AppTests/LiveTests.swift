@@ -5,9 +5,10 @@ import ImageIO
 import XCTest
 import FractonicaNode
 @testable import Fractonica
+@testable import FractonicaInstruments
 
-/// The phone's cameras and microphone, lent to the hub: who may use what and
-/// when, and what becomes of a picture and of a sound on the way. Nothing
+/// The phone's cameras and microphone, lent to the hub (a Mac's:
+/// `MacDevicesTests`): who may use what and when, and what becomes of a picture and of a sound on the way. Nothing
 /// here opens a real camera or a real microphone.
 @MainActor
 final class LiveTests: XCTestCase {
@@ -18,8 +19,13 @@ final class LiveTests: XCTestCase {
         var says = true
         private(set) var asked: [LiveInstrument] = []
         private(set) var films: [[LiveInstrument: CameraWish]] = []
+        private(set) var lights: [Int] = []
+        private(set) var measures: [[LiveInstrument: SensorWish]] = []
         private(set) var rates: [Int] = []
         private(set) var settledAfter = 0
+        private(set) var looked = 0
+        /// Which camera is the Mac's, as it was last said.
+        private(set) var used: String?
 
         func has(_ instrument: LiveInstrument) -> Bool { true }
         func permission(for instrument: LiveInstrument) -> LivePermission { permissions[instrument] ?? .allowed }
@@ -28,12 +34,25 @@ final class LiveTests: XCTestCase {
             permissions[instrument] = says ? .allowed : .refused
             return says
         }
-        func film(_ wishes: [LiveInstrument: CameraWish]) { films.append(wishes) }
+        func film(_ wishes: [LiveInstrument: CameraWish], light: Int) {
+            films.append(wishes)
+            lights.append(light)
+        }
+        func measure(_ wishes: [LiveInstrument: SensorWish]) { measures.append(wishes) }
+        private(set) var shines: [Double] = []
+        private(set) var shakes: [VibrationStep?] = []
+        func shine(_ brightness: Double) { shines.append(brightness) }
+        func vibrate(_ step: VibrationStep?) { shakes.append(step) }
         func hear(at rate: Int) { rates.append(rate) }
         func settled() async { settledAfter = films.count }
+        func look() { looked += 1 }
+        func use(camera: String?) { used = camera }
 
         var running: Set<LiveInstrument> { Set(films.last?.keys.map { $0 } ?? []) }
     }
+
+    /// A phone without its button and its sensors, which have tests of their own (`SensorTests`).
+    private static let eyesAndEars = LiveTable(instruments: [.back, .front, .mic])
 
     private let hd = CameraWish(longSide: 1280, shortSide: 720, quality: 80)
     private var folders: [URL] = []
@@ -49,8 +68,8 @@ final class LiveTests: XCTestCase {
         return folder
     }
 
-    private func model(_ devices: FakeDevices, on: [LiveInstrument] = LiveInstrument.allCases) async -> LiveModel {
-        let model = LiveModel(source: .made, folder: nil, devices: devices)
+    private func model(_ devices: FakeDevices, on: [LiveInstrument] = eyesAndEars.instruments) async -> LiveModel {
+        let model = LiveModel(source: .made, folder: nil, table: LiveTests.eyesAndEars, devices: devices)
         for instrument in on { await model.setSwitch(true, of: instrument) }
         return model
     }
@@ -58,9 +77,9 @@ final class LiveTests: XCTestCase {
     // MARK: Who may, and when
 
     func testAllAreOffUntilThePersonSaysSo() async {
-        let devices = FakeDevices(), model = LiveModel(source: .made, folder: nil, devices: devices)
-        XCTAssertEqual(LiveInstrument.allCases.map(\.name), ["back", "front", "mic"], "the order is the port")
-        XCTAssertEqual(LiveInstrument.allCases.map(model.access), [.off, .off, .off])
+        let devices = FakeDevices(), model = LiveModel(source: .made, folder: nil, table: LiveTests.eyesAndEars, devices: devices)
+        XCTAssertEqual(LiveTable.phone.instruments.prefix(3).map(\.name), ["back", "front", "mic"], "the order is the port")
+        XCTAssertEqual(LiveTests.eyesAndEars.instruments.map(model.access), [.off, .off, .off])
         // A wish that comes all the same starts nothing.
         model.wants(.back, hd)
         model.wantsSound(at: 48_000)
@@ -76,7 +95,7 @@ final class LiveTests: XCTestCase {
     }
 
     func testARefusalStandsAsOff() async {
-        let devices = FakeDevices(), model = LiveModel(source: .made, folder: nil, devices: devices)
+        let devices = FakeDevices(), model = LiveModel(source: .made, folder: nil, table: LiveTests.eyesAndEars, devices: devices)
         devices.permissions = [.back: .notAsked, .mic: .refused]
         devices.says = false
         await model.setSwitch(true, of: .back)
@@ -107,19 +126,19 @@ final class LiveTests: XCTestCase {
 
     func testTheSwitchesBelongToOneHub() async {
         let folder = folder(), here = LiveModel.Owner(hub: "one", client: "a")
-        let model = LiveModel(source: .made, folder: folder, devices: FakeDevices())
+        let model = LiveModel(source: .made, folder: folder, table: LiveTests.eyesAndEars, devices: FakeDevices())
         model.belongs(to: here)
         await model.setSwitch(true, of: .front)
         await model.setSwitch(true, of: .mic)
         // Another start of the app.
-        let again = LiveModel(source: .made, folder: folder, devices: FakeDevices())
+        let again = LiveModel(source: .made, folder: folder, table: LiveTests.eyesAndEars, devices: FakeDevices())
         XCTAssertEqual(again.switches, [.front, .mic])
         again.belongs(to: here)
         XCTAssertEqual(again.switches, [.front, .mic])
         // The same hub after it revoked the app: another client, another pairing.
         again.belongs(to: LiveModel.Owner(hub: "one", client: "b"))
         XCTAssertTrue(again.switches.isEmpty)
-        XCTAssertTrue(LiveModel(source: .made, folder: folder, devices: FakeDevices()).switches.isEmpty)
+        XCTAssertTrue(LiveModel(source: .made, folder: folder, table: LiveTests.eyesAndEars, devices: FakeDevices()).switches.isEmpty)
         // And unpaired there is nobody to lend to.
         await again.setSwitch(true, of: .back)
         again.belongs(to: nil)
@@ -134,7 +153,7 @@ final class LiveTests: XCTestCase {
         model.wantsSound(at: 48_000)
         XCTAssertEqual(model.live, [.back, .mic])
         await model.take(.story)
-        XCTAssertEqual(LiveInstrument.allCases.map(model.access), [.taken, .taken, .taken])
+        XCTAssertEqual(LiveTests.eyesAndEars.instruments.map(model.access), [.taken, .taken, .taken])
         XCTAssertEqual(devices.films.last, [:])
         XCTAssertEqual(devices.rates, [48_000, 0])
         XCTAssertEqual(devices.settledAfter, devices.films.count, "it returns when the cameras rest")
@@ -145,7 +164,7 @@ final class LiveTests: XCTestCase {
         model.wants(.front, nil)
         model.wantsSound(at: 0)
         model.giveBack(.story)
-        XCTAssertEqual(LiveInstrument.allCases.map(model.access), [.open, .open, .open])
+        XCTAssertEqual(LiveTests.eyesAndEars.instruments.map(model.access), [.open, .open, .open])
         XCTAssertEqual(devices.running, [])
         // The hub asks again.
         model.wants(.back, hd)
@@ -156,7 +175,7 @@ final class LiveTests: XCTestCase {
         let devices = FakeDevices(), model = await model(devices)
         model.wantsSound(at: 48_000)
         await model.take(.scanner)
-        XCTAssertEqual(LiveInstrument.allCases.map(model.access), [.taken, .taken, .open])
+        XCTAssertEqual(LiveTests.eyesAndEars.instruments.map(model.access), [.taken, .taken, .open])
         XCTAssertEqual(model.live, [.mic])
     }
 
@@ -237,10 +256,8 @@ final class LiveTests: XCTestCase {
         XCTAssertEqual(source(["--journal-home", "/tmp/x", "--live", "made"], .live), .made)
         XCTAssertEqual(source(["--live", "shown"], .off), .shown)
         XCTAssertNil(LaunchArguments(["--live", "device"]).live)
-        #if os(macOS)
-        XCTAssertEqual(source([], .live), .none, "a Mac lends nothing")
-        XCTAssertTrue(LiveModel(source: .none, folder: nil).instruments.isEmpty)
-        #endif
+        XCTAssertEqual(source([], .live), .device)
+        XCTAssertEqual(source([], .off), .demo)
     }
 
     func testWhatIsSaidOfThem() async {
@@ -277,9 +294,11 @@ final class LiveTests: XCTestCase {
     }
 
     /// Everything the encoder makes of `count` pictures, a thirtieth of a second apart.
-    private func encode(_ wishes: [CameraWish], count: Int, of picture: CVPixelBuffer) async -> [Data] {
+    private func encode(
+        _ wishes: [CameraWish], count: Int, of picture: CVPixelBuffer, scaler: @escaping @Sendable () -> (any Scaler)? = Scalers.make
+    ) async -> [Data] {
         let made = Made()
-        let encoder = PictureEncoder { data, _ in made.add(data) }
+        let encoder = PictureEncoder(scaler: scaler) { data, _ in made.add(data) }
         var time = 100.0
         for wish in wishes {
             encoder.set(wish)
@@ -303,9 +322,14 @@ final class LiveTests: XCTestCase {
         func add(_ data: Data) { lock.withLock { pictures.append(data) } }
     }
 
-    func testItMakesWholePicturesAndFollowsTheWish() async throws {
-        let picture = try XCTUnwrap(MadeDevices.picture(of: .back, at: 0))
-        let made = await encode([hd, CameraWish(longSide: 640, shortSide: 360, quality: 40)], count: 3, of: picture)
+    func testItMakesWholePicturesAndFollowsTheWish() async throws { try await makesWholePictures(with: Scalers.make) }
+
+    /// What an iPhone with iOS 15 scales with. Its pictures are the same.
+    func testAnOldPhonesPicturesAreTheSame() async throws { try await makesWholePictures { ImageScaler() } }
+
+    private func makesWholePictures(with scaler: @escaping @Sendable () -> (any Scaler)?) async throws {
+        let picture = try XCTUnwrap(MadeDevices.picture(at: 0))
+        let made = await encode([hd, CameraWish(longSide: 640, shortSide: 360, quality: 40)], count: 3, of: picture, scaler: scaler)
         XCTAssertEqual(made.count, 6)
         for (index, data) in made.enumerated() {
             XCTAssertEqual(data.prefix(2), Data([0xFF, 0xD8]))
@@ -322,7 +346,7 @@ final class LiveTests: XCTestCase {
     /// Two cameras, thirty pictures a second each, with the system's own
     /// encoder. (A simulator has none, and makes about seven.)
     func testItKeepsUpWithBothCameras() async throws {
-        let pictures = try LiveInstrument.cameras.map { try XCTUnwrap(MadeDevices.picture(of: $0, at: 0)) }
+        let pictures = try LiveTable.phone.cameras.map { try XCTUnwrap(MadeDevices.picture(isBlue: $0 == .front, at: 0)) }
         let began = ContinuousClock.now
         for picture in pictures {
             let made = await encode([hd], count: 30, of: picture)
@@ -333,7 +357,7 @@ final class LiveTests: XCTestCase {
     }
 
     func testItKeepsThePaceItIsGiven() async throws {
-        let picture = try XCTUnwrap(MadeDevices.picture(of: .front, at: 0))
+        let picture = try XCTUnwrap(MadeDevices.picture(isBlue: true, at: 0))
         let made = await encode([CameraWish(longSide: 640, shortSide: 360, quality: 50, mostPerSecond: 10)], count: 30, of: picture)
         XCTAssertEqual(made.count, 10, "ten of a second's thirty")
     }

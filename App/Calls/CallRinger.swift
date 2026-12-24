@@ -1,6 +1,7 @@
 #if os(iOS)
 import AudioToolbox
 import AVFAudio
+import FractonicaInstruments
 
 /// Rings a call while the app is in front: its sound round and round, and a
 /// vibration at a pace of its own. The app's sound has one owner (`SoundSession`),

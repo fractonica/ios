@@ -51,10 +51,10 @@ final class OldJournalTests: XCTestCase {
         let started = Date()
         await journal.pair()
         XCTAssertNil(journal.pairing.problem)
-        await eventually("the old entries are here", within: 60) { self.journal.count == 620 && self.journal.status.state == .idle && self.journal.status.pending == 0 }
+        await eventually("the old entries are here", within: 60) { self.journal.count == 622 && self.journal.status.state == .idle && self.journal.status.pending == 0 }
         print("The first pull took \(Date().timeIntervalSince(started)) s")
-        XCTAssertEqual(journal.count, 652 - 33 + 1, "what was deleted stays so")
-        XCTAssertEqual(journal.entries.count, 620)
+        XCTAssertEqual(journal.count, 652 - 33 + 2 + 1, "what was deleted stays so; the two dates are shown")
+        XCTAssertEqual(journal.entries.count, 622)
         XCTAssertTrue(journal.status.parked.isEmpty)
         // Nothing was fetched but the records: no film, no voice, no photo.
         XCTAssertEqual(fetched(), [])
@@ -64,8 +64,8 @@ final class OldJournalTests: XCTestCase {
         let clocked = ContinuousClock().measure {
             for _ in 0 ..< 10 { reading = JournalReading.read(journal.entries, clock: clock, mode: .earth, zone: utc) }
         }
-        print("Reading 620 entries takes \(clocked / 10)")
-        XCTAssertEqual(reading.sections.flatMap(\.rows).count, 620)
+        print("Reading 622 entries takes \(clocked / 10)")
+        XCTAssertEqual(reading.sections.flatMap(\.rows).count, 622)
         XCTAssertLessThan(clocked / 10, .milliseconds(120))
         XCTAssertFalse(reading.sections.flatMap(\.rows).contains { $0.id.hasPrefix("dispatch.") || $0.id.hasPrefix("worker.") })
         XCTAssertEqual(journal.reading(clock: clock, mode: .earth, zone: utc), reading)
@@ -121,7 +121,7 @@ final class OldJournalTests: XCTestCase {
             XCTAssertEqual(after.zone, before.zone)
         }
 
-        // The kinds this app does not show are as they were, on both sides.
+        // What is no entry is as it was, on both sides.
         for record in old.records where record.kind != JournalEntry.kind {
             let there = try await api.record(id: record.id)
             XCTAssertEqual(there.record.data, record.data, record.kind)
@@ -146,8 +146,8 @@ final class OldJournalTests: XCTestCase {
 
 /// A made-up journal in the old one's shape (`fractonica/clock`,
 /// hub/API.md) and in its numbers: 652 entries, of them 33 deleted, 27 with
-/// no title, 522 at a node, 12 time-lapses, 51 with a voice; and the four
-/// kinds this app does not show.
+/// no title, 522 at a node, 12 time-lapses, 51 with a voice; two dates; and
+/// the three kinds this app does not show.
 @MainActor
 private struct OldJournal {
     var records: [Record] = []

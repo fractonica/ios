@@ -22,53 +22,40 @@ struct StoryReading: Hashable, Sendable {
     }
 }
 
-/// The frame of a story, in points: 360 across, and as tall as its shape
-/// makes it. A story is filmed in the shape of the phone's own screen, so
-/// that it fills it both when it is filmed and when it is played (the owner,
-/// 2026-12-22); elsewhere it is the usual 9 by 16. What lies over the picture
-/// is laid out in it, and drawn at whatever scale the picture has.
-struct StoryFrame: Equatable, Sendable {
-    /// The usual shape: 1080 × 1920 pixels, three to a point.
-    static let standard = StoryFrame(picture: CGSize(width: 1080, height: 1920))
+/// The frame of a story, in points, 360 across: a black strip with the
+/// mirrored Earth and the moment, and under it two squares, the front
+/// camera's and the back one's (the owner, 2026-12-23). The same on every
+/// device: the cameras can be turned while a story runs, and its shape is one.
+enum StoryFrame {
     static let width: CGFloat = 360
-    let height: CGFloat
-    /// How far down the band's lines begin: a screen that is taller than 9 by
-    /// 16 has its front camera in the picture's top.
-    let top: CGFloat
-
-    /// The frame of a picture of this shape.
-    init(picture: CGSize) {
-        height = StoryFrame.width * picture.height / max(picture.width, 1)
-        top = height > 700 ? 50 : 0
-    }
-
-    var size: CGSize { CGSize(width: StoryFrame.width, height: height) }
-    /// The height of the soft dark band at the top that the Earth and the
-    /// lines stand on.
-    var band: CGFloat { top + 116 }
+    /// The strip's height.
+    static let strip: CGFloat = 84
+    static let size = CGSize(width: width, height: strip + 2 * width)
+    /// The pixels a story is filmed at: three to a point, each square 1080 a
+    /// side, as a camera gives it.
+    static let pixels = (width: 1080, height: 2412)
     /// The radius of each disc of the mirrored Earth.
     static let earth: CGFloat = 32
     /// How far the two discs stand from the picture's edges.
     static let margin: CGFloat = 12
 
-    /// The pixels a story is filmed at on a display `size` large: 1920 tall,
-    /// as a camera gives them, and as narrow as a phone's own screen. No
-    /// other display lends a story its shape.
-    static func pixels(display size: CGSize, isPhone: Bool) -> (width: Int, height: Int) {
-        guard isPhone, size.width > 0 else { return (1080, 1920) }
-        let shape = min(max(size.height / size.width, 16.0 / 9.0), 2.2)
-        // An even number: HEVC knows no other.
-        return (2 * Int((960 / shape).rounded()), 1920)
-    }
+    /// How much of a picture `height` tall is the strip.
+    static func strip(of height: CGFloat) -> CGFloat { (height * strip / size.height).rounded() }
 
-    /// Where a picture of shape `picture` lies on a display: whole and in the
-    /// middle, or over all of it where next to nothing of it is lost.
-    static func place(_ picture: CGSize, on display: CGSize) -> CGRect {
-        guard picture.width > 0, picture.height > 0, display.width > 0, display.height > 0 else { return CGRect(origin: .zero, size: display) }
-        let across = display.width / picture.width, down = display.height / picture.height
-        let scale = max(across, down) / min(across, down) < 1.03 ? max(across, down) : min(across, down)
-        let size = CGSize(width: picture.width * scale, height: picture.height * scale)
-        return CGRect(x: (display.width - size.width) / 2, y: (display.height - size.height) / 2, width: size.width, height: size.height)
+    /// Where a picture of shape `picture` lies on a display whose front
+    /// camera takes the uppermost `top` of it. A story of this shape lies
+    /// whole under the camera. Any other (the first ones had the shape of a
+    /// screen) lies whole and in the middle, or over all of the display where
+    /// next to nothing of it is lost.
+    static func place(_ picture: CGSize, on display: CGSize, top: CGFloat = 0) -> CGRect {
+        guard picture.width > 0, picture.height > 0, display.width > 0, display.height > top else { return CGRect(origin: .zero, size: display) }
+        let hasStrip = abs(picture.height / picture.width - size.height / size.width) < 0.01
+        let free = hasStrip ? CGRect(x: 0, y: top, width: display.width, height: display.height - top) : CGRect(origin: .zero, size: display)
+        let across = free.width / picture.width, down = free.height / picture.height
+        let covers = !hasStrip && max(across, down) / min(across, down) < 1.03
+        let scale = covers ? max(across, down) : min(across, down)
+        let shown = CGSize(width: picture.width * scale, height: picture.height * scale)
+        return CGRect(x: free.midX - shown.width / 2, y: free.midY - shown.height / 2, width: shown.width, height: shown.height)
     }
 
     /// A moment `seconds` into a story that began at `start`: the same
@@ -85,17 +72,15 @@ struct StoryEarths: @unchecked Sendable {
     let right: CGImage?
 }
 
-/// What lies over a story's picture, across its top: the mirrored Earth at
-/// the story's moment, one disc at each side, and between them the Helion's
-/// name, the date and the running time, on a soft dark band so that they
-/// read over any picture (D25, D26, D27; the pair and the name are the
-/// owner's, 2026-12-21). One view for the camera's live picture and for the
-/// file (``StoryOverlay``), so both show the same.
+/// The strip at a story's top: the mirrored Earth at the moment shown, one
+/// disc at each side, and between them the Helion's name, the date and the
+/// running time, on black (D25, D26, D27; the pair and the name are the
+/// owner's, 2026-12-21, the strip 2026-12-23). One view for the camera's
+/// live picture and for the file (``StoryOverlay``), so both show the same.
 struct StoryBand: View {
     let reading: StoryReading
     let earths: StoryEarths
     let theme: Theme
-    var frame = StoryFrame.standard
 
     var body: some View {
         let scribe = Scribe(sheet: theme), palette = theme.palette
@@ -116,15 +101,8 @@ struct StoryBand: View {
             disc(earths.right)
         }
         .padding(.horizontal, StoryFrame.margin)
-        .padding(.top, frame.top + 10)
-        .frame(width: StoryFrame.width, height: frame.band, alignment: .top)
-        .background(
-            LinearGradient(
-                stops: [
-                    .init(color: palette.void.opacity(0.88), location: 0), .init(color: palette.void.opacity(0.76), location: 0.68),
-                    .init(color: palette.void.opacity(0), location: 1),
-                ],
-                startPoint: .top, endPoint: .bottom))
+        .frame(width: StoryFrame.width, height: StoryFrame.strip)
+        .background(palette.void)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Moment")
         .accessibilityValue([reading.name, reading.date, reading.time].filter { !$0.isEmpty }.joined(separator: ", "))
@@ -146,27 +124,25 @@ struct StoryBand: View {
     }
 }
 
-/// The band as a picture, for the file: drawn once for each reading (a
+/// The strip as a picture, for the file: drawn once for each reading (a
 /// reading lasts a Blink, about nine frames).
 @MainActor
 enum StoryOverlay {
-    /// The mirrored Earth for a story that begins at `start`: one pair for
-    /// the whole story (it lasts three Flavons; the Earth turns a quarter of
-    /// a degree in them).
-    static func earths(_ clock: Catalogue, at start: Instant, theme: Theme) -> StoryEarths {
+    /// The mirrored Earth at a moment: one pair for each Flavon, in which it
+    /// turns a twelfth of a degree (`GlobeRenderer` keeps them).
+    static func earths(_ clock: Catalogue, at moment: Instant, theme: Theme) -> StoryEarths {
         func disc(_ picture: CentreEarth) -> CGImage? {
-            GlobeRenderer.image(clock, at: start, picture: picture, radius: StoryFrame.earth, pixelsPerPoint: 6, theme: theme)
+            GlobeRenderer.image(clock, at: moment, picture: picture, radius: StoryFrame.earth, pixelsPerPoint: 6, theme: theme)
         }
         return StoryEarths(left: disc(.leftHalf), right: disc(.rightHalf))
     }
 
-    /// The band for a picture of `picture` pixels: as wide as it, by the
-    /// band's height at that scale, clear where nothing is drawn.
+    /// The strip for a picture of `picture` pixels: as wide as it, by the
+    /// strip's height at that scale.
     static func image(_ reading: StoryReading, earths: StoryEarths, theme: Theme, picture: CGSize) -> CGImage? {
-        let frame = StoryFrame(picture: picture), scale = picture.width / StoryFrame.width
-        let size = CGSize(width: StoryFrame.width, height: frame.band)
-        let renderer = ImageRenderer(content: StoryBand(reading: reading, earths: earths, theme: theme, frame: frame))
+        let size = CGSize(width: StoryFrame.width, height: StoryFrame.strip)
+        let renderer = ImageRenderer(content: StoryBand(reading: reading, earths: earths, theme: theme))
         renderer.proposedSize = ProposedViewSize(size)
-        return SnapshotRunner.rasterize(renderer, size: size, scale: scale)
+        return SnapshotRunner.rasterize(renderer, size: size, scale: picture.width / StoryFrame.width)
     }
 }

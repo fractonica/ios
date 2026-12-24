@@ -9,8 +9,9 @@
 >
 > **Since then a node calls** instead of only announcing itself: the true alarm of Q5 and the automatic capture of
 > the first app, [calls.md](calls.md). What §8.2 says of a press on an alarm holds for the Mac alone now.
-> **A node rings 3 Flavons before now**, not 2, and 32 are queued, not 40: calls.md, §2.2 and §2.3, which also has
-> the notifications of what does not ring.
+> **A node rings 1 Flavon before now**, not 2, and 32 are queued, not 40: calls.md, §2.2 and §2.3, which also has
+> the notifications of what does not ring. **A story's length, its shape and its lens are §8.6 now** (2026-12-23), not
+> what D24 to D27 and §8.5 say.
 
 The owner's words (2026-12-21):
 
@@ -505,3 +506,32 @@ far, and CLOSE stands with the entry's emoji and title over the foot. A swipe fr
 it fills the window (Space plays and stops, Escape closes). A story of another shape, such as those of the first app or
 those filmed before this, is shown whole in the middle: to fill the screen it would have to be cut, and the discs of the band with
 it. Up to 3 % is cut, so that a story of one iPhone leaves no hairline on another.
+
+### 8.6 No end, a black strip and two squares (2026-12-23)
+
+> remove auto terminating of the story, let me film as much as I want (like in the old app). use wide lens for back
+> camera. instead of overlaying mirror earths and date, lets add black strip on top with those, and place 2 squares with
+> front and back camera views below
+
+**The shape (changes D24, D27 and §8.5).** One shape on every device: 1080 × 2412. A black strip of 252 with the
+mirrored pair, the Helion's name, the date and the time; nothing of the picture lies under it any more. Below it two
+squares of 1080, the front camera's above the back one's, each cut from the middle of its camera's 1080 × 1920. BACK or
+FRONT alone fills the room of both squares. In points, 360 across, that is a strip of 84 and 720 of picture
+(`StoryFrame`).
+
+**On the display.** The picture lies whole under the phone's own camera, as large as it goes: about 90 % of an iPhone's
+width, with narrow black sides. Buttons and words lie over its foot, as before. What is seen is what is filmed.
+A story of the shape of a screen, filmed the day before, still fills it when it is played; any other is shown whole.
+
+**No end (changes D24).** A story runs until the button is pressed. Under the button the app says how long it runs, in the
+core's words (`1λ 12ν`), and the ring round it fills in one Flavon and empties in the next. Leaving the app ends it, and
+so does a disk that is nearly full: at every fifth second the film's own size and half of it again, for the story to be
+made of it, must still find half a gigabyte beside them. An alarm or a refused telephone call does not
+([calls.md](calls.md), §2.2). A story that could not be written was lost before; now it is tried twice, and then the plain
+film is kept, as a call's is. The Earth in the strip is drawn anew with each Flavon, for a long story.
+
+A minute of film takes about 170 MB while it is filmed, and about 57 MB as a story. The hub takes files of up to 4 GiB,
+which is more than an hour.
+
+**The lens.** At the back the widest one the phone has (0.5×, `builtInUltraWideCamera`), if it can run beside the front
+one; else the usual one. The hub's camera (`docs/design/phone-p1-stage-a.md`) stays at 1×.

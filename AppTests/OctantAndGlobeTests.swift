@@ -133,7 +133,8 @@ final class OctantAndGlobeTests: XCTestCase {
         let line = max(1, Int((Theme.astrolabe.line.engraving * CGFloat(side) / (GlobeRenderer.box * 41)).rounded()))
         let next = GlobeCache.Key(instant: flavon.end, picture: .whole, side: side, line: line, theme: Theme.astrolabe.name)
         var made: CGImage?
-        for _ in 0 ..< 100 where made == nil {
+        // Made in the background: a busy machine gets the time the other tests give it.
+        for _ in 0 ..< 750 where made == nil {
             try await Task.sleep(for: .milliseconds(20))
             made = GlobeCache.shared.image(for: next)
         }

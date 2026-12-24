@@ -34,6 +34,7 @@ import FractonicaKit
 ///                            the hub as the phone's own are (a simulator has no camera), or all three shown
 ///                            as live with nothing sent. A launch that pins anything never uses the
 ///                            device's own cameras and microphone
+///     --screen-page <address> with `--boards demo`: the page that is the screen of DEVICE, in the place of a hub's
 ///     --story-film <movie>   a movie file that stands in for the camera when a story is filmed (a
 ///                            simulator has no camera): pressing the record button "films" it. The file
 ///                            is copied first and stays where it is
@@ -75,6 +76,8 @@ struct LaunchArguments: Equatable, Sendable {
     var boards: String?
     /// What stands behind the instruments the app lends: `made` or `shown`.
     var live: String?
+    /// A page in the place of the hub's, for the screen that is lent to it.
+    var screenPage: String?
     /// A movie that stands in for the camera when a story is filmed: for a
     /// simulator, which has none.
     var storyFilm: String?
@@ -131,6 +134,8 @@ struct LaunchArguments: Equatable, Sendable {
                 journal = ["live", "demo", "empty"].contains(value.lowercased()) ? value.lowercased() : nil
             case "--journal-home":
                 journalHome = value
+            case "--screen-page":
+                screenPage = value
             case "--story-film":
                 storyFilm = value
             case "--call":

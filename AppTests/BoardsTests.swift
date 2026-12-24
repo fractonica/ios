@@ -3,6 +3,7 @@ import FractonicaClient
 import FractonicaKit
 import FractonicaRecords
 @testable import Fractonica
+@testable import FractonicaInstruments
 
 /// BOARDS: which boards a launch shows, what the pages say in each mode, how
 /// a value is set and a command given, and what the hub lets the app do.
@@ -79,10 +80,10 @@ final class BoardsTests: XCTestCase {
     func testTheListSaysWhoIsHereAndSinceWhenTheOthersAreNot() throws {
         let fleet = model().fleet
         let pure = BoardsReading.read(fleet.link, deviceID: fleet.deviceID, clock: clock, now: a, mode: .pure, zone: utc)
-        XCTAssertEqual(pure.state, "4 here")
-        XCTAssertEqual(pure.rows.map(\.name), ["desk-pad", "kitchen-scale", "pocket", "turntable", "attic-pad", "spare-one"])
+        XCTAssertEqual(pure.state, "6 here")
+        XCTAssertEqual(pure.rows.map(\.name), ["desk-pad", "garden-cam", "kitchen-scale", "pocket", "porch-mic", "turntable", "attic-pad", "spare-one"])
         XCTAssertEqual(pure.rows.filter(\.isThisDevice).map(\.name), ["pocket"])
-        XCTAssertEqual(pure.rows[3].what, "button, light, stepper, buzzer, battery")
+        XCTAssertEqual(pure.rows[5].what, "button, light, stepper, buzzer, battery")
         let away = try XCTUnwrap(pure.rows.first { $0.name == "attic-pad" })
         let span = try clock.span(from: a.advanced(byMicroseconds: -290_000_000_000), to: a)
         XCTAssertEqual(away.what, "Away \(span.text(maxParts: 1))")
@@ -331,7 +332,7 @@ final class BoardsTests: XCTestCase {
     func testTheAppShowsItsOwnNameWhenLookedFor() {
         let fleet = model().fleet
         XCTAssertNil(fleet.identity)
-        fleet.showIdentity()
+        fleet.device.showIdentity()
         XCTAssertEqual(fleet.identity, "pocket")
     }
 

@@ -51,10 +51,13 @@ final class CallTests: XCTestCase {
         XCTAssertEqual(begins.whatOfRank, "\(begins.rank.unit.name) begins")
     }
 
-    func testANodeRingsForFiveFlavons() throws {
+    /// It rings a Flavon before the node, a third of a minute: three were too
+    /// early (the owner, 2026-12-23).
+    func testANodeRingsForFourFlavons() throws {
         let node = nodes(1)[0]
-        XCTAssertEqual(try clock.span(from: node.rings, to: node.ends).text(), "5λ")
-        XCTAssertEqual(try clock.span(from: node.rings, to: node.instant).text(), "3λ")
+        XCTAssertEqual(try clock.span(from: node.rings, to: node.ends).text(), "4λ")
+        XCTAssertEqual(try clock.span(from: node.rings, to: node.instant).text(), "1λ")
+        XCTAssertEqual(Double(node.instant.microseconds(since: node.rings)) / 1_000_000, 20.2, accuracy: 0.5)
         XCTAssertFalse(node.isRinging(at: moved(node.rings, -0.001)))
         XCTAssertTrue(node.isRinging(at: node.rings))
         XCTAssertFalse(node.isRinging(at: node.ends))
@@ -74,7 +77,7 @@ final class CallTests: XCTestCase {
 
     func testTheDistanceIsTheCores() throws {
         let node = nodes(1)[0]
-        XCTAssertEqual(CallReading.distance(clock, to: node.instant, from: node.rings), "in 3λ")
+        XCTAssertEqual(CallReading.distance(clock, to: node.instant, from: node.rings), "in 1λ")
         XCTAssertEqual(CallReading.distance(clock, to: node.instant, from: node.instant), "now")
         let after = try clock.instant(byStepping: .flavon, by: 3, from: node.instant)
         XCTAssertEqual(CallReading.distance(clock, to: node.instant, from: after), "3λ ago")
@@ -151,7 +154,7 @@ final class CallTests: XCTestCase {
     // MARK: One call
 
     func testAnAnsweredCallFilmsUntilItIsHungUpAndWritesItsEntry() async throws {
-        let world = MadeWorld(now: nodes(1)[0].films)
+        let world = MadeWorld(now: nodes(1)[0].rings)
         let call = world.session(nodes(1)[0])
         call.open(.ringing)
         XCTAssertEqual(call.phase, .ringing)
@@ -182,7 +185,7 @@ final class CallTests: XCTestCase {
     }
 
     func testPhotosTakenWhileItFilmsFollowTheStory() async throws {
-        let world = MadeWorld(now: nodes(1)[0].films)
+        let world = MadeWorld(now: nodes(1)[0].rings)
         let call = world.session(nodes(1)[0])
         call.open(.answered)
         await call.takePhoto(.back)
@@ -196,75 +199,51 @@ final class CallTests: XCTestCase {
         XCTAssertEqual(world.entries[0].blobs.map(\.name), ["reel", nil, "back", "front"])
     }
 
-    /// The node comes in the very middle of what is filmed (the owner, 2026-12-22).
-    func testAFilmHasItsNodeInTheMiddle() throws {
+    /// It films from the pick-up on, and until it is hung up (the owner, 2026-12-23).
+    func testAnAnsweredCallFilmsAtOnceAndEndsOnlyWhenItIsHungUp() async throws {
         let node = nodes(1)[0]
-        let call = MadeWorld(now: node.rings).session(node)
-        func middle(_ start: Instant) -> Double {
-            Double(node.instant.microseconds - start.microseconds) / 1_000_000 - call.length(start) / 2
-        }
-        let three = Double(node.instant.microseconds(since: node.rings)) / 1_000_000
-        // Three Flavons in all, half of them before the node.
-        XCTAssertEqual(call.length(node.films), three, accuracy: 1e-5)
-        for start in [node.rings, node.films, moved(node.films, 0.4), moved(node.instant, -three / 3)] {
-            XCTAssertEqual(middle(start), 0, accuracy: 1e-5)
-        }
-        // Begun just before it, it runs a Flavon all the same; begun after it, a story's length.
-        let late = moved(node.instant, -1)
-        XCTAssertEqual(call.length(late), StoryFilming.longest(clock, from: late, flavons: 1))
-        XCTAssertGreaterThan(call.length(late), 19)
-        XCTAssertEqual(call.length(moved(node.instant, 1)), StoryFilming.longest(clock, from: moved(node.instant, 1)))
-    }
-
-    func testAnAnsweredCallWaitsForTheTimeToFilm() async throws {
-        let node = nodes(1)[0]
-        let world = MadeWorld(now: moved(node.films, -0.3))
+        let world = MadeWorld(now: node.rings)
         let call = world.session(node)
+        XCTAssertNil(call.balance(at: node.instant), "nothing is filmed yet")
         call.open(.answered)
-        try await eventually { call.isWaiting }
-        XCTAssertFalse(call.isFilming)
-        XCTAssertNil(world.cameras.longest)
-        world.now = node.films
         try await eventually { call.isFilming }
-        XCTAssertFalse(call.isWaiting)
-        XCTAssertEqual(try XCTUnwrap(world.cameras.longest), call.length(node.films), accuracy: 1e-6)
-        // The end is reckoned from the first frame, wherever it falls.
-        let late = try XCTUnwrap(world.cameras.lasts)(moved(.now, 0.5))
-        XCTAssertEqual(late, call.length(node.films) - 1, accuracy: 0.1)
+        XCTAssertNil(world.cameras.lasts, "nothing says how long it may run")
+        // The ring round the button: half full at the node, full once the node is in the middle.
+        let began = try XCTUnwrap(call.began)
+        XCTAssertEqual(Double(began.microseconds(since: node.rings)) / 1_000_000, 0, accuracy: 2)
+        XCTAssertEqual(try XCTUnwrap(call.balance(at: began)), 0)
+        XCTAssertEqual(try XCTUnwrap(call.balance(at: node.instant)), 0.5, accuracy: 1e-6)
+        XCTAssertEqual(try XCTUnwrap(call.balance(at: moved(node.instant, 21))), 1)
+        // Long after that it still films.
+        world.now = moved(node.instant, 3_600)
+        try await Task.sleep(for: .milliseconds(50))
+        XCTAssertEqual(call.phase, .filming)
+        XCTAssertTrue(call.isFilming)
+        XCTAssertEqual(call.balance(at: world.now), 1)
         call.hangUp()
         try await eventually { world.entries.count == 1 }
 
-        // The person begins it before its time.
-        world.now = node.rings
-        let early = world.session(node)
-        early.open(.answered)
-        try await eventually { early.isWaiting }
-        early.filmNow()
-        try await eventually { early.isFilming }
-        XCTAssertEqual(try XCTUnwrap(world.cameras.longest), early.length(node.rings), accuracy: 1e-6)
-        early.hangUp()
+        // Begun after the node, it has no node to stand in its middle.
+        world.now = moved(node.instant, 5)
+        let late = world.session(node)
+        late.open(.answered)
+        try await eventually { late.isFilming }
+        XCTAssertNil(late.balance(at: world.now))
+        late.hangUp()
         try await eventually { world.entries.count == 2 }
-
-        // Hung up while it waits: an entry, and no film.
-        let left = world.session(node)
-        left.open(.answered)
-        try await eventually { left.isWaiting }
-        left.hangUp()
-        try await eventually { world.entries.count == 3 }
-        XCTAssertNil(world.cameras.longest)
-        XCTAssertTrue(world.entries[2].blobs.isEmpty)
     }
 
     /// The system may ring an alarm late on a locked phone: its Answer films.
     func testAnAlarmAnsweredLateStillFilms() async throws {
         let node = nodes(1)[0]
         let world = MadeWorld(now: moved(node.ends, 30))
+        XCTAssertLessThan(world.now, node.closes)
         let calls = await world.model(clock, zone: utc)
         RingingPresses.pressed(.init(node: node.instant.microseconds, kind: node.kind, answers: true))
         let call = try XCTUnwrap(calls.session)
         XCTAssertEqual(call.phase, .filming)
         try await eventually { call.isFilming }
-        XCTAssertEqual((call.cameras as? MadeCameras)?.longest, StoryFilming.longest(clock, from: world.now))
+        XCTAssertNil((call.cameras as? MadeCameras)?.lasts)
         call.hangUp()
         try await eventually { world.entries.map(\.outcome) == [.answered] && calls.session == nil }
         // Later than a Preon after the node it does not.
@@ -274,17 +253,22 @@ final class CallTests: XCTestCase {
         RingingPresses.take = nil
     }
 
-    func testAMutedCallFilmsAsAnAnsweredOne() async throws {
+    /// Nobody looks at a muted call: its film ends a Flavon after the node, as the first app's did.
+    func testAMutedCallEndsByItselfAFlavonAfterTheNode() async throws {
         let node = nodes(1)[0]
-        let world = MadeWorld(now: node.films)
+        let world = MadeWorld(now: node.rings)
         let call = world.session(node)
         call.open(.ringing)
         call.mute()
         XCTAssertTrue(call.isMuted)
         XCTAssertFalse(world.isRinging)
         try await eventually { call.isFilming }
-        XCTAssertEqual(world.cameras.longest, call.length(node.films))
-        // It ends by itself.
+        let flavon = StoryFilming.flavon(clock, from: node.instant), lead = Double(node.instant.microseconds(since: node.rings)) / 1_000_000
+        XCTAssertEqual(call.mutedLength(node.rings), lead + flavon, accuracy: 1e-5)
+        XCTAssertEqual(call.mutedLength(moved(node.instant, 7)), flavon, accuracy: 0.3, "a Flavon's length varies a little")
+        // It is reckoned from the first frame, wherever it falls.
+        let lasts = try XCTUnwrap(world.cameras.lasts)
+        XCTAssertEqual(lasts(moved(.now, 5)), lead + flavon - 5, accuracy: 0.5)
         world.cameras.stopFilming()
         try await eventually { world.entries.count == 1 }
         XCTAssertEqual(world.entries[0].outcome, .muted)
@@ -301,7 +285,7 @@ final class CallTests: XCTestCase {
         try await eventually { world.over == [.declined] }
         XCTAssertEqual(world.entries.map(\.outcome), [.declined])
         XCTAssertEqual(world.entries[0].blobs.map(\.name), ["front", "back"])
-        XCTAssertNil(world.cameras.longest, "nothing was filmed")
+        XCTAssertFalse(world.cameras.hasFilmed)
     }
 
     func testACallNobodyTakesRingsOut() async throws {
@@ -331,12 +315,12 @@ final class CallTests: XCTestCase {
         try await eventually { world.entries.count == 1 }
         XCTAssertEqual(world.entries[0].outcome, .answered)
         XCTAssertTrue(world.entries[0].blobs.isEmpty)
-        XCTAssertNil(world.cameras.longest)
+        XCTAssertFalse(world.cameras.hasFilmed)
     }
 
     func testWithoutACameraTheEntryIsWrittenWithoutAFilm() async throws {
         for picture in [CallPicture.none, .refused] {
-            let world = MadeWorld(now: nodes(1)[0].films)
+            let world = MadeWorld(now: nodes(1)[0].rings)
             world.cameras.picture = picture
             let call = world.session(nodes(1)[0])
             call.open(.answered)
@@ -352,7 +336,7 @@ final class CallTests: XCTestCase {
     }
 
     func testTheCamerasAreAskedForWhenItIsPickedUp() async throws {
-        let world = MadeWorld(now: nodes(1)[0].films)
+        let world = MadeWorld(now: nodes(1)[0].rings)
         world.cameras.wasAsked = false
         let call = world.session(nodes(1)[0])
         call.open(.ringing)
@@ -367,7 +351,7 @@ final class CallTests: XCTestCase {
     }
 
     func testAFilmThatMakesNoStoryIsKeptAsItIs() async throws {
-        let world = MadeWorld(now: nodes(1)[0].films)
+        let world = MadeWorld(now: nodes(1)[0].rings)
         world.writes = false
         let call = world.session(nodes(1)[0])
         call.open(.answered)
@@ -379,7 +363,7 @@ final class CallTests: XCTestCase {
     }
 
     func testAnEntryThatCouldNotBeKeptIsTriedAgainOrDropped() async throws {
-        let world = MadeWorld(now: nodes(1)[0].films)
+        let world = MadeWorld(now: nodes(1)[0].rings)
         world.keeps = false
         let call = world.session(nodes(1)[0])
         call.open(.answered)
@@ -414,7 +398,7 @@ final class CallTests: XCTestCase {
         try await eventually { world.alarms?.next == node }
         XCTAssertTrue(calls.willRing)
         XCTAssertNil(calls.session)
-        world.now = node.films
+        world.now = node.rings
         calls.look()
         let call = try XCTUnwrap(calls.session)
         XCTAssertEqual(call.node, node)
@@ -505,7 +489,7 @@ final class CallTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: folder) }
         let node = nodes(1)[0]
         // Hung up, and the app is ended while the story is being made.
-        let ended = MadeWorld(now: node.films)
+        let ended = MadeWorld(now: node.rings)
         (ended.shelf, ended.isStuck) = (CallShelf(folder: folder), true)
         let calls = await ended.model(clock, zone: utc)
         XCTAssertTrue(calls.open(node, .answered))
@@ -536,7 +520,7 @@ final class CallTests: XCTestCase {
 
     func testAnAlarmPressedWhileTheLastCallIsWrittenWaitsForIt() async throws {
         let two = nodes(2)
-        let world = MadeWorld(now: two[0].films)
+        let world = MadeWorld(now: two[0].rings)
         world.isStuck = true
         let calls = await world.model(clock, zone: utc)
         calls.open(two[0], .answered)
@@ -544,7 +528,7 @@ final class CallTests: XCTestCase {
         try await eventually { first.isFilming }
         first.hangUp()
         try await eventually { world.tries == 1 }
-        world.now = two[1].films
+        world.now = two[1].rings
         RingingPresses.take?(.init(node: two[1].instant.microseconds, kind: two[1].kind, answers: true))
         XCTAssertEqual(calls.session?.id, first.id)
         world.isStuck = false
@@ -697,7 +681,7 @@ final class CallTests: XCTestCase {
         XCTAssertFalse(read(.refused, .allowed).canAllowRinging)
         XCTAssertEqual(read(.allowed, .refused).state, "ON", "the alarms ring without the notifications")
         XCTAssertEqual(read(.refused, .refused).state, "REFUSED")
-        XCTAssertTrue(read(.allowed, .allowed).what.hasPrefix("A call 3λ before each Helion begins"))
+        XCTAssertTrue(read(.allowed, .allowed).what.hasPrefix("A call 1λ before each Helion begins"))
     }
 
     // MARK: The entry
@@ -771,7 +755,7 @@ private final class MadeCameras: CallCameras {
     /// Whether the person was asked for the cameras before.
     var wasAsked = true
     private(set) var asked: [Bool] = []
-    private(set) var longest: Double?
+    private(set) var hasFilmed = false
     private(set) var lasts: (@Sendable (Instant) -> Double)?
     private(set) var stops = 0
     let url = FileManager.default.temporaryDirectory.appendingPathComponent("fx-call-\(UUID().uuidString).mov")
@@ -786,10 +770,8 @@ private final class MadeCameras: CallCameras {
 
     func turn(to cameras: StoryCameras) {}
 
-    func film(
-        longest seconds: Double, lasts: @escaping @Sendable (Instant) -> Double, began: @escaping @Sendable (Instant) -> Void
-    ) async -> StoryStage.Film? {
-        (longest, self.lasts) = (seconds, lasts)
+    func film(lasts: (@Sendable (Instant) -> Double)?, began: @escaping @Sendable (Instant) -> Void) async -> StoryStage.Film? {
+        (hasFilmed, self.lasts) = (true, lasts)
         try? Data("film".utf8).write(to: url)
         began(.now)
         return await withCheckedContinuation { filming = $0 }

@@ -3,7 +3,7 @@ import CoreGraphics
 import VideoToolbox
 import FractonicaKit
 
-/// Writes a story: a plain movie in, the same movie out with the band
+/// Writes a story: a plain movie in, the same movie out with the strip
 /// drawn on every frame, each frame bearing its own moment
 /// (docs/design/tabs-alarms-stories.md, D28, D29).
 ///
@@ -45,14 +45,14 @@ enum StoryWriter {
     ///   - plain: the movie as the camera filmed it.
     ///   - url: where the story is written (an `.mp4`; removed if it fails).
     ///   - start: the moment the first frame was filmed at.
-    ///   - band: the band for a reading and a picture of that many pixels
-    ///     (``StoryOverlay/image(_:earths:theme:picture:)``).
+    ///   - band: the strip for a reading, at its moment, and a picture of
+    ///     that many pixels (``StoryOverlay/image(_:earths:theme:picture:)``).
     ///   - chime: the sound of a node that passes in the movie, and when it
     ///     does, in seconds from its beginning; told the movie's length.
     ///   - progress: how far the writing is, 0 ... 1.
     static func write(
         plain: URL, to url: URL, start: Instant, clock: Catalogue,
-        band: @MainActor @Sendable (StoryReading, CGSize) -> CGImage?,
+        band: @MainActor @Sendable (StoryReading, Instant, CGSize) -> CGImage?,
         chime: @Sendable (Double) -> (sound: NodeChime, at: Double)? = { _ in nil },
         progress: @Sendable (Double) -> Void = { _ in }
     ) async throws -> Story {
@@ -143,8 +143,9 @@ enum StoryWriter {
                     let time = CMSampleBufferGetPresentationTimeStamp(sample)
                     // The frame's own moment, read by the core: a new band
                     // is drawn when the reading changes, each Blink.
-                    if let reading = StoryReading.read(clock, at: StoryFrame.moment(start, after: time.seconds)), reading != shown?.reading {
-                        shown = (reading, await band(reading, CGSize(width: width, height: height)))
+                    let moment = StoryFrame.moment(start, after: time.seconds)
+                    if let reading = StoryReading.read(clock, at: moment), reading != shown?.reading {
+                        shown = (reading, await band(reading, moment, CGSize(width: width, height: height)))
                     }
                     let still = draw(shown?.band, on: frame, keeping: count == 0)
                     if count == 0 { poster = still }

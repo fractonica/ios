@@ -7,8 +7,10 @@ import FractonicaRecords
 /// The head is drawn like every screen's: the name, the hub's mark with the
 /// state of the link (it opens HUB), a line to search on and the mark that
 /// opens the composer. Under it the entries, newest first, under their
-/// Helions. An entry opens over the list on the phone and beside it on the
-/// desktop.
+/// Helions: what people wrote, and what boards sent to the hub's Feed, so
+/// the list is the same here and there. Where boards have sent something, a
+/// line over the list chooses whose entries it shows. An entry opens over
+/// the list on the phone and beside it on the desktop.
 ///
 /// What is shown is this device's own store: the journal reads and writes
 /// with no hub at all, and the link only says how far the two agree.
@@ -30,16 +32,16 @@ struct JournalScreen: View {
     var body: some View {
         @Bindable var journal = model.journal
         let films = StoryFilming.isOffered(model)
-        let places = JournalPlaces(layout: space.layout, films: films)
+        let places = JournalPlaces(layout: space.layout, films: films, filters: journal.offersChoice)
         let scribe = Scribe(theme, space)
         let reading = journal.reading(clock: model.clock, mode: model.mode, zone: model.timeZone)
-        let entry = journal.entry(opened).map { EntryReading.read($0, clock: model.clock, mode: model.mode, zone: model.timeZone) }
+        let entry = journal.entry(opened).map { EntryReading.read($0, client: journal.status.link?.client, clock: model.clock, mode: model.mode, zone: model.timeZone) }
         let covered = entry != nil && places.entryCovers
         // With no hub nothing waits for one: the count is said only of a link.
         let state = HubReading.word(journal.status.state)
         let waiting = journal.status.state == .unpaired ? 0 : journal.status.pending
         let trouble = ![.idle, .syncing].contains(journal.status.state) || !journal.status.parked.isEmpty
-        let search = journal.search, count = search.isEmpty ? journal.count : journal.entries.count, searching = isSearching, problem = journal.problem
+        let showing = journal.showing, search = journal.search, count = search.isEmpty ? journal.count : journal.entries.count, searching = isSearching, problem = journal.problem
         ZStack {
             PlateView(center: places.plate, firstRadius: 150)
             if !covered || swipe.isMoving {
@@ -71,7 +73,7 @@ struct JournalScreen: View {
                     // The mark that opens the story camera: a ring with a camera.
                     if films { StoryMark.draw(center: places.film, radius: 10, in: &ink) }
                     if reading.isEmpty {
-                        let words = problem ?? (search.isEmpty ? "Nothing written yet" : "Nothing found")
+                        let words = problem ?? (!search.isEmpty ? "Nothing found" : showing == .boards ? "Nothing sent yet" : "Nothing written yet")
                         ink.text(words, at: CGPoint(x: places.timeline.midX, y: places.timeline.minY + 120), theme.engraved(7.5, palette.etch3), anchor: .middle)
                     }
                 }
@@ -125,6 +127,9 @@ struct JournalScreen: View {
                         .accessibilityIdentifier("journal.film")
                         .designFrame(center: places.film, radius: 24)
                 }
+                if places.filters {
+                    TimelineFilter(showing: $journal.showing, scribe: scribe).designFrame(places.filter)
+                }
                 // Beside the list (a wide window) the open entry's own row
                 // closes it; on the phone the entry covers the list and has
                 // its own way back.
@@ -159,12 +164,20 @@ struct JournalScreen: View {
         .onDisappear { model.isTyping = false }
         // An alarm that was pressed leads here: the composer opens for an
         // entry written at that node.
-        .onAppear { takeAlarm() }
+        .onAppear {
+            takeAlarm()
+            takeWanted()
+        }
         .onChange(of: model.alarms.opened) { _, _ in takeAlarm() }
+        .onChange(of: journal.wanted) { _, _ in takeWanted() }
         // On the phone the composer takes the whole screen: a sheet would
         // bring the system's status bar back, and with it an Earth clock.
         #if os(iOS)
         .fullScreenCover(isPresented: composing) { composer }
+        // The hub puts nothing over an entry that is being written.
+        .onChange(of: draft != nil) { _, writes in
+            if writes { model.live.hold(.entry) } else { model.live.giveBack(.entry) }
+        }
         // The story camera takes the whole screen too. When it has made a
         // story it closes, and then the composer opens with the story in it.
         .fullScreenCover(item: $filming, onDismiss: afterFilming) { _ in
@@ -189,6 +202,14 @@ extension JournalScreen {
         guard let node = model.alarms.opened else { return }
         model.alarms.opened = nil
         draft = EntryDraft(capture: node)
+    }
+
+    /// Another screen leads to an entry (what was just taken of a board). It
+    /// opens as soon as the hub has told of it.
+    private func takeWanted() {
+        guard let wanted = model.journal.wanted else { return }
+        model.journal.wanted = nil
+        opened = wanted
     }
 
     /// The camera has closed: the composer opens with the story it made.
@@ -218,6 +239,9 @@ struct JournalPlaces {
     /// Whether the camera's mark stands beside the composer's (a story can
     /// be filmed here): the line to search on is shorter by it.
     var films = false
+    /// Whether the line that says whose entries are shown stands over the
+    /// list (boards have sent some): the list begins under it.
+    var filters = false
 
     private var phone: Bool { layout == .phone }
     /// The left edge of the column.
@@ -239,8 +263,11 @@ struct JournalPlaces {
     var film: CGPoint { CGPoint(x: compose.x - 48, y: compose.y) }
     /// The list. It runs the full width of its column; rows keep the margin.
     var timeline: CGRect {
-        phone ? CGRect(x: 0, y: 166, width: 393, height: 588) : CGRect(x: 112, y: 166, width: 548, height: 610)
+        let top: CGFloat = filters ? 194 : 166
+        return phone ? CGRect(x: 0, y: top, width: 393, height: 754 - top) : CGRect(x: 112, y: top, width: 548, height: 776 - top)
     }
+    /// The words that choose whose entries are shown.
+    var filter: CGRect { CGRect(x: left, y: 160, width: 300, height: 34) }
     /// Whether an opened entry covers the list (phone) or stands beside it.
     var entryCovers: Bool { phone }
     var entry: CGRect {

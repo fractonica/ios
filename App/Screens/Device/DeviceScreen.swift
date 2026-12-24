@@ -1,16 +1,20 @@
 import SwiftUI
+import FractonicaInstruments
 import FractonicaKit
 #if os(iOS)
 import UIKit
+#else
+import AppKit
 #endif
 
-/// DEVICE: what this phone lends its hub, each with a switch of its own
-/// (PHONE-1 stage A, docs/design/phone-p1-stage-a.md, D1). One of the things
-/// SETTINGS holds.
+/// DEVICE: what this phone, or this Mac, lends its hub, each with a switch of
+/// its own (PHONE-1 stage A, docs/design/phone-p1-stage-a.md, D1; the Mac:
+/// docs/design/mac-devices.md; the sensors and the button:
+/// docs/design/device-app.md). One of the things SETTINGS holds.
 ///
 /// A switch here is the only consent to a stream: the system's question may
-/// have been answered for stories long before. So all are off at first, and
-/// off again when the app is paired with another hub.
+/// have been answered for stories long before. So whatever the system asks
+/// about is off at first, and off again when the app is paired with another hub.
 struct DeviceScreen: View {
     @Environment(AppModel.self) private var model
     @Environment(\.designSpace) private var space
@@ -19,7 +23,8 @@ struct DeviceScreen: View {
     var body: some View {
         let places = AlarmsPlaces(layout: space.layout)
         let scribe = Scribe(theme, space), palette = theme.palette
-        let reading = DeviceReading.read(model.live, isLent: model.fleet.standing?.mayBeDevice == true)
+        let reading = DeviceReading.read(model.live, isLent: model.fleet.standing?.mayBeDevice == true, hasPage: model.fleet.standing?.screens)
+        let hasField = reading.lines.contains { $0.instrument == .button && $0.isOn }
         ZStack {
             PlateView(center: places.plate, firstRadius: 150)
             DesignCanvas { ink in
@@ -50,103 +55,80 @@ struct DeviceScreen: View {
                         .fixedSize(horizontal: false, vertical: true)
                     VStack(spacing: 0) {
                         Rectangle().fill(palette.etch2).frame(height: 1)
-                        ForEach(reading.lines, id: \.instrument) { line($0, reading, scribe) }
+                        ForEach(reading.lines, id: \.instrument) { line in
+                            InstrumentRow(line: line, scribe: scribe) { on in
+                                Task { await model.live.setSwitch(on, of: line.instrument) }
+                            } more: {
+                                if !line.others.isEmpty { choices(line, scribe) }
+                                if line.instrument == .screen, let screen = model.fleet.device.screen, screen.isOffered {
+                                    EngravedButton(title: "Show it", scribe: scribe, identifier: "device.screen.open") { screen.open() }
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                        .padding(.bottom, scribe.length(12))
+                                }
+                            }
+                        }
                     }
                     if reading.isRefused { refused(scribe) }
-                    scribe.letter(DeviceReading.note, 10, palette.etch3)
+                    scribe.letter(DeviceReading.note(model.live.table), 10, palette.etch3)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(.horizontal, scribe.length(20))
                 .padding(.bottom, scribe.length(24))
             }
-            .designFrame(places.content)
+            .designFrame(hasField ? places.contentOverAField : places.content)
+            #if os(iOS)
+            if hasField {
+                PressField(isPressed: model.live.isPressed, scribe: scribe) { model.live.press($0) }
+                    .designFrame(places.field)
+            }
+            #endif
         }
+        .onAppear { model.live.look() }
     }
 
-    /// One instrument: its name, how it stands, its switch.
-    private func line(_ line: DeviceReading.Line, _ reading: DeviceReading, _ scribe: Scribe) -> some View {
-        let palette = scribe.palette, name = line.instrument.name
-        return VStack(spacing: 0) {
-            HStack(spacing: scribe.length(10)) {
-                VStack(alignment: .leading, spacing: scribe.length(4)) {
-                    scribe.engraved(line.instrument.word, 8.5, palette.bone)
-                    scribe.letter(line.state, 11, line.isLive ? palette.lumen : palette.ash)
-                        .fixedSize(horizontal: false, vertical: true)
+    /// The cameras connected to a Mac that has more than one. A press takes
+    /// that one, also under a stream.
+    private func choices(_ line: DeviceReading.Line, _ scribe: Scribe) -> some View {
+        FlowLayout(spacing: scribe.length(8)) {
+            ForEach(line.others) { camera in
+                EngravedButton(title: "Use \(camera.name)", scribe: scribe, identifier: "device.\(line.instrument.name).\(camera.id)") {
+                    model.live.choose(camera)
                 }
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(line.instrument.word)
-                .accessibilityValue(line.state)
-                .accessibilityIdentifier("device.\(name)")
-                Spacer(minLength: scribe.length(8))
-                if line.canSwitch {
-                    EngravedButton(title: line.isOn ? "On" : "Off", scribe: scribe, lit: line.isOn, identifier: "device.\(name).switch") {
-                        Task { await model.live.setSwitch(!line.isOn, of: line.instrument) }
-                    }
-                    .accessibilityLabel(line.instrument.word)
-                    .accessibilityValue(line.isOn ? "On" : "Off")
-                }
+                .lineLimit(1)
             }
-            .padding(.vertical, scribe.length(8))
-            .frame(minHeight: max(scribe.length(60), 52))
-            Rectangle().fill(palette.etch2).frame(height: 1)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.bottom, scribe.length(12))
     }
 
     /// The system refuses: where that is changed.
     private func refused(_ scribe: Scribe) -> some View {
         VStack(alignment: .leading, spacing: scribe.length(8)) {
-            scribe.letter(DeviceReading.refusedNote, 11, scribe.palette.ash)
+            scribe.letter(DeviceReading.refusedNote(model.live.refused), 11, scribe.palette.ash)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("device.refused")
             #if os(iOS)
             EngravedButton(title: "Open Settings", scribe: scribe, lit: true, identifier: "device.settings") {
                 if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
             }
+            #else
+            EngravedButton(title: "Open System Settings", scribe: scribe, lit: true, identifier: "device.settings") {
+                let page = model.live.refused.contains(.mic) ? "Privacy_Microphone" : "Privacy_Camera"
+                if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?\(page)") { NSWorkspace.shared.open(url) }
+            }
             #endif
         }
     }
 }
 
-/// What DEVICE says of the instruments, and SETTINGS in one word.
-struct DeviceReading: Equatable, Sendable {
-    struct Line: Equatable, Sendable {
-        let instrument: LiveInstrument
-        let state: String
-        let isOn: Bool
-        let isLive: Bool
-        let canSwitch: Bool
+extension AlarmsPlaces {
+    /// The button of DEVICE, above the live line. It stands still while the list scrolls.
+    var field: CGRect {
+        layout == .phone ? CGRect(x: 20, y: 648, width: 353, height: 74) : CGRect(x: 132, y: 700, width: 508, height: 74)
     }
 
-    /// `LIVE`, `ON`, `OFF`, or `NOT PAIRED`: with no hub there is nobody to lend to.
-    let state: String
-    let isLit: Bool
-    let what: String
-    let lines: [Line]
-    let isRefused: Bool
-
-    static let refusedNote = "The system refuses Fractonica the camera or the microphone. Allow it in its settings, then switch it on here."
-    /// Who sees it, said where it is switched on (`phone-p1.md`, D15).
-    static let note = "Whoever uses the hub's computer sees and hears what is live, and a line on every screen here says what it is, with Stop. What is sent is not encrypted: on a network you share with others, they could read it."
-
-    @MainActor
-    static func read(_ live: LiveModel, isLent: Bool) -> DeviceReading {
-        let lines = live.instruments.map { instrument in
-            let isOn = live.switches.contains(instrument), isLive = live.live.contains(instrument)
-            let has = live.has(instrument)
-            let state = !has ? "Not on this device"
-                : live.refused.contains(instrument) ? "Refused by the system"
-                : isLive ? "Live"
-                : !isOn ? "Off"
-                : live.access(of: instrument) == .taken ? "Waits, it is in use here"
-                : "Ready"
-            return Line(instrument: instrument, state: state, isOn: isOn, isLive: isLive, canSwitch: has && isLent)
-        }
-        let isLive = lines.contains(where: \.isLive), isOn = lines.contains(where: \.isOn)
-        return DeviceReading(
-            state: isLive ? "LIVE" : isOn ? "ON" : isLent ? "OFF" : "NOT PAIRED", isLit: isLive || isOn,
-            what: isLent
-                ? "What your hub may show live while Fractonica is on screen. Each is off until you switch it on, and stays as you leave it."
-                : "Your hub can show these live while Fractonica is on screen. Pair with a hub that takes this device first, under Hub.",
-            lines: lines, isRefused: !live.refused.isEmpty)
+    /// The list above that field.
+    var contentOverAField: CGRect {
+        CGRect(x: content.minX, y: content.minY, width: content.width, height: field.minY - 8 - content.minY)
     }
 }

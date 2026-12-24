@@ -7,12 +7,9 @@ struct StoryStart: Identifiable {
 }
 
 /// What the journal needs to know of filming, on every platform; the camera
-/// itself is the phone's and the tablet's (`StoryCamera`, `StoryScreen`).
+/// itself is the phone's and the tablet's (`StoryCamera`, `StoryScreen`). A
+/// story runs until the person stops it (the owner, 2026-12-23).
 enum StoryFilming {
-    /// A story stops by itself after this many Flavons
-    /// (docs/design/tabs-alarms-stories.md, D24).
-    static let flavons = 3
-
     /// Whether a story can be filmed here: there is a camera, or a movie
     /// stands in for one (`--story-film`).
     @MainActor
@@ -26,21 +23,18 @@ enum StoryFilming {
         #endif
     }
 
-    /// The longest a story begun at `start` runs, in seconds: to the moment
-    /// the core gives for ``flavons`` Flavons on. A minute where the
-    /// catalogue ends.
-    static func longest(_ clock: Catalogue, from start: Instant, flavons: Int = flavons) -> Double {
-        guard let end = try? clock.instant(byStepping: .flavon, by: flavons, from: start), end.microseconds > start.microseconds else { return 60 }
+    /// How long the Flavon from `start` on is, in seconds, by the core. A
+    /// third of a minute where the catalogue ends.
+    static func flavon(_ clock: Catalogue, from start: Instant) -> Double {
+        guard let end = try? clock.instant(byStepping: .flavon, by: 1, from: start), end.microseconds > start.microseconds else { return 20 }
         return Double(end.microseconds - start.microseconds) / 1_000_000
     }
 
-    /// The same length in the core's words (`3λ`), read at `instant`; empty
-    /// where the catalogue ends.
-    static func longestText(_ clock: Catalogue, at instant: Instant) -> String {
-        guard let before = try? clock.instant(byStepping: .flavon, by: -flavons, from: instant),
-              let span = try? clock.span(from: before, to: instant)
-        else { return "" }
-        return span.text()
+    /// How long a story that began at `start` runs already, in the core's
+    /// words (`1λ 12ν`); empty where the catalogue ends.
+    static func ran(_ clock: Catalogue, from start: Instant, to now: Instant) -> String {
+        guard start < now, let span = try? clock.span(from: start, to: now) else { return "" }
+        return span.text(maxParts: 2)
     }
 }
 

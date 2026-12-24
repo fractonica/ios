@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import FractonicaInstruments
 import FractonicaKit
 
 /// A node that calls (docs/design/calls.md).
@@ -37,7 +38,6 @@ struct CallScreen: View {
                 .accessibilityValue(spoken)
                 .accessibilityIdentifier("call.state")
         }
-        .fitsStory(call.cameras.stage)
         .statusBarHidden(true)
         .persistentSystemOverlays(.hidden)
         .onAppear { Awake.shared.set(.call, true) }
@@ -63,7 +63,7 @@ struct CallScreen: View {
     private var spoken: String {
         switch call.phase {
         case .ringing: return "Ringing"
-        case .filming: return call.isMuted ? "Muted" : call.isFilming ? "Filming" : call.isWaiting ? "Waiting" : "Answered"
+        case .filming: return call.isMuted ? "Muted" : call.isFilming ? "Filming" : "Answered"
         case .writing: return "Writing"
         case .ended(let outcome): return outcome.title
         case .failed: return "Failed"
@@ -123,19 +123,18 @@ struct CallScreen: View {
         .padding(.horizontal, 24)
     }
 
-    /// How far the node is (or another moment), in the core's words, before and after it.
-    private func distance(_ scribe: Scribe, _ size: CGFloat, to instant: Instant? = nil) -> some View {
+    /// How far the node is, in the core's words, before and after it.
+    private func distance(_ scribe: Scribe, _ size: CGFloat) -> some View {
         TimelineView(.periodic(from: .now, by: 0.1)) { _ in
-            scribe.value(CallReading.distance(model.clock, to: instant ?? call.node.instant, from: model.callNow), size)
+            scribe.value(CallReading.distance(model.clock, to: call.node.instant, from: model.callNow), size)
         }
         .accessibilityIdentifier("call.distance")
     }
 
     // MARK: Answered
 
-    /// The picture over the whole screen, as the story camera shows it, with
-    /// what is said and done over it. A press keeps a photo of the camera it
-    /// was on.
+    /// The picture as the story camera shows it, with what is said and done
+    /// over it. A press keeps a photo of the camera it was on.
     private func filming(_ scribe: Scribe) -> some View {
         let hasPicture = call.picture == .ready, isResting = call.phase == .writing
         return ZStack {
@@ -196,23 +195,15 @@ struct CallScreen: View {
                 .disabled(!films)
                 .opacity(films ? 1 : 0.25)
             }
-            HangUp(color: palette.now, ring: palette.bone, begins: call.isWaiting) {
-                if call.isWaiting { call.filmNow() } else { call.hangUp() }
-            }
+            HangUp(color: palette.now, ring: palette.bone, full: { call.balance(at: model.callNow) }) { call.hangUp() }
                 .disabled(!films)
                 .opacity(films ? 1 : 0.25)
             HStack(spacing: 10) {
-                if call.isWaiting {
-                    // It begins by itself, so that the node is in the story's middle.
-                    scribe.engraved("Films", 7.5, palette.ash)
-                    distance(scribe, 11, to: call.node.films)
-                } else {
-                    if films || !call.photos.isEmpty {
-                        scribe.engraved(CallReading.kept(call.photos.count), 7.5, palette.ash)
-                            .accessibilityIdentifier("call.photos")
-                    }
-                    if films { distance(scribe, 11) }
+                if films || !call.photos.isEmpty {
+                    scribe.engraved(CallReading.kept(call.photos.count), 7.5, palette.ash)
+                        .accessibilityIdentifier("call.photos")
                 }
+                if films { distance(scribe, 11) }
             }
             .frame(height: 16)
         }
@@ -338,25 +329,36 @@ private struct RoundButton: View {
 }
 
 /// The button that ends the call: the square that ends a story's filming.
-/// While the filming waits for its time it is the disc that begins one.
+/// The ring round it is half full at the node and full once as much is
+/// filmed after it as before: the node is then in the story's middle.
+/// Nothing ends by itself there.
 private struct HangUp: View {
     let color: Color
     let ring: Color
-    var begins = false
+    /// How full the ring is, 0 ... 1; `nil`: it says nothing.
+    var full: (@MainActor () -> Double?)?
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             ZStack {
                 Circle().stroke(ring, lineWidth: 3)
-                RoundedRectangle(cornerRadius: begins ? 27 : 5).fill(color).frame(width: begins ? 54 : 26, height: begins ? 54 : 26)
+                if let full {
+                    TimelineView(.periodic(from: .now, by: 0.1)) { _ in
+                        Circle()
+                            .trim(from: 0, to: full() ?? 0)
+                            .stroke(color, style: StrokeStyle(lineWidth: 3, lineCap: .butt))
+                            .rotationEffect(.degrees(-90))
+                    }
+                }
+                RoundedRectangle(cornerRadius: 5).fill(color).frame(width: 26, height: 26)
             }
             .frame(width: 68, height: 68)
             .contentShape(Circle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(begins ? "Film now" : "Hang up")
-        .accessibilityIdentifier(begins ? "call.film" : "call.hangup")
+        .accessibilityLabel("Hang up")
+        .accessibilityIdentifier("call.hangup")
     }
 }
 

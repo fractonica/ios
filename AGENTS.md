@@ -145,6 +145,20 @@ you where everything is and what you must not break. Read it before the code.
   app is on screen, and the app says so on every screen in the live line,
   with STOP. A story and the code scanner come first: they take the
   cameras and give them back.
+  On 2026-12-24 all that makes an app a device moved out of `App/` into a
+  module, **`FractonicaInstruments`** in `FractonicaDevice`, and a second,
+  small app stands on it: **Fractonica Device** (DEVAPP-1,
+  `docs/design/device-app.md`; `DeviceApp/`), a phone as a device of a hub
+  and nothing else, from iOS 15 on. An instrument is written once, in the
+  module; an app has pages. A phone also lends **a button and six sensors**
+  (motion, compass, air, near, light, place; `Sensors/`), and the hub may use
+  its **vibration and its flashlight** (`haptic`, `torch`; `Outputs/`), in
+  both apps. It may also put something **on the phone's screen** (`screen`;
+  `Screen/`; SCREEN-1, `docs/design/screen-s1.md`): a text, a picture, a
+  film, a board, a page, a question that takes answers, or its clock. The
+  app draws none of it: it opens the hub's own page in a web view. In the
+  small app the screen is the app; in this one it comes over what the
+  person does, has Close, and goes again by itself.
   The same day **a node calls** (`docs/design/calls.md`; `App/Calls/`), as
   in the first Fractonica app: it rings with an emoji drawn at random for
   its picture; answered, it films until it is hung up, and the entry is
@@ -162,6 +176,25 @@ you where everything is and what you must not break. Read it before the code.
 - **2026-12-22: the whole screen** (`docs/design/tabs-alarms-stories.md`,
   §8.5). What is filmed, and a story that is played, fills the display;
   words and buttons lie over it. An iPhone films in its screen's own shape.
+- **2026-12-23: the hub's Feed in JOURNAL** (`docs/design/feed.md`). What
+  boards sent to the Feed stands among the entries; ALL, JOURNAL and
+  BOARDS choose whose are shown.
+- **2026-12-23: stories have no end, and a new shape** (§8.6 there;
+  `docs/design/calls.md`, §2.2). A node rings **one Flavon** before it, and
+  a call films from the pick-up until it is hung up, a story until it is
+  stopped; an alarm or a refused telephone call does not end one. A story is
+  1080 × 2412: a black strip with the mirrored Earth and the moment, and the
+  front and back cameras' squares under it. The back camera is the 0.5× lens.
+  What the lines above say of three Flavons, of the node in the very middle
+  and of the screen's own shape is how it was until then.
+- **2026-12-23: a board's camera and microphone, live** (WATCH-1,
+  `docs/design/watch-w1.md`; `App/Watch/`). An instrument's page shows the
+  picture or lets the sound be heard, and takes a photo, a film or a
+  recording of it; what was taken is an entry the app may delete.
+- **2026-12-23: a Mac lends its camera and microphone** (the owner's word;
+  `docs/design/mac-devices.md`), on the page DEVICE as a phone does, by the
+  same rules: off at first, the live line, STOP. The switch is given to one
+  camera, and no other takes its place.
 - **In a hurry:** section 6 is the map of the app ("I need X → it is in Y"),
   section 4 the commands, section 8 what has and has not been verified.
 
@@ -193,7 +226,12 @@ you where everything is and what you must not break. Read it before the code.
    wrote in the journal is theirs and is shown as written; what the app
    says about it (when, how long ago) is Fractonica in pure mode. A
    presentation of the system's that would show its status bar (a sheet)
-   is not used on the phone: the bar carries an Earth clock.
+   is not used on the phone: the bar carries an Earth clock. Where only the
+   system has one (the pickers for photos and files), both apps'
+   `Info.plist` keeps the bar away (`UIStatusBarHidden`, with
+   `UIViewControllerBasedStatusBarAppearance` off): a view's own
+   `.statusBarHidden` does not reach them. What the hub puts on the screen
+   is the hub's, and shown as it is.
 4. **Time is `Instant`:** Unix **microseconds**. Redraw when something visible
    changes, scheduled from the instants the kit returns (`Odometer.nextChange`,
    `Threshold.instant`, `Sync.next.instant`; the shim's
@@ -271,15 +309,21 @@ you where everything is and what you must not break. Read it before the code.
     **A pinned launch, a test and a simulator never open a real camera or
     a real microphone** (`LiveSource`; a simulator's microphone is the
     Mac's): `--live made` puts made pictures and a tone in their place.
+    Since 2026-12-23 the Mac app lends its own too, so this holds for the
+    Mac build as well.
 12. **Who needs the cameras, the microphone, the audio session or the
     screen kept on asks their one owner.** Cameras and microphone:
     `model.live.take(_:)` before opening them, `giveBack(_:)` once they
-    rest. The audio session: `SoundSession.shared` (no one else sets a
+    rest. (A Mac has no story camera and no scanner: nothing there takes
+    them.) The audio session: `SoundSession.shared` (no one else sets a
     category, and a capture session is told not to). The screen:
     `Awake.shared`. A new full-screen cover takes `.carriesLiveLine(_:_:)`:
     what streams is said on every screen, with no exception. A node's call
     is one of those who ask: it does not break into a story or a scan
-    (`model.live.takers`).
+    (`model.live.takers`). Whoever takes also keeps the hub's things off the
+    screen, so a page on which a person writes takes too (`.entry`, the
+    composer). What plays sound of its own pauses on `model.isInterrupted`
+    (a call, or the hub's screen over it).
 
 ## 2. Layout
 
@@ -294,22 +338,31 @@ ios/
   FractonicaLink/             Swift package: records and the link to a hub (its own README.md)
     Package.swift             no dependency: Foundation, CryptoKit, the system's SQLite, Network, Security
     Sources/FractonicaRecords/  JSON/ (the hub's canonical form) Record/ (the record, the last-writer rule)
-                                Kinds/ (JournalEntry) Store/ (SQLiteRecordStore, BlobFiles)
-    Sources/FractonicaClient/   HubAddress, HubAPI, TokenVault, SyncEngine, HubBrowser; the fleet: FleetAPI, FleetLink, Fleet, Catalog
+                                Kinds/ (JournalEntry, FeedEntry) Store/ (SQLiteRecordStore, BlobFiles)
+    Sources/FractonicaEarlier/  what Swift has from iOS 16 or 18 on, for iOS 15: Tick, Task.pause, Locked
+    Sources/FractonicaClient/   HubAddress, HubAPI, HubLink, TokenVault, SyncEngine, HubBrowser; the fleet: FleetAPI, FleetLink, Fleet, Catalog; a live picture or sound: StreamLink, StreamBlock, CaptureAPI
     Tests/                    the record vectors shared with the hub; the link against a private hub (TestHub.swift)
     Examples/MiniJournal/     an app of one file on the package alone; ./build.sh
-  FractonicaDevice/           Swift package: the app as a device of a hub (its own README.md)
+  FractonicaDevice/           Swift package, iOS 15 and later: the app as a device of a hub (its own README.md)
     Package.swift             depends on ../FractonicaLink and on ../../devices (the firmware's node, C++)
-    Sources/FractonicaNode/   FleetNode, NodeInstruments (cameras and microphones), SystemBattery
+    Sources/FractonicaNode/   FleetNode, NodeInstruments (cameras, microphones, buttons, sensors, lamps, vibration, a screen), SystemBattery
+    Sources/FractonicaInstruments/  what both apps stand on. Live/ (LiveModel: what is lent to the hub, what makes
+                              pictures and sound, SoundSession, Awake) Sensors/ Outputs/ Screen/ (the hub's page as the
+                              phone's screen) Device/ (DeviceModel, LoneDevice)
+                              Pairing/ (the form, the scanner's camera, a pairing without a record store) Told.swift
     Tests/                    against a private hub (TestHub.swift is a link to FractonicaLink's)
     Examples/MiniBoards/      an app of one file: a device, and a switch for every light; ./build.sh
+  DeviceApp/                  the small app Fractonica Device: its pages. The look and the few views both apps show are
+                              files of App/, listed one by one in project.yml: they may use nothing newer than iOS 15,
+                              and neither FractonicaKit nor AppModel
   App/                        the app target's sources                                 (section 6)
     FractonicaApp.swift       entry point, the scene, the menu
     Model/  Design/  Drawing/  Instrument/  Screens/  Snapshot/  Resources/
     Journal/                  JournalModel (the store and the link), JournalDemo, PhotoEncoder
-    Fleet/                    FleetModel (the boards, and the app as one), FleetDemo, InstrumentWords, QuantityText
-    Live/                     LiveModel (the cameras and the microphone lent to the hub), what makes pictures and sound of them, SoundSession, Awake
+    Fleet/                    FleetModel (the boards; the app as one is its DeviceModel), FleetDemo, InstrumentWords, QuantityText
+    Watch/                    WatchModel (a board's camera or microphone, live, and what is taken of it), WatchDemo
   AppTests/                   the app's unit tests (hosted by the Mac app)             (section 5)
+  PhoneTests/                 tests of what is there on a phone only (the barometer, played), on a simulator
   AppUITests/                 UI tests: the running app driven through its accessibility elements
   Tools/                      build.sh  test-kit.sh  test-link.sh  test-node.sh  test-app.sh  test-ui.sh  snapshot.sh
                               simulator-shots.sh  icon.sh  simulator-id.sh  make-ringtones.swift
@@ -433,23 +486,25 @@ The kit contains **no arithmetic of its own**. A file wraps one corner of
 ## 4. Build, run, test, snapshot
 
 ```
-Tools/build.sh                 # xcodegen + build for the iPhone simulator and for the Mac
-Tools/build.sh ios | mac       # one of them
+Tools/build.sh                 # xcodegen + every build below
+Tools/build.sh ios | mac       # Fractonica for the iPhone simulator, or for the Mac
+Tools/build.sh device          # Fractonica Device for a phone: with this Xcode, and with the Xcode 26 beside it
 Tools/snapshot.sh [dir]        # build the Mac app, render every screen to PNG (default build/snapshots)
 Tools/test-kit.sh              # swift test for FractonicaKit (103 tests)
-Tools/test-link.sh             # swift test for FractonicaLink (63 tests; the link's start a private hub and the record vectors are read from ../devices: both need that checkout, the link's also Node, else they are skipped and say so)
-Tools/test-node.sh             # swift test for FractonicaDevice (14 tests, against a private hub; the first build compiles the firmware's node)
-Tools/test-app.sh              # the app's unit tests on the Mac (236 tests, some against a private hub; a window opens briefly)
+Tools/test-link.sh             # swift test for FractonicaLink (72 tests; the link's start a private hub and the record vectors are read from ../devices: both need that checkout, the link's also Node, else they are skipped and say so)
+Tools/test-node.sh             # swift test for FractonicaDevice (18 tests, against a private hub; the first build compiles the firmware's node)
+Tools/test-app.sh              # the app's unit tests on the Mac (287 tests, the small app's model among them; some against a private hub; a window opens briefly)
 Tools/test-ui.sh [simulator]   # the UI tests on a simulator (14 tests; one runs on an iPad only, and the story's and the call's need a simulator)
+Tools/test-phone.sh [simulator] # what is there on a phone only (2 tests on a simulator; no app, no hub)
 Tools/simulator-shots.sh [simulator] [args]   # every screen x mode on a simulator -> build/screenshots/<name>/
-Tools/icon.sh [args]           # redraw App/Resources/Assets.xcassets/AppIcon.appiconset from the instrument
+Tools/icon.sh [args]           # redraw App/Resources/Assets.xcassets/AppIcon.appiconset from the instrument; `Tools/icon.sh device`: the small app's
 ```
 
 - **The whole check, from nothing:** `rm -rf build Fractonica.xcodeproj
   FractonicaKit/.build FractonicaLink/.build FractonicaDevice/.build &&
   Tools/build.sh && Tools/test-kit.sh && Tools/test-link.sh &&
   Tools/test-node.sh && Tools/test-app.sh &&
-  Tools/test-ui.sh && Tools/snapshot.sh`. Every script
+  Tools/test-phone.sh && Tools/test-ui.sh && Tools/snapshot.sh`. Every script
   exits with xcodebuild's own status (a failing test stops the chain); the
   full logs are `build/build-<ios|mac>.log`, `build/test-app.log`,
   `build/test-ui.log`.
@@ -489,7 +544,7 @@ the launch "pinned": nothing is written to the preferences.
 | `--journal-home <folder>` | a live journal kept in that folder, its token in a file there and never in the Keychain: for trying the link against a private hub without touching the device's journal |
 | `--alarms off\|on\|system` | the alarms at Helion nodes: off; shown switched on with a queue kept in memory (for a picture or a test); or the system's own notifications. Default: the system's on a plain launch, memory on a pinned one (rule 11) |
 | `--boards off\|demo` | which boards: none, or made-up ones kept in memory. Default on a pinned launch: made-up ones when `--screen` is one of BOARDS's or `device`, else none; with `--journal-home` the boards of the hub that journal is paired with (rule 11) |
-| `--live made\|shown` | the cameras and the microphone lent to the hub: `made` puts made pictures (a disc that goes round, a colour for each camera) and a tone in their place, and everything after them is the phone's own way, so it goes with `--journal-home` and a private hub; `shown` shows all three as live with nothing behind them (for a picture or a test). Default on a pinned launch: switches kept in memory and nothing behind them (rule 11) |
+| `--live made\|shown` | the cameras and the microphone lent to the hub: `made` puts made pictures (a disc that goes round, a colour for each camera) and a tone in their place, and everything after them is the phone's own way, so it goes with `--journal-home` and a private hub (a Mac has two made cameras to choose from, a green and a blue one); `shown` shows all of them as live with nothing behind them (for a picture or a test). Default on a pinned launch: switches kept in memory and nothing behind them (rule 11) |
 | `--story-film <movie>` | a movie file that stands in for the camera when a story is filmed (iOS; a simulator has no camera): JOURNAL shows the camera's mark, the movie plays round and round as the back camera and, mirrored and in its negative, as the front one, without sound; the button films and stops as with a camera (the file stays). With `--t` the story begins at that moment. See rule 11 |
 | `--call ring` | the next node after the moment shown calls as the app opens, without a sound: the cameras are the movie of `--story-film`, or none. The call's time runs from the node's ring on, also with `--t`. Use it with `--journal empty` or the made-up journal (rule 11) |
 | `--focus <level>` | the focus, 0…13 (a level, not a depth: the Helion is 6) |
@@ -575,14 +630,21 @@ The app's tests (`AppTests/`, run by `Tools/test-app.sh`, `@testable import Frac
 | `WaveTests.swift` | vector A: the wave's reading (stamp terms, `33η 34η 35η`, the Sun's lane, the list and its design figures), every focus 0…13 and outside the catalogue, the Earth translation; `WaveTrack` is its own inverse and clamps; snapping; the lit wave meets the hairline; DESIGN.md §7's phone numbers; stepping the tumblers and their ghosts; what "go to" reads in each mode (a stamp of SPEC 2.x, `γ#9 … 21λ 3ν`, is unreadable); time travel in the model; no pure text of the screen carries an Earth unit |
 
 | `JournalTests.swift` | which journal a launch shows (pinned: the made-up one; the tests' host: none; `--journal-home`: that folder); the timeline at vector A read by the core (sections by Helion, the Pentad's band, a row's place), and no Earth text in pure mode; an entry outside the catalogue; the hub's words; the made-up journal written, corrected, found and deleted in memory; a photo kept smaller and without its place or camera; a pairing link fills the form and pairs nothing; seven sigils on the phone and eight on the desktop, none overlapping; the two screens step nothing |
+| `FeedTests.swift` | what boards send to the hub's Feed, in JOURNAL: a photo, a value, a curve, a film and a date read in both modes (no unit in pure mode), who may delete what; the three words that choose; on a private hub, the same entries in the same order as `feed_list`, a picture fetched, one arriving while the app is in front, and gone when the hub deletes it |
 | `BoardsTests.swift` | BOARDS on made-up boards: which launch has any (`FleetSource`), the tab only while a hub allows it, the pages' order and way back; the list (who is here, `Away 15η` by the core's span, `⊕ 5 OCT 03:26`), how the link stands; a time as the core's span, a rate as its pB, a share as light and no number, a voltage as the bare number, each with its unit in Earth mode only; no Earth unit on any page, value or field in pure mode; the order of an instrument's page (how it stands and what is set, commands with `stop` first where it moves or sounds, the rest) and the control of each kind of value; what a form sends (touched, standing, missing); the slider's scale, a lamp's colour there and back; setting, commanding, a board's refusal, one that is away; the rights HUB tells; every word of `InstrumentWords` against the catalog of `../devices` |
-| `CallTests.swift` | the nodes as calls, with made-up cameras and a clock turned by hand: which period a node bears (against the core) and how rare it is, five Flavons of ringing, the distance in the core's words, any emoji of the table; **the node in the middle of the film** (`testAFilmHasItsNodeInTheMiddle`, whenever it begins), answered (it waits for its time, begins before it when told to, ends when hung up, also at once; photos follow the story), an alarm answered late, muted, declined (a photo from each camera), rung out; no camera, the cameras asked for at the pick-up, a film that makes no story, an entry not kept (again, or dropped); a sound for each ζ, with and without the owner's files, every sound in the app shorter than half a minute; in front the app rings once and by itself, a story keeps a call waiting, what rang while the app was away is written as missed by one device only and not where an entry captures it; a call the app did not come to write (`CallShelf`) written at the next launch; the alarm's Answer and stop, a press that comes while the last call is written; the next 8 as alarms and the rest as notifications, alarms refused; the entry's `capture`, member by member |
-| `OldJournalTests.swift` | a made-up journal of the first app's shape and numbers (657 records: stories, photos, voices, timelapses, deleted ones, kinds the app does not show) on a private hub: the first pull, nothing fetched but records, then a still, then a film or voice when opened; the timeline of 620; captions and transcripts; entries corrected keep `capture`, `timelapse`, `transcript` and their files on the hub; nothing captured there is written again as missed |
+| `CallTests.swift` | the nodes as calls, with made-up cameras and a clock turned by hand: which period a node bears (against the core) and how rare it is, a Flavon before the node and four of ringing in all, the distance in the core's words, any emoji of the table; **an answered call films at once and ends only when it is hung up** (`testAnAnsweredCallFilmsAtOnceAndEndsOnlyWhenItIsHungUp`, an hour after its node too; how full the ring round its button is), hung up at once, photos following the story, an alarm answered late, muted (it ends by itself a Flavon after the node), declined (a photo from each camera), rung out; no camera, the cameras asked for at the pick-up, a film that makes no story, an entry not kept (again, or dropped); a sound for each ζ, with and without the owner's files, every sound in the app shorter than half a minute; in front the app rings once and by itself, a story keeps a call waiting, what rang while the app was away is written as missed by one device only and not where an entry captures it; a call the app did not come to write (`CallShelf`) written at the next launch; the alarm's Answer and stop, a press that comes while the last call is written; the next 8 as alarms and the rest as notifications, alarms refused; the entry's `capture`, member by member |
+| `OldJournalTests.swift` | a made-up journal of the first app's shape and numbers (657 records: stories, photos, voices, timelapses, two dates, deleted ones, kinds the app does not show) on a private hub: the first pull, nothing fetched but records, then a still, then a film or voice when opened; the timeline of 622; captions and transcripts; entries corrected keep `capture`, `timelapse`, `transcript` and their files on the hub; nothing captured there is written again as missed |
 | `TabsTests.swift` | the tabs, with BOARDS and without, and the tab of every screen (one sigil lit, row and rail alike), the keys (⌘1 to ⌘9 and ⌘, ; none for HUB), `--screen` for every screen, what a press on a tab opens (CLOCK: its page, then the one last shown), the row (three evenly about the axis, the small fourth apart, 44 points on an SE) and the rail, the pentagon (regular, LADDER at the top, then clockwise; what is pressed is large, inside the design, clear of the chrome and of the centre), the page's reading at vector A (`δ#2 ε#7`, `34η`, `Jesse`), the small pentagon before the five titles (they all start where the chrome expects; its frame clear of the mode control, GO TO and the lens's swipe) |
-| `AlarmTests.swift` | the alarms at vector A, each with a queue kept in memory: the start and the Node of every Helion ring and nothing else (each at the core's point of that Helion, three Flavons before, `3λ`), the words (`35η David`, `Begins in 3λ`, `δ#2 ε#7 35η 0ι`, the Node's `18ι`), the quiet hours (over midnight, within a day, off, by the device's zone; the queue as long without them), the queue (off at first, 32 when switched on, the delays, only the last one saying to open the app), filling again (nothing handed over twice, one further on when the first has rung, quiet hours and switching off), the person asked once and only when switching on (allowed, refused), the test ring, which launches reach the system (`AlarmSource`), a pressed alarm opening the journal at its node, the entry's `capture` (`at`, `level`, `boundary`; kept when corrected), ALARMS's places and its reading in both modes; the events that do not ring (each against the core: a Helion's Peak and Valley, all four points of every longer period, one notification where several fall together), beside the nodes in the queue and switched off alone |
+| `AlarmTests.swift` | the alarms at vector A, each with a queue kept in memory: the start and the Node of every Helion ring and nothing else (each at the core's point of that Helion, one Flavon before, `1λ`), the words (`35η David`, `Begins in 1λ`, `δ#2 ε#7 35η 0ι`, the Node's `18ι`), the quiet hours (over midnight, within a day, off, by the device's zone; the queue as long without them), the queue (off at first, 32 when switched on, the delays, only the last one saying to open the app), filling again (nothing handed over twice, one further on when the first has rung, quiet hours and switching off), the person asked once and only when switching on (allowed, refused), the test ring, which launches reach the system (`AlarmSource`), a pressed alarm opening the journal at its node, the entry's `capture` (`at`, `level`, `boundary`; kept when corrected), ALARMS's places and its reading in both modes; the events that do not ring (each against the core: a Helion's Peak and Valley, all four points of every longer period, one notification where several fall together), beside the nodes in the queue and switched off alone |
 | `LiveTests.swift` | the cameras and the microphone lent to the hub, with stand-ins that only write down what they are asked: all off until the person says so, a refusal stands as off, a permission withdrawn, the switches of one hub and no other; a story and the scanner take and give back, STOP, one camera at a time, the app off the screen; who keeps the screen on; the one kind of audio session for several users; which launch has which (`LiveSource`); DEVICE's words. The encoder: the wish's shape, never larger, whole JPEGs with the right colours, its pace, a picture too large made coarser. The sound: any rate and channels to one channel of 16 bits, without a gap |
+| `OutputTests.swift` | the flashlight and the vibration with stand-ins: off at first, followed step by step, STOP (also between two blinks), the switch, a story and the scanner, off the screen, the system putting the lamp out, a live line that does not blink; the line's room for three; which step is a knock; and on a private hub `set`, `blink`, `pulse`, `tap`, the refusals with their reason and the traits |
+| `MacDevicesTests.swift` | the Mac's camera and microphone: `cam` and `mic`, off at first; which camera the switch is given to, another by hand, one pulled out (no other takes its place), the lid, none at all, what is kept; the pace asked of a camera; the sound of a capture session in any format (`SoundReader`); and with a private hub a window that sees the chosen camera |
 | `PairingEndsTests.swift` | what the app lends ends with what the hub allows: the app's models with made pictures and a tone, a private hub (`TestHub`) and windows that watch (`StreamViewer`, both compiled in from the packages' tests): revoked, the right `node` taken and given back, unpaired, paired with another hub, paired anew with fewer rights |
-| `StoryTests.swift` | video stories on made-up movies (no camera): the two lines of a moment are the core's (`δ#2 ε#7`, `34η 29ι 8λ 8ν`, a Blink on `… 9ν`); a story runs three Flavons at the longest (`3λ`, the core's step) and a Mac films none; the camera's mark beside the composer's on both arrangements; the band (its size, dark at the top and clear at its foot, the mirrored discs at its two sides, the name, the date and the time between them); the shape of a story (that of the phone's screen, its band under the phone's camera; played on such a phone it leaves no edge, any other is shown whole); the stage (it films in the shape it was fitted to; one camera fills the picture, two share it, front above; turned while it films without a gap; both at 1080 × 1920 keep their pace; it ends at its longest; nothing filmed is no film), the cameras last used; the writer (size, length, sound, a band asked for once for each reading the frames pass through, HEVC of eight bits with AAC in an MP4 laid out for fetching, nothing of place or camera in it, the still and the frames dark at the top and untouched below); a movie without sound, a file that is no movie; the journal keeping a story with its still and not the plain movie, the entry bearing the moment the filming began, a story not kept leaving no file; a video shown with its still and the still not by itself; playing to the end, stopping, a file that cannot be played |
+| `LoneDeviceTests.swift` | the small app's model against a private hub: paired, it is a device that lends nothing yet, its token in no file; it comes back by itself, and a copy of its files alone does not; its camera watched and stopped; forgotten (the hub knows, or could not be told); removed at the hub; a code without the right to be a device; what the form says; the big app beside it is another device |
+| `ScreenTests.swift`, `ScreenHubTests.swift` | the phone's screen: the model against a page that only writes down what it is told (every show answered once, the time that is over, taken and given back, Close, the brightness, a voice without a touch); then `HubPage` in a real web view on `StandInHub`, a server in the test that keeps to the contract of the page (keys, messages from frames and other addresses, navigation, a page that dies); then a private hub with `screen_show` |
+| `HubsOwnPageTests.swift` | the same with the hub's real page (`packages/device-page`): text, clock faces, a picture, a film's sound, a question answered, declined and spoken. Skipped with a sentence while the checkout has no build of it that knows apps; `TEST_RUNNER_FRACTONICA_DEVICES` names another copy of `devices` |
+| `InstrumentsTests.swift` | the module's stand-ins for iOS 15: `@Told` heard both ways and silent for an equal value, `Tick` and `Task.pause`, how a phone is held by its gravity. (`LiveTests` has the older scaler against the newer one.) |
+| `StoryTests.swift` | video stories on made-up movies (no camera): the two lines of a moment are the core's (`δ#2 ε#7`, `34η 29ι 8λ 8ν`, a Blink on `… 9ν`); how long a story runs already, in the core's words, and that a Mac films none; the camera's mark beside the composer's on both arrangements; the strip (its size, black from edge to edge, the mirrored discs at its two sides, the name, the date and the time between them); the shape of a story (a strip and two squares, whole under the phone's camera; one of the screen's shape, filmed before, still fills it); the stage (the strip left black, one camera fills what is under it, two have a square each, front above; turned while it films without a gap; both at their full size keep their pace; a muted call's ends when it is told to; nothing filmed is no film); **an interruption** (`testAFilmOutlastsAnInterruption`: no picture and no sound for a while, then both at their own moments, in the film and in the story), a disk that is nearly full ending a film and keeping it, the cameras last used; the writer (size, length, sound, a band asked for once for each reading the frames pass through, HEVC of eight bits with AAC in an MP4 laid out for fetching, nothing of place or camera in it, the still and the frames dark at the top and untouched below); a movie without sound, a file that is no movie; the journal keeping a story with its still and not the plain movie, the entry bearing the moment the filming began, a story not kept leaving no file; a video shown with its still and the still not by itself; playing to the end, stopping, a file that cannot be played |
 
 The link's tests (`FractonicaLink/Tests/`, run by `Tools/test-link.sh`):
 
@@ -591,7 +653,8 @@ The link's tests (`FractonicaLink/Tests/`, run by `Tools/test-link.sh`):
 | `FractonicaRecordsTests/JSONTests.swift` | the reader and the writer; numbers as ECMAScript writes them; keys in UTF-16 order |
 | `FractonicaRecordsTests/SharedVectorTests.swift` | the vectors the hub shares (`devices/schema/vectors/records.json`, found beside `ios` or at `FRACTONICA_DEVICES`; skipped with a sentence when absent): the canonical text of JSON values, numbers by their bits, each record's kept fields, canonical text and hash, and who wins of two versions, in either order and through the store. Texts are compared byte for byte |
 | `FractonicaRecordsTests/RecordTests.swift` | what the vectors do not hold: what is refused (the hub's cases, `devices/packages/hub/test/records-store.test.ts`), tombstones and edits, the hub's own fields beside a record, searchable text, a journal entry |
-| `FractonicaRecordsTests/StoreTests.swift` | the store: the rule on every path, `rev` and the feed, tombstones, search by words, what waits (to send, or sent and not yet told of by the feed), what is parked, the link with its cursor and epoch, a store of schema 1 taken over, the files (also one added from disk and moved to its place, and one dropped again) |
+| `FractonicaRecordsTests/FeedEntryTests.swift` | an entry of the hub's Feed as the hub writes it: a photo, a type of its owner's, a value, a curve with gaps |
+| `FractonicaRecordsTests/StoreTests.swift` | the store: several kinds and families of them (`feed.*`), the rule on every path, `rev` and the feed, tombstones, search by words, what waits (to send, or sent and not yet told of by the feed), what is parked, the link with its cursor and epoch, a store of schema 1 taken over, the files (also one added from disk and moved to its place, and one dropped again) |
 | `FractonicaClientTests/TestHub.swift` | the rig: a private hub of `../devices` started on loopback with its home in a temporary folder, stopped when the test ends; never a hub that is already running |
 | `FractonicaClientTests/AddressTests.swift` | addresses and pairing links as typed or pasted; codes; the file vault |
 | `FractonicaClientTests/SyncTests.swift` | against the private hub: pairing, pull and push, files and thumbnails, conflicts and 40 ties decided as Swift predicted, refusals parked, 1,200 records in pages, offline and back, a revoked token, another hub, a hub put back from an older copy (with the epoch kept and without), a store that went back and moved past the cursor (`410`), a record the hub answered for and then lost (also with its change number taken by another), a revoke seen at once, unpair seen on the hub as revoked, a page holding half a surrogate pair, the live loop and a burst; a story (a video of some megabytes kept from disk, and its still) sent to the hub and fetched whole by a second device |
@@ -606,6 +669,9 @@ through the hub as a window does it (`StreamViewer`): the pictures and the
 tone arrive as they were given, the switch, the app's own use, STOP, less
 when it is warm, and a window that comes back after the app was left.
 
+The phone's tests (`PhoneTests/`, run by `Tools/test-phone.sh`):
+`AirSensorTests` plays the barometer, which calls on a queue of its own.
+
 The UI tests (`AppUITests/DeviceUITests.swift`: DEVICE's switches, and the
 live line on every tab, over the composer and the scanner, its way to DEVICE
 and STOP; ids `device.*`, `live.*`; `AppUITests/BoardsUITests.swift`: the made-up boards read, a
@@ -614,7 +680,8 @@ slider, a command typed and sent, a board's refusal, the way back by a
 swipe; ids `boards.*`, `board.*`, `instrument.*`, `power.*`, `value.*`,
 `field.*`, `command.*`, `answer`; `AppUITests/InstrumentTourUITests.swift` and
 `JournalUITests.swift`: the made-up journal read, an entry written,
-found, opened and deleted; HUB opened from JOURNAL's head and left
+found, opened and deleted; what boards sent, chosen by the three words
+and opened; HUB opened from JOURNAL's head and left
 again; ALARMS opened from SETTINGS, switched on (`35η David, Begins`,
 `6ι 14λ`, 40 queued, all in memory), its quiet hours shown and moved in
 Earth mode only, switched off; a story filmed with a movie the test
@@ -677,7 +744,7 @@ AppModel ──instant, focus, mode──▶ Reading (kit calls) ──▶ Rende
 | `AppModel+TimeTravel.swift` | the ways the cursor moves: `step(_:by:) -> Bool` (a tumbler; false when refused at the catalogue's edge), `stepStamp(by:)` and `selectStampField(by:)` (the keys), `scrub(alongWaveOf:from:cycles:)` (a drag), `glide(alongWaveOf:velocity:cycleWidth:)` (the coast after a flick, owned by the model), `settleOnWave(cycleWidth:)` (the snap), `stepThreshold(by:)`; `WaveSnap` |
 | `StampField.swift` | `StampField` (a term of the stamp or an Earth field), `EarthField` |
 | `GoTo.swift` | reading a typed moment: the core's parser, then (Earth mode only) an Earth date |
-| `AppTypes.swift` | `Screen` (and its hover `hint`), `DisplayMode`, `CentreEarth` (whole, left half, right half), `NuclideFigure` (flower, earth), `LayoutClass` (design sizes, safe bands, `fitting(_:)`: an iPad or a view 700 pt wide is the desktop on iOS; a Mac window wider than tall the desktop, a narrow one the phone arrangement) |
+| `AppTypes.swift` | `Screen` (and its hover `hint`), `DisplayMode`, `CentreEarth` (whole, left half, right half), `NuclideFigure` (flower, earth), (`LayoutClass` is in `Design/DesignSpace.swift`) |
 | `ClockSchedule.swift` | when the next visible change is (from the core's next-change instants and the shim's quinary glyphs' (`quinaryGlyph`, the focus and the level under it), the countdowns' included: `frc_span_next_change`; the Octant's written digits: `octantNextChange`; the signed spans that cross zero, the moving level's four thresholds and the cursor's offset: `frc_span_next_change` before, `frc_span_next_change_since` after; in Earth mode also the next Earth second, and the hundredths of a countdown under ten seconds) |
 | `EarthText.swift` | Earth mode's texts (not a shim): which of the core's Earth forms each line uses (`dateLine`, `clock`, `dayClock`, `when`, `duration`, `earthFields`), the moment cut to its second and a threshold rounded to its nearest, the zone's abbreviation (the platform's), `nextEarthSecond`, `instant(parsing:zone:)` (`frc_parse_civil`) |
 | `WaveTrack.swift` | an instant ↔ a distance in cycles of a level along a drawing of them (the wave, the Sun's lane, the day ticks on the Sun's ring): the core's index and phase, `frc_time_at_phase` back |
@@ -698,7 +765,7 @@ AppModel ──instant, focus, mode──▶ Reading (kit calls) ──▶ Rende
 | `Theme.swift`, `Theme+Astrolabe.swift`, `Theme+Basalt.swift` | the token table: `Palette`, `Typography`, `LineWeights`, `Glow`, `Globe` (the Earth's colours: sea and land, by night, the shadow's two depths, limb, mirror line, marks); `\.theme` |
 | `SystemFace.swift` | the system font at the display optical size, tabular figures, cached |
 | `Motion.swift` | the durations of DESIGN.md §10; `nil` with Reduce Motion |
-| `DesignSpace.swift` | design ↔ view coordinates; `\.designSpace`; `.designFrame(rect)`; the phone design gives back its safe bands on a phone that has none (an SE), and `engravedFloor` keeps engraved words at 6.2 view points or more on a phone |
+| `DesignSpace.swift` | `LayoutClass` (design sizes, safe bands, `fitting(_:)`: an iPad or a view 700 pt wide is the desktop on iOS; a Mac window wider than tall the desktop, a narrow one the phone arrangement); design ↔ view coordinates; `\.designSpace`; `.designFrame(rect)`; the phone design gives back its safe bands on a phone that has none (an SE), and `engravedFloor` keeps engraved words at 6.2 view points or more on a phone |
 | `InstrumentMetrics.swift` | `.phone`, `.desktop`, `.inspector(center:radius:)`: R, gaps, limb, glyph unit …; `showsOrrery` (the counter rings, the Sun's ring, the alidade), `showsWords` (the name above the centre), `heroFillsOrrery` (the hero grows into the rings' room): NOW's two have the first two off and the third on since 2026-12-15; `withOrrery` is the design's instrument (tests) |
 | **Drawing/** (renderers: `static func draw(…, in ink: inout Ink)`) | |
 | `Ink.swift`, `InkText.swift` | the pen: `stroke`, `fill`, `line`, `circle`, `layer`, `image`, `text` (baseline-anchored), `line` of `TextPiece`s; text styles `theme.engraved / value / letter / earthText`; `ink.fitting(wordings, style, width:)` (the longest wording that fits) |
@@ -761,11 +828,11 @@ AppModel ──instant, focus, mode──▶ Reading (kit calls) ──▶ Rende
 | `Nuclide/NuclideSkyRenderer.swift` | the other figure: the 8 × 8 frame (the Earth's cell filled, its column's and row's digits in bone), the path (gone by: lit up to the Earth; to come: engraved), a tick a Helion and a long one a ζ, arrows, the start's dot, the Earth at its true size (`GlobeRenderer`); `subtitle` (`The Earth from the Moon · cell 21`), `cellText`, `earthRadius` |
 | `Nuclide/NuclideRenderer.swift` | (the two figures by `figure` 0…1, the flower faded out as the path fades in, and their two subtitles) title and subtitle (`13 Nuclides of a Delta · 7 ζ · 11 η · 36 ι`), the engraving, the regions lit whole, the lit bins and the running bin (glowing as it fills, fading as it clears), the dark seams, the 13 ticks, the anchor's bead and stem, the stops' quinary numerals 0–12, the reading, the phase glyph with its caption (`ζ 7 · 21 of 48`) |
 | **Snapshot/** `SnapshotRunner.swift` | `--snapshot` (the 188 pictures, or the screens at `--size`; sets `model.drawsStill`); `rasterize`, `write` |
-| **Snapshot/** `IconRenderer.swift` | `--icon`: the app icon, drawn by `InstrumentRenderer` (the bare hero ring of a Helion on the plate) |
+| **Snapshot/** `IconRenderer.swift` | `--icon`: the app icon, drawn by `InstrumentRenderer` (the bare hero ring of a Helion on the plate), and the small app's (`PhoneMark` on the plate) |
 | **Resources/** `Assets.xcassets` | `AppIcon` (PNGs written by `Tools/icon.sh`, committed), `LaunchPlate` (the `plate` token, the launch screen's colour) |
 | **Resources/** `Info.plist` | the keys build settings cannot express: `UILaunchScreen` → `LaunchPlate`, the pairing link's scheme `fractonica`, plain HTTP on the local network (`NSAllowsLocalNetworking`), the hub's Bonjour service; merged with the keys of `project.yml` |
-| **Journal/** `JournalModel.swift` | `JournalSource` (live, demo, empty: which journal a launch shows), `RecordTime` (a record's seconds ↔ `Instant`), `EntryDraft`, `PairingDraft`, and `JournalModel` (`model.journal`): the store, the files and the `SyncEngine`; `entries`, `count`, `search`, `status`, `nearby`, `pairing`; `activate()` / `rest()`, `save(_:at:zone:)`, `delete(_:at:)`, `addPhoto(_:)`, `loadPicture(_:large:)`, `take(link:)`, `take(pasted:)`, `pair()`, `unpair()`, `syncNow()`, `lookNearby()`. Since the alarms: `EntryDraft.capture` (the node an alarm led to) and `JournalModel.capture(of:)`, what a new entry's `data.capture` says (`at` in Unix seconds, `level` `helion`, `boundary` `start` or `node`); `addStory` (a plain movie made a story and kept with its still, the plain one removed), `forgetStory` (a story not kept leaves no file), `file(_:)` (a whole file, fetched if need be); `EntryDraft.time` (the moment a story's entry bears) |
-| **Calls/** `CallSession.swift` | **a node that calls** (docs/design/calls.md), without a camera or a screen in it, so it is tested on the Mac: `CallSession` (ringing, filming, writing; `answer`, `mute`, `decline`, `takePhoto`, `hangUp`, `again`, `giveUp`), `CallCameras` (what films), `CallHands` (what it asks of the app), `CallEntry` (the entry to be) |
+| **Journal/** `JournalModel.swift` | `JournalSource` (live, demo, empty: which journal a launch shows), `RecordTime` (a record's seconds ↔ `Instant`), `EntryDraft`, `PairingDraft`, and `JournalModel` (`model.journal`): the store, the files and the `SyncEngine`; `entries`, `count`, `search`, `status`, `nearby`, `pairing`; `activate()` / `rest()`, `save(_:at:zone:)`, `delete(_:at:)`, `addPhoto(_:)`, `loadPicture(_:large:)`, `take(link:)`, `take(pasted:)`, `pair()`, `unpair()`, `syncNow()`, `lookNearby()`. Since the alarms: `EntryDraft.capture` (the node an alarm led to) and `JournalModel.capture(of:)`, what a new entry's `data.capture` says (`at` in Unix seconds, `level` `helion`, `boundary` `start` or `node`); `addStory` (a plain movie made a story and kept with its still, the plain one removed), `forgetStory` (a story not kept leaves no file), `file(_:)` (a whole file, fetched if need be); `EntryDraft.time` (the moment a story's entry bears). Since the Feed (`docs/design/feed.md`): `showing` (all, the journal's, the boards') with `offersChoice`, true once a board has sent something; the list holds `journal.*` and `feed.*` |
+| **Calls/** `CallSession.swift` | **a node that calls** (docs/design/calls.md), without a camera or a screen in it, so it is tested on the Mac: `CallSession` (ringing, filming, writing; `answer`, `mute`, `decline`, `takePhoto`, `hangUp`, `again`, `giveUp`; `balance(at:)`, how far the film is towards having its node in the middle; `mutedLength`), `CallCameras` (what films), `CallHands` (what it asks of the app), `CallEntry` (the entry to be) |
 | `Calls/CallModel.swift`, `AppModel+Calls.swift` | `model.calls`: the call on screen, the wait for the next one while the app is in front, a press on an alarm or a notification, what was missed (`sweepMissed`), what an earlier launch left unwritten; and what it is given of the app |
 | `Calls/CallLog.swift`, `CallShelf.swift` | what became of the latest calls (`CallOutcome`), in the defaults; and the calls that are over and not written yet, on disk in the journal's folder (`calls/`) |
 | `Calls/EmojiCatalog.swift`, `CallReading.swift` | the emoji drawn for a call (`Resources/emoji.txt`, the first app's table, each as likely as the next, only what this system can draw); the words of a call's page |
@@ -773,54 +840,75 @@ AppModel ──instant, focus, mode──▶ Reading (kit calls) ──▶ Rende
 | **Alarms/** `NodeRank.swift` | the longest period that begins at a node, or has its Node there: an entry's `capture.level` and `rarity` |
 | `Alarms/RingingAlarms.swift` | `RingingAlarms` (the part of the system's alarms the calls use), `SystemRingingAlarms` (AlarmKit, iOS 26 and later), `MemoryRingingAlarms`; `RingingPresses` and `PressRule` (what an alarm's Answer and stop bring to the app, and when a stop counts as a decline) |
 | **Alarms/** `RingTones.swift` | what a node rings with: `RingTone` (the owner's eleven, whose files are not in the repository, and our own four, which ring where those are missing), `RingTone.of(group:)` (the one rule: a sound for each ζ), `RingGroup` (a ζ and its Helions, from the core) |
-| **Alarms/** `NodeAlarms.swift` | which nodes ring and when, read from the core: `NodeKind` (`start`, `node`), `HelionNode` (the node, when it rings, its title, subtitle and stamp), `QuietHours` (`holds(_:zone:)`), `AlarmSettings`, `NodeAlarms.upcoming(_:after:count:quiet:zone:)` (walks `nextThreshold(.helion)`, keeps End and Node), `node(_:_:at:)`, `passing(_:from:to:)`, `lead`; the lead of 3 Flavons, the 5 of ringing and the budget of 32. A `HelionNode` has all its times: `rings`, `films`, `ends`, `closes` (until when a late alarm is still answered) |
+| **Alarms/** `NodeAlarms.swift` | which nodes ring and when, read from the core: `NodeKind` (`start`, `node`), `HelionNode` (the node, when it rings, its title, subtitle and stamp), `QuietHours` (`holds(_:zone:)`), `AlarmSettings`, `NodeAlarms.upcoming(_:after:count:quiet:zone:)` (walks `nextThreshold(.helion)`, keeps End and Node), `node(_:_:at:)`, `passing(_:from:to:)`, `lead`; the lead of 1 Flavon, the 4 of ringing and the budget of 32. A `HelionNode` has all its times: `rings`, `ends`, `closes` (until when a late alarm is still answered) |
 | `Alarms/PeriodEvents.swift` | what is told of and does not ring: `PeriodEvent`, `PeriodEvents.upcoming` (a Helion's Peak and Valley, all four points of every longer period, named after the longest), the budget of 30 (with the nodes' 32 and a test: iOS keeps 64) |
 | `Alarms/AlarmCentre.swift` | `AlarmCentre` (the part of the system's notification centre the alarms use), `SystemAlarmCentre` (`UNUserNotificationCenter`), `MemoryAlarmCentre` (what a pinned launch and the tests have), `QueuedAlarm`, `AlarmReceiver` (shows an alarm while the app is in front; a press brings its node back), `AlarmRefill` (asks iOS for a background refresh once half the queue has rung) |
 | `Alarms/AlarmModel.swift` | `AlarmSource` (which launches reach the system), `AlarmModel`: what is set (kept in the defaults), what the system allows, `setOn` (asks the person the first time), `setQuiet`, `refill` (only what differs is replaced; the last one says to open the app), `isDue`, `test`, `opened` (a pressed alarm's node, which JOURNAL takes) |
-| **Fleet/** `FleetModel.swift` | `FleetSource` (live, demo, off), `ControlKey`, and `FleetModel` (`model.fleet`): it stands on the journal's pairing (`JournalModel.engine`, `.vault`, `.home`). **The app as a device**: coming to the front, or paired, it asks the hub what it may do (`standing`, kept in the journal's folder so that the tab is there with the hub away), enrols and starts the node; it stops when the app leaves the screen (`sleep`; a Mac's stops when the app quits) and when unpaired. `showIdentity()` when someone looks for it. **The boards**: `link` (the `FleetLink`'s status, open only while `isWatched`), `set(_:to:with:of:on:)`, `run(_:_:of:on:)`, `identify(_:)`, `pending`, `answers`, `running`; `shownBoard`, `shownInstrument` |
+| **Fleet/** `FleetModel.swift` | `FleetSource` (live, demo, off), `ControlKey`, and `FleetModel` (`model.fleet`): it stands on the journal's pairing (`JournalModel.engine`, `.vault`, `.home`). **The app as a device** is `fleet.device`, a `DeviceModel` of the module; `LiveSource+Launch.swift` says which cameras a launch has. **The boards**: `link` (the `FleetLink`'s status, open only while `isWatched`), `set(_:to:with:of:on:)`, `run(_:_:of:on:)`, `identify(_:)`, `pending`, `answers`, `running`; `shownBoard`, `shownInstrument` |
 | `Fleet/FleetDemo.swift`, `demo-catalog.json` | the made-up boards of a pinned launch and their part of the talk; the catalog is a cut of the hub's (`../devices/packages/protocol/src/gen/catalog.json`) |
 | `Fleet/InstrumentWords.swift` | the words of capabilities, members, choices and commands, as the dashboard of `devices` says them (`cap-words.ts`: keep the two alike); what gets no button, what stops first, the value on an instrument's line |
-| **Live/** `LiveModel.swift` | `model.live`: one state from which follows what runs (docs/design/phone-p1-stage-a.md, D4): `switches` (the person's, kept in `fleet/lent.json` for one hub), `wants(_:_:)` (the hub's wish), `take` / `giveBack` (the app's own use), `stop()`, `rest()`, `activate()`; tells the node its access and heat |
-| `Live/LiveInstrument.swift` | `LiveInstrument` (`back`, `front`, `mic`: **the order is their port**, new ones only at the end), `LiveDevices` (what runs the cameras and the microphone), `LiveSource` (which a launch has) |
-| `Live/PhoneDevices.swift`, `PhoneCamera.swift` | iOS only: the capture session of the cameras that stream (two at once where the phone can, upright by its rotation coordinator, the first picture after the light has settled), the microphone, and what the system takes; `PhoneCamera` picks a camera and its format, for the story too |
-| `Live/MadeDevices.swift` | `--live made`: the made pictures and the tone |
-| `Live/PictureEncoder.swift`, `SoundTurner.swift` | a camera's picture cut, scaled and written as JPEG by VideoToolbox at the wished pace, one at a time; a microphone's sound as 16-bit mono at the wished rate. No camera in them, so they are tested on the Mac |
-| `Live/SoundSession.swift`, `Awake.swift` | the one owner of the app's audio session (`SoundUse`), and of the screen kept on |
+| **The module** `FractonicaInstruments` (in `FractonicaDevice/Sources`; both apps) | the rows from here to `Pairing/` are its files. iOS 15: `Tick`, `Task.pause` and `Locked` for `ContinuousClock`, `Task.sleep(for:)` and `Mutex`. A model there is `Telling` and its properties are `@Told` (`Told.swift`): heard through Observation by the big app and through `ObservableObject` by the small one, with nothing said when the value is the same |
+| `Device/DeviceModel.swift` | the app as a device: coming to the front, or paired (`took(_:)`), it asks the hub what it may do (`standing`, kept in a file so that it is known with the hub away), enrols and starts the node; it stops when the app leaves the screen (`sleep`; a Mac's stops when the app quits) and when unpaired. `showIdentity()` when someone looks for it. `onStanding`, `onEnd`, `onRefused` tell the app |
+| `Device/LoneDevice.swift` | an app that is only a device: `HubPairing`, `LiveModel` and `DeviceModel` put together, and the screen kept on while it is one. The small app is this and its pages |
+| `Device/ThisDevice.swift`, `BackgroundTime.swift`, `DeviceReading.swift` | what this device is called and runs on; the short time iOS gives an app that leaves the screen, asked for by the node's goodbye and by a call still being written; what DEVICE and the small app's page say of the instruments (`Teller`: which of the two) |
+| `Live/LiveModel.swift` | `model.live`: one state from which follows what runs (docs/design/phone-p1-stage-a.md, D4): `switches` (the person's, kept in `fleet/lent.json` for one hub; those of `isOnAtFirst` begin on), `wants(_:_:)` and `wants(_:measured:)` (the hub's wish), `wantsLight(of:)`, `wants(vibration:)` (the outputs), `press(_:)` (the button), `live` (what streams: a sensor's value a second is none; a lamp or a vibration that acts, and three seconds more, so that the line does not blink), `asked` (the place, read just now), `take` / `giveBack` (the app's own use), `stop()`, `rest()`, `activate()`; tells the node its access and heat |
+| `Live/LiveInstrument.swift` | `LiveInstrument` and `LiveTable` (a phone's `back`, `front`, `mic`, `button`, `motion`, `compass`, `air`, `near`, `light`, `place`, `haptic`, `torch`, `screen`; a Mac's `cam`, `mic`: **the order is their port**, new ones only at the end; flows and the dashboard use the names, so they stay), `LiveFeed`, `LiveEquipment` (what is connected to a Mac), `LiveDevices` (what runs the cameras, the microphone, the sensors and the outputs), `LiveSource` (which a launch has) |
+| `Live/PhoneDevices.swift`, `PhoneCamera.swift`, `Level.swift` | iOS only: the capture session of the cameras that stream (two at once where the phone can, upright by the system's rotation coordinator, before iOS 17 by the way gravity points, the first picture after the light has settled), the microphone, and what the system takes; `PhoneCamera` picks a camera and its format, for the story too |
+| `Live/MacDevices.swift` | macOS only (docs/design/mac-devices.md): which cameras are connected and which microphone the settings name (`MacConnected`, asked for only when needed), the session of the chosen camera, and that of the microphone |
+| `Live/MadeDevices.swift` | `--live made`: the made pictures, the tone and the made measurements |
+| `Sensors/Samples.swift` | the sensors' channels, and what the system says turned into the hub's whole numbers: **all that knows of units and signs**. `LightMeter` (lux of a camera's exposure), `Pace` (so many a second pass). No hardware in it, so it is tested on the Mac |
+| `Sensors/PhoneSensors.swift` | iOS only: which sensors there are, their permissions, and each run only while the hub wants it. `PhoneMotion.use` is the app's one motion manager. The light is not here: `LiveCameras` reads it off the front camera |
+| `Outputs/PhoneOutputs.swift`, `Vibration.swift` | iOS only: `Torch` (the lamp beside the back camera, on the cameras' queue; lit again when a camera joins or leaves, given up when the system will not have it), `Vibrator` (Core Haptics; an iPhone 7 knocks, one before it has its motor). `VibrationShape`, which steps are a knock, is tested on the Mac |
+| `Screen/ScreenModel.swift` | the phone's screen (docs/design/screen-s1.md): one state from which follows what is loaded, up, bright and awake. A show waits for the page and is answered once (`up`, `failed`, `busy`, `unsupported`); `place` is `.isTheApp` (the small app) or `.comesOver` (this one: `isUp`, `isNeeded`, `open()`, `putAway()`); `isTaken` while the person needs the phone; the key asked for before each load. Knows no WebKit: it talks to a `ScreenPage`, which a test stands in for |
+| `Screen/HubPage.swift`, `ScreenPage.swift`, `ScreenView.swift` | the `WKWebView` on the hub's page: which messages count (main frame, the hub's own address), where it may go (nowhere else), what it may not do (new windows, the camera, the microphone, apps opened by a link), its data erased after an unpairing. The `UIView` it stands in moves between places without loading anew; `ScreenView` puts it into a page, with edges kept free |
+| `Screen/VoiceAnswer.swift`, `ScreenLight.swift` | a spoken answer as AAC in m4a (mono, ten minutes at most; `MadeVoice` for tests), kept until the page asks for it; the screen's brightness while the hub sets it, and the person's own after it |
+| `Live/PictureEncoder.swift`, `SoundTurner.swift` | a camera's picture cut, scaled and written as JPEG by VideoToolbox at the wished pace, one at a time (`Scaler.swift`: VideoToolbox scales, before iOS 16 Core Image); a microphone's sound as 16-bit mono at the wished rate (`SoundReader`: a capture session's); `FirstLight`, the wait before the first picture. No camera in them, so they are tested on the Mac |
+| `Live/SoundSession.swift`, `Awake.swift` | the one owner of the app's audio session (`SoundUse`), and of the screen kept on (on a Mac: of the Mac kept awake under a stream) |
+| `Pairing/PairingDraft.swift`, `HubPairing.swift` | the form a link is made with, and what it says when that fails; the pairing of an app that keeps no records (`link.json`, the token in the vault, `forget()`, and `refused()` when the hub removed it). The big app's pairing is `SyncEngine`'s; both make it with `HubLink.pair` of `FractonicaClient` |
+| `Pairing/PairingScan.swift`, `CodeCamera.swift` | what the QR codes in a picture say (Vision) and the pairing link among that, tested on the Mac; iOS only: the scanner's camera and its picture (`CameraPreview`) |
 | `Screens/Calls/CallScreen.swift`, `CallWindow.swift` | iOS only: a call's page (the caller, slide to answer, Mute, Decline; filming with BACK, BOTH, FRONT, photos and the button that hangs up; dark when muted; writing; what could not be kept), in a window over every screen and cover |
-| `Model/BackgroundTime.swift` | iOS: the short time the system gives an app that leaves the screen, asked for by the node's goodbye and by a call still being written |
-| `Screens/Device/DeviceScreen.swift` | DEVICE: a line for each instrument with how it stands and its switch, what the system refused; `DeviceReading` |
-| `Screens/Chrome/LiveLine.swift` | the live line, on every screen while something streams (`LiveMark` in `RootView`; `.carriesLiveLine(_:_:)` for a full-screen cover, in a row of its own) |
+| `Screens/Device/DeviceScreen.swift` | DEVICE: a line for each instrument with how it stands and its switch, what the system refused; on a Mac also which camera it is and the buttons for the others. `InstrumentRow.swift` is one line, `PressField.swift` the button's field (UIKit's touches: SwiftUI's gestures may lose a quick press), in both apps |
+| `Screens/Device/ScreenStage.swift` | the hub's page over the whole glass, with one button at the upper right, the live line below, and what it waits for when there is no page; both apps |
+| `Screens/Device/ScreenWindow.swift` | iOS only: where the hub's screen stands in this app. A window of its own: under the app's while the page loads (a page in no window plays nothing), over everything but a call when it is up |
+| `Screens/Chrome/LiveLine.swift`, `LiveMark.swift` | the live line, in both apps; here on every screen while something streams (`LiveMark` in `RootView`; `.carriesLiveLine(_:_:)` for a full-screen cover, in a row of its own) |
+| **Watch/** `WatchModel.swift` | `model.watch` (docs/design/watch-w1.md): it follows `AppModel.watchable` (`RootView` tells it), asks the hub for the stream, holds the last picture and the trace (`frame`, apart from the rest so that a picture draws nothing else anew), and what the hub takes (`take(_:)`, `run(_:)`, `finish(_:)`, `takings`, `outcomes`; kept in `fleet/recordings.json`) |
+| `Watch/WatchState.swift` | how a stream stands and the words for it: the dashboard's `state/kept.ts` (keep the two alike); `WatchTarget` |
+| `Watch/WatchHub.swift`, `WatchDemo.swift` | what watching asks of a hub: the paired one, and the made-up one of a pinned launch (a drawn picture, a tone nobody hears) |
+| `Watch/PictureDecoder.swift`, `SoundReserve.swift`, `SoundOutput.swift` | the newest picture wins; the sound's reserve (0.3 s, at most 1.5 s) and its trace, with no sound card in them; the engine that plays the reserve |
+| `Watch/Taking.swift` | what the hub takes for this app, and what came of it |
 | `Fleet/QuantityText.swift` | what a board's value says in each mode (the dashboard's `device-units.ts`), and `SliderScale` |
 | `Design/Theme+Lamp.swift` | `LampColour`: the colour of a board's light (hue and depth), a value of the board and no token |
 | `Model/Readings/BoardReading.swift` | `BoardsReading` (the list), `Away`, `BoardReading` (a board's page), `PartReading` (an instrument's page: values with their setter, commands, the rest), `Control` (how a kind of value is set), `CommandForm` (what a command's fields send), `RightsReading` (HUB's two lines) |
-| `Screens/Boards/BoardsScreen.swift` | BOARDS: the three pages (`depth` 0, 1, 2), one over the other on the phone, side by side on the desktop (`BoardsPlaces.column(_:)`); the pieces of a page; `IdentityMark`, the app's name over any screen (`RootView` draws it; a full-screen cover hides that one, so each cover takes `.showsIdentity(model, theme, space)`) while someone looks for it |
+| `Screens/Boards/BoardsScreen.swift` | BOARDS: the three pages (`depth` 0, 1, 2), one over the other on the phone, side by side on the desktop (`BoardsPlaces.column(_:)`); the pieces of a page; `IdentityMark`, the app's name over any screen (`IdentityCard.swift` is what it looks like, in both apps; `RootView` draws it; a full-screen cover hides that one, so each cover takes `.showsIdentity(model, theme, space)`) while someone looks for it |
 | `Screens/Boards/InstrumentPage.swift` | an instrument's page, all of it from the catalog: `FieldRow` (a value with its switch, words, colour, slider or typed number), the commands and their fields, what was answered; `LightSlider`, `TypedField`, `FlowLayout` |
-| **Stories/** `StoryBand.swift` | `StoryReading` (the lines of a moment, from the core: the Helion's name, `δ#2 ε#7`, `34η 29ι 8λ 41ν`), `StoryFrame` (a story's frame in points, 360 across and as tall as its shape: that of the phone's screen, else 9 by 16; the pixels it is filmed at; where a picture lies on a display), `StoryBand` (the view: the mirrored pair's two discs at the sides and the lines between them, on a soft dark band; the same over the camera's picture and in the file), `StoryOverlay` (the band as a picture for a frame of so many pixels; the Earths of the story's first moment) |
-| **Stories/** `StoryWriter.swift` | a plain movie in, the story out: every frame read upright, the band of its own moment drawn on it, written as MP4 (HEVC Main, AAC, laid out for fetching), the first frame kept as the still; nothing but picture and sound goes into the file. No camera in it, so it is tested on the Mac |
+| `Screens/Boards/WatchPane.swift`, `WatchCover.swift` | the live part of that page (the picture or the trace, its state, LISTEN, PHOTO, RECORD, STOP, the named captures, what came of it), and the picture over the whole screen (turned a quarter on an iPhone when it is wide) |
+| **Stories/** `StoryBand.swift` | `StoryReading` (the lines of a moment, from the core: the Helion's name, `δ#2 ε#7`, `34η 29ι 8λ 41ν`), `StoryFrame` (a story's frame in points, 360 across: a strip of 84 and two squares; the pixels it is filmed at, 1080 × 2412; where a picture lies on a display), `StoryBand` (the strip: the mirrored pair's two discs at the sides and the lines between them, on black; the same over the camera's picture and in the file), `StoryOverlay` (the strip as a picture for a frame of so many pixels; the Earths of a moment) |
+| **Stories/** `StoryWriter.swift` | a plain movie in, the story out: every frame read upright, the strip of its own moment drawn on it, written as MP4 (HEVC Main, AAC, laid out for fetching), the first frame kept as the still; nothing but picture and sound goes into the file. No camera in it, so it is tested on the Mac |
 | `Stories/StoryChime.swift` | the sound a story bears as a node passes in it: `NodeChime` (`rare`, `epic`; the owner's two files, not in the repository, or a stroke of our own), `StorySound` (what was heard, with the chime laid over it at its sample) |
-| **Stories/** `StoryFilming.swift` | `StoryFilming` (whether a story can be filmed here; how long one may run: three Flavons, the core's step, and that length in the core's words), `StoryStart` (a press that opens the camera, and the alarm's node), `StoryMark` (the camera's mark in JOURNAL's head) |
-| **Stories/** `StoryStage.swift` | what is filmed, without a camera in it (tested on the Mac): `StoryCameras` (back, both, front), `StoryMixer` (the cameras' frames as one picture: one fills it, two share it, front above), a recorder (a plain HEVC movie with sound), `StoryStage` (frames and sound in, the mixed picture out to the screen and into the film; `turn(to:)` at any time, `film(longest:)`, `stop()`) |
-| **Stories/** `StoryCamera.swift` | iOS only: the cameras that feed the stage: where the device can, both at once in an `AVCaptureMultiCamSession` (so turning has no gap; the largest formats whose cost the device bears), else one at a time and no BOTH; the front one mirrored; the microphone (a story without sound when refused); a call or an error ends the filming and keeps what was filmed. `StoryStandIn`: `--story-film`'s movie in their place |
+| **Stories/** `StoryFilming.swift` | `StoryFilming` (whether a story can be filmed here; how long a Flavon is, by the core's step; how long a story runs already, in the core's words), `StoryStart` (a press that opens the camera, and the alarm's node), `StoryMark` (the camera's mark in JOURNAL's head) |
+| **Stories/** `StoryStage.swift` | what is filmed, without a camera in it (tested on the Mac): `StoryCameras` (back, both, front), `StoryMixer` (the cameras' frames as one picture under a black strip: one fills it, two have a square each, front above), a recorder (a plain HEVC movie with sound; silence where the microphone is someone else's), `StoryStage` (frames and sound in, the mixed picture out to the screen and into the film; `turn(to:)` at any time, `film(lasts:began:)` until `stop()`, or until the disk is nearly full) |
+| **Stories/** `StoryCamera.swift` | iOS only: the cameras that feed the stage: where the device can, both at once in an `AVCaptureMultiCamSession` (so turning has no gap; the largest formats whose cost the device bears), else one at a time and no BOTH; the back one the widest lens there is (`PhoneCamera.forStories`); the front one mirrored; the microphone (a story without sound when refused); another's alarm or an error does not end a film (the sound is taken back, or let go for a while), leaving the app does. `StoryStandIn`: `--story-film`'s movie in their place |
 | **Stories/** `StoryMedia.swift` | `ShownBlob` and `[BlobRef].shown` (a video with its still; a still not shown by itself), `removing(_:)` (a video goes with its still) |
-| `Screens/Stories/StoryFinder.swift` | what is filmed, over the whole screen, with the band over it (iOS only; the story camera and a call show it), `.fitsStory(_:)` (the stage films in this display's shape), `PictureFoot` (the soft dark ground of the buttons over a picture), `.speaksForPicture(foot:)` (its VoiceOver element, clear of the buttons) |
-| `Screens/Stories/StoryScreen.swift` | iOS only: the story camera's screen: over `StoryFinder`, Close, BACK, BOTH, FRONT, the button that films and stops with a ring that fills, the writing with a line that fills; refused, no camera, failed; hands the story back and closes |
+| `Screens/Stories/StoryFinder.swift` | `FullDisplay` (lays its content over the whole display and tells it how much of the top the device keeps), what is filmed, under the phone's own camera, with the strip over it (iOS only; the story camera and a call show it), `PictureFoot` (the soft dark ground of the buttons over a picture), `.speaksForPicture(foot:)` (its VoiceOver element, clear of the buttons) |
+| `Screens/Stories/StoryScreen.swift` | iOS only: the story camera's screen: over `StoryFinder`, Close, BACK, BOTH, FRONT, the button that films and stops with a ring that turns once a Flavon, how long the story runs, the writing with a line that fills; refused, no camera, failed; hands the story back and closes |
 | `Screens/Journal/StoryCover.swift` | a story played over the whole screen (`model.watched`; a cover on iOS, over the window on the Mac; `RootView` shows it): it plays as it opens, a press plays and stops, a hairline shows how far, Close and the entry's emoji and title over the foot; `AVPlayerLayer`, not the system's player, which counts Earth minutes; fetched from the hub when only the hub has it |
 | `Screens/Journal/StoryPlayer.swift` | `StoryTile` (a story in an opened entry: its still, which opens `StoryCover`); `StoryPlayback` (the playing itself); `VoicePlayer`, a voice, played where it stands |
-| **Journal/** `JournalDemo.swift` | the made-up journal of a pinned launch: eight entries in the Helions before the moment shown |
-| **Journal/** `PairingScan.swift` | what the QR codes in a picture say (Vision) and the pairing link among that; no camera, so it is tested on the Mac |
+| **Journal/** `JournalDemo.swift` | the made-up journal of a pinned launch: eight entries in the Helions before the moment shown, and three such as boards send to a hub's Feed (a photo, a value, a curve with a silence) |
 | **Journal/** `PhotoEncoder.swift` | a picked picture as it is kept (HEIC 0.8, long side 2048, pixels only: no place, no camera); a file's picture at a size; `encode(_ image:)` for a picture made here (a story's still) |
 | `Model/Readings/JournalReading.swift` | `JournalReading` (sections by Helion, bands where the Nuclide or the Pentad changes, rows with their place `29ι 8λ`), `EntryReading` (an opened entry's stamp), `HubReading` (the link's word, the last sync as a span or an Earth time, what waits, what was refused): all from the kit at a record's `time` |
-| `Drawing/Scribe.swift` | text where there is no canvas (a list's rows, a form): the theme's styles as SwiftUI `Text`; `EngravedButton`, `RuledField` (a line to type on), `Scroll` (scrolls live, stands still and cut in a still picture) |
-| `Screens/Journal/JournalScreen.swift` | JOURNAL: the drawn head (name, the hub's mark and state, FIND, the composer's mark), the timeline, the opened entry (over the list on the phone; beside it on the desktop, where its own row closes it); `JournalPlaces`; the camera's mark beside the composer's where a story can be filmed (`JournalPlaces.films`, `film`), the story camera's cover, and the composer opening with what it made (or, after an alarm, for words at that node) |
-| `Screens/Journal/JournalTimeline.swift` | the list: `JournalTimeline` (a Helion's head and bands), `JournalRow` (place, emoji, title, text with inline Markdown, three tiles and `+N`); `spoken(_:)` |
-| `Screens/Journal/JournalEntryView.swift` | one entry opened: stamp, Pentad and name, the text, files full width, Edit, Delete (asks first); a video is a `StoryTile` |
+| `Model/Readings/FeedReading.swift` | `EntryWords` (the words of any record the timeline shows, and who may change it), `FeedReading` (what a board sent: who and what, `garden-cam · photo`; a film's pictures and length; the value or the curve, worded as BOARDS words it) |
+| `Drawing/Scribe.swift` | text where there is no canvas (a list's rows, a form): the theme's styles as SwiftUI `Text`; `EngravedButton`. The small app has it too. `Drawing/Fields.swift`: `RuledField` (a line to type on), `Scroll` (scrolls live, stands still and cut in a still picture) |
+| `Screens/Journal/JournalScreen.swift` | JOURNAL: the drawn head (name, the hub's mark and state, FIND, the composer's mark), the timeline, the opened entry (over the list on the phone; beside it on the desktop, where its own row closes it); `JournalPlaces`; the line that chooses whose entries are shown (`JournalPlaces.filters`, `filter`; the list then begins lower); the camera's mark beside the composer's where a story can be filmed (`JournalPlaces.films`, `film`), the story camera's cover, and the composer opening with what it made (or, after an alarm, for words at that node) |
+| `Screens/Journal/JournalTimeline.swift` | the list: `JournalTimeline` (a Helion's head and bands), `JournalRow` (place, emoji, title, text with inline Markdown, three tiles and `+N`; over a board's entry its name and what it is, under it what it measured); `spoken(_:)` |
+| `Screens/Journal/BoardEntry.swift` | `MeasureView` (a value, or a curve with its least and greatest), `CurveLine`, `TimelineFilter` (ALL, JOURNAL, BOARDS; ids `journal.show.*`) |
+| `Screens/Journal/JournalEntryView.swift` | one entry opened: stamp, Pentad and name, the text, files full width, Edit, Delete (asks first); a video is a `StoryTile`; a board's entry has neither button and says that the hub deletes it (`entry.hubs`) |
 | `Screens/Journal/JournalComposer.swift` | the composer: emoji, title, text, photos (`PhotosPicker`); full screen on the phone, a sheet on the Mac; a line `AT 35η David BEGINS` with the node's stamp when an alarm led to it (`composer.node`); a story in it is one tile (its still, a play mark); Cancel and the tile's × drop the files of a story never saved |
 | `Screens/Journal/BlobTile.swift` | one file of an entry: its picture, or an empty frame with `PHOTO` `VIDEO` `VOICE` `FILE`; a video shows its still under `PlayMark` |
 | `Screens/Hub/HubScreen.swift` | HUB: the state, the facts, Sync now / Unpair / Pair anew, what was refused, the pairing form (Pair, and Scan code on iOS), hubs nearby; `HubPlaces` |
 | `Screens/Clock/ClockScreen.swift` | CLOCK: the pentagon on the plate (a ring, the screen's sigil drawn larger and its word at each corner), the moment shown at its centre (`ClockReading`: the core's date, Helion and name); `ClockPlaces` |
 | `Screens/Settings/SettingsScreen.swift` | SETTINGS: a line for each thing it holds (today HUB, with how the link stands), a press opens it; `SigilView` (a sigil in a list's line); `SettingsPlaces`. ALARMS has its line too, with `ON`, `OFF` or `REFUSED` |
 | `Screens/Alarms/AlarmsScreen.swift` | ALARMS: how the alarms stand, the switch, RING ONCE, the next node and how far off its ring is, how many are queued, the quiet hours (pure mode: kept or not; Earth mode: the hours, moved an hour at a time), where the system's refusal is changed; how a call reaches the person here, ALLOW ALARMS where that is still to be asked; EVENTS and its switch; and the seven ζ of the Nuclide, each pressed to hear its sound; `AlarmsReading` (every word of it, the Earth hours in Earth mode only); `AlarmsPlaces` (as HUB's) |
-| `Screens/Hub/PairingScanner.swift` | iOS only: the camera held to the code `fr records pair` shows (`CodeCamera`, a few looks a second); it fills the form and pairs nothing; says so where there is no camera or it is refused; `CameraPreview` (the camera's picture) |
+| `Screens/Hub/PairingScanner.swift` | iOS only: the camera held to the code that PAIR on the hub's DEVICES page, or `fr records pair`, shows (`CodeCamera`, a few looks a second); it fills the form and pairs nothing; says so where there is no camera or it is refused. Both apps show it |
 
 ### I need X → it is in Y
 
@@ -863,6 +951,7 @@ AppModel ──instant, focus, mode──▶ Reading (kit calls) ──▶ Rende
 | the journal's entries | `model.journal.entries` (`StoredRecord`s, newest first, narrowed by `model.journal.search`); as the screen shows them: `JournalReading.read(entries, clock:, mode:, zone:)` |
 | a node to call, its entry | `model.calls.open(node, .ringing)`; in a pinned launch `--call ring`. What an entry says of it: `JournalModel.capture(of:_:)` |
 | a board, its values, a command | `model.fleet.link.fleet` (`list`, `boards[id]`), `await model.fleet.set(…)`, `await model.fleet.run("blink", ["count": 5], of: instrument, on: board)`; whether it can be reached: `model.fleet.canReach(board)` |
+| whether something is watched, and how it stands | `model.watch.target`, `.state`; its words `WatchWords.read(_:of:board:)`. To lead to an entry in JOURNAL: `model.open(entry: id)` |
 | to write or correct an entry | `await model.journal.save(EntryDraft(…), at: model.now, zone: model.timeZone)`; delete: `await model.journal.delete(id, at: model.now)` |
 | an entry's moment in Fractonica | the kit at its time: `clock.date(at: RecordTime.instant(record.time))`. Never the record's `fx` (the hub's reading: an entry not yet sent has none), never a composed stamp |
 | the link's state | `model.journal.status` (`SyncEngine.Status`); its words: `HubReading.read(status, entries:, clock:, now:, mode:, zone:)` |
@@ -914,6 +1003,11 @@ AppModel ──instant, focus, mode──▶ Reading (kit calls) ──▶ Rende
   towards the design's edge instead of stopping there.
 - **Swift 6, strict concurrency.** Views and the model are main-actor;
   readings, renderers and the theme are `Sendable` values usable anywhere.
+- **A block for the system, written in a main-actor type, is taken for the main
+  actor's**, unless the system's header says otherwise. Where the system calls
+  it on another queue, the app ends at the first call, and no warning says so:
+  write `{ @Sendable … in`, and test it with the system's part played
+  (`PhoneTests/`). The barometer did that on a phone (2026-12-24).
 
 ## 7. Common mistakes
 
@@ -983,6 +1077,108 @@ AppModel ──instant, focus, mode──▶ Reading (kit calls) ──▶ Rende
   phase only places the cycle under the hairline.
 
 ## 8. What has been verified, and what has not
+
+By running (the phone's screen for the hub: SCREEN-1 stage 2,
+`docs/design/screen-s1.md` §6, 2026-12-24):
+
+- `Tools/build.sh`: all four builds, no warnings in our code. App tests 359
+  (six of them need the hub's page as built from its sources of that day, and
+  ran on a hub from a copy of `devices`), `FractonicaLink` 72,
+  `FractonicaDevice` 22. The UI tests on the
+  iPhone 16 Pro, and those of DEVICE and SCREEN on the iPad (A16).
+- The big app's 188 pictures are byte for byte those from before.
+- The running app on both simulators, driven by a private hub's own commands:
+  a text over NOW, a picture, a film, a form answered with a choice, words and
+  a recording, the pickers, and "in use" while an entry was being written.
+- The owner ran it on an iPhone with the lab hub: it works, but the app ended
+  a second after the switch of the barometer went on. Mended, and seen to fail
+  without the mending in `Tools/test-phone.sh`; not yet run on a phone again.
+- **Not checked there one by one:** the brightness, the screen kept awake, a
+  real voice, a photo taken for an answer. The small app's pages were not
+  looked at in a simulator.
+
+By running (a phone's button, its six sensors, its vibration and its
+flashlight for the hub: `docs/design/device-app.md` §7 and §8, 2026-12-24):
+
+- `Tools/build.sh`: all four builds, no warnings in our code. App tests 320,
+  `FractonicaLink` 72, `FractonicaDevice` 22. The UI tests of DEVICE on the
+  iPhone 16 Pro and on the iPad (A16); the others on the iPhone, before the
+  two outputs were added.
+- The big app's 188 pictures are byte for byte those from before.
+- Against private hubs only, with made-up values and stand-ins; also against
+  a hub from `devices` `90411ed`, which knows no sensors: cameras, microphone,
+  button, vibration and flashlight work there, the sensors do not.
+- **Not run:** anything on a phone. No real sensor has measured, no lamp has
+  shone and nothing has shaken: `PhoneSensors.swift` and `PhoneOutputs.swift`
+  are compiled, and no more.
+
+By running (the module FractonicaInstruments and the small app Fractonica
+Device: `docs/design/device-app.md` §6, 2026-12-24):
+
+- `Tools/build.sh`: all four builds, no warnings in our code; the small app
+  with Xcode 26.6 too, for iOS 15.0. Both examples build.
+  App tests 287, `FractonicaLink` 72, `FractonicaDevice` 18, the UI tests on
+  the iPhone 16 Pro (18, and one for an iPad only).
+- The big app's 188 pictures are byte for byte those of the code before the
+  move, rendered on the same day.
+- **Not run:** the small app on a phone. Its pages were looked at only as
+  drawn by a program on the Mac at the size of an iPhone 7; the older ways
+  for iOS 15 and 16 ran only on the Mac, the one for the camera's rotation
+  nowhere. No real camera, microphone or QR code.
+
+By running (a Mac's camera and microphone, lent to the hub:
+`docs/design/mac-devices.md` §4, 2026-12-23):
+
+- `Tools/build.sh`: both builds, no warnings in our code.
+  `Tools/test-app.sh` 273. DEVICE's UI tests on the iPhone 16 Pro and the
+  iPad (A16) (3 each), WATCH's on the iPhone (4). DEVICE looked at as
+  pictures of the Mac's app, wide and narrow.
+- With a private hub and made cameras: the chosen one seen in a window, the
+  other by hand, one pulled out and connected again, the sound meanwhile.
+- By the owner on a real Mac, the same day: "it works great" (which parts
+  was not said).
+- Not known to be checked: a USB camera pulled out, the lid, another
+  microphone in System Settings, the Mac asleep, a long stream.
+
+By running (a board's camera and microphone, live:
+`docs/design/watch-w1.md` §4, 2026-12-23):
+
+- `Tools/build.sh`: both builds, no warnings in our code.
+  `Tools/test-app.sh` 261 (one of them alone, after the rest),
+  `Tools/test-link.sh` 72, `Tools/test-node.sh` 18. `Tools/test-ui.sh` on
+  the iPhone 16 Pro: 18 and the iPad one skipped; BOARDS and this on the
+  iPad (A16): 6.
+- With a private hub and another app's made pictures and tone: watched, a
+  photo, a film and a recording taken, found in the journal and deleted
+  there, a named capture, the hub restarted meanwhile.
+- Not checked: any phone, any real board, the sound by ear.
+
+By running (films without an end, the strip and the two squares:
+`docs/design/calls.md` §2.2, `docs/design/tabs-alarms-stories.md` §8.6,
+2026-12-23):
+
+- `Tools/build.sh`: both builds, no warnings in our code.
+  `Tools/test-app.sh` 241. `Tools/test-ui.sh` on the iPhone 16 Pro: 14 and
+  the iPad one skipped (one of them in a second run, its expected time to
+  the next ring corrected); a story and a call on the iPad (A16).
+- Looked at, in the simulators (iOS 18.6), a movie for the cameras: a call
+  and a story as they are filmed, the opened entry, the player.
+- A made-up film of five minutes at 1080 × 2412, written as a story on this
+  Mac: 33 s, 315 MB of memory at the most, all 9 000 frames.
+- An interruption only as made-up frames that stop and come again.
+- Not checked: any phone. Another app's alarm in the middle of a film, the
+  0.5× lens beside the front camera, a long film there (warmth, how long
+  the writing takes).
+
+By running (the hub's Feed in JOURNAL: `docs/design/feed.md`, 2026-12-23):
+
+- `Tools/build.sh`: both builds, no warnings in our code.
+  `Tools/test-app.sh` 242, `Tools/test-link.sh` 68. The UI tests of
+  JOURNAL alone: all 6 on the iPhone 16 Pro, 2 on the iPad (A16).
+- In the simulator (iOS 18.6), paired with a private hub: a photo and a
+  curve sent as a capture sends them, one more arriving while JOURNAL was
+  open, opened at its full width.
+- Not checked: a phone, the owner's hub, a board's real film or curve.
 
 By running (the node in the middle of its film, its sound, the events told
 of, the signing and the scheme: `docs/design/calls.md` §2.2, §2.3,

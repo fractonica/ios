@@ -15,18 +15,23 @@ final class StreamViewer: Sendable {
         /// The sound's rate, and the newest block of it.
         var rate = 0, samples = 0
         var sound: [Int16] = []
+        /// A sensor's samples: how many came, the newest one, and the time between the first of
+        /// its block and the last, in seconds a sample.
+        var measured = 0, values: [Int32] = [], step = 0.0
     }
 
     private let state = OSAllocatedUnfairLock(initialState: Seen())
     private let socket: URLSessionWebSocketTask
     private let hears: Bool
+    private let measures: Bool
 
     var seen: Seen { state.withLock { $0 } }
 
     /// Watches `instrument` of `device` and keeps its stream going, as an open window does.
-    init(_ hub: TestHub, device: String, instrument: String, hears: Bool = false, start: JSONObject = [:]) async throws {
+    init(_ hub: TestHub, device: String, instrument: String, hears: Bool = false, measures: Bool = false, start: JSONObject = [:]) async throws {
         let secrets = try JSONValue(parsing: Data(contentsOf: hub.home.appendingPathComponent("secrets.json")))
         self.hears = hears
+        self.measures = measures
         var request = URLRequest(url: URL(string: "ws://127.0.0.1:\(hub.apiPort)/app/stream")!)
         request.setValue("http://127.0.0.1:\(hub.apiPort)", forHTTPHeaderField: "Origin")
         socket = URLSession.shared.webSocketTask(with: request)
@@ -58,7 +63,19 @@ final class StreamViewer: Sendable {
         case .data(let block):
             // Little-endian, of so many bytes.
             @Sendable func number(_ at: Int, _ bytes: Int) -> Int { (0 ..< bytes).reduce(0) { $0 | Int(block[block.startIndex + at + $1]) << (8 * $1) } }
-            if hears {
+            if measures {
+                // A block of `smp1` (devices, packages/sdk/src/wire.ts): 12 bytes, then a time and the values of each sample.
+                let channels = number(8, 1), size = 4 + 4 * channels, count = (block.count - 12) / size
+                guard count > 0 else { return }
+                func at(_ sample: Int, _ field: Int) -> UInt32 { UInt32(number(12 + sample * size + 4 * field, 4)) }
+                let values = (0 ..< channels).map { Int32(bitPattern: at(count - 1, 1 + $0)) }
+                let took = Double(at(count - 1, 0) &- at(0, 0)) / 1e6
+                state.withLock {
+                    $0.measured += count
+                    $0.values = values
+                    if count > 1 { $0.step = took / Double(count - 1) }
+                }
+            } else if hears {
                 guard block.count > 16 else { return }
                 let sound = block.dropFirst(16).withUnsafeBytes { raw in
                     (0 ..< raw.count / 2).map { Int16(littleEndian: raw.loadUnaligned(fromByteOffset: $0 * 2, as: Int16.self)) }

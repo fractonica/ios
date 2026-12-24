@@ -82,6 +82,41 @@ final class JournalUITests: XCTestCase {
         XCTAssertTrue(wait { !self.row(containing: "Written by the test").exists }, "the entry was not deleted")
     }
 
+    /// What boards sent to the hub's Feed stands among the entries, says who
+    /// sent it, and is the hub's to change; three words choose whose are shown.
+    func testWhatBoardsSentIsShownAndChosen() {
+        let photo = row(containing: "The garden")
+        XCTAssertTrue(photo.waitForExistence(timeout: 15))
+        XCTAssertTrue(photo.label.contains("garden-cam · photo"), photo.label)
+        XCTAssertTrue(element("journal.show.all").isSelected)
+
+        element("journal.show.boards").tap()
+        XCTAssertTrue(wait { !self.row(containing: "Night walk").exists }, "the journal's own are still shown")
+        let curve = row(containing: "battery voltage")
+        XCTAssertTrue(curve.exists)
+        XCTAssertFalse(curve.label.contains("mV"), curve.label)
+        attach("feed-boards-pure")
+        element("mode").tap()
+        XCTAssertTrue(wait { self.row(containing: "battery voltage").label.contains("mV") })
+        attach("feed-boards-earth")
+        curve.tap()
+        XCTAssertTrue(element("entry.source").waitForExistence(timeout: 5))
+        XCTAssertTrue(element("entry.source").label.lowercased().contains("garden-cam · cell · curve"), element("entry.source").label)
+        XCTAssertTrue(element("entry.hubs").exists)
+        XCTAssertFalse(element("entry.edit").exists)
+        XCTAssertFalse(element("entry.delete").exists)
+        attach("feed-curve-opened")
+        let close = element("entry.close")
+        if close.exists { close.tap() } else { curve.tap() }
+        XCTAssertTrue(wait { !self.element("entry.source").exists })
+
+        element("journal.show.journal").tap()
+        XCTAssertTrue(row(containing: "Night walk").waitForExistence(timeout: 5))
+        XCTAssertTrue(wait { !self.row(containing: "The garden").exists }, "the boards' are still shown")
+        element("journal.show.all").tap()
+        XCTAssertTrue(row(containing: "The garden").waitForExistence(timeout: 5))
+    }
+
     func testTheHubOpensFromTheJournal() {
         let mark = element("journal.hub")
         XCTAssertTrue(mark.waitForExistence(timeout: 15))
@@ -154,7 +189,7 @@ final class JournalUITests: XCTestCase {
         element("alarms.switch").tap()
         XCTAssertTrue(wait { self.spoken(state) == "On" }, spoken(state))
         XCTAssertEqual(spoken(element("alarms.next")), "35η David, Begins")
-        XCTAssertEqual(spoken(element("alarms.in")), "6ι 13λ")
+        XCTAssertEqual(spoken(element("alarms.in")), "6ι 15λ")
         XCTAssertEqual(spoken(element("alarms.queued")), "32")
         // What does not ring is told of, and can be left out.
         XCTAssertTrue(element("alarms.event").exists)
@@ -216,9 +251,9 @@ final class JournalUITests: XCTestCase {
         XCTAssertTrue(state.waitForExistence(timeout: 5))
         XCTAssertTrue(wait { self.spoken(state) == "Ready" }, spoken(state))
         // Over the picture: the moment of vector A in the core's words, to
-        // the Blink; under the button: how long a story may run.
+        // the Blink; under the button: that nothing but the person ends it.
         XCTAssertEqual(spoken(element("story.moment")), "Jesse, δ#2 ε#7, 34η 29ι 8λ 8ν")
-        XCTAssertEqual(element("story.note").label.lowercased(), "a story runs up to 3λ")
+        XCTAssertEqual(element("story.note").label.lowercased(), "films until you stop it")
         // Both cameras are seen at first; each of the three can be chosen,
         // before the filming and while it runs.
         XCTAssertTrue(element("story.both").isSelected)
@@ -231,6 +266,10 @@ final class JournalUITests: XCTestCase {
             XCTAssertEqual(spoken(state), "Filming")
         }
         attach("story-filming")
+        // How long it runs already is said in the core's words, not in the Earth's.
+        let note = element("story.note").label
+        XCTAssertTrue(note.lowercased().hasPrefix("filming") && note.contains("ν"), note)
+        XCTAssertFalse(note.contains(":"), note)
         // A swipe does not leave a story that runs.
         swipeBack()
         XCTAssertEqual(spoken(state), "Filming")
@@ -319,10 +358,7 @@ final class JournalUITests: XCTestCase {
         knob.press(forDuration: 0.05, thenDragTo: knob.withOffset(CGVector(dx: slide.frame.width * 0.35, dy: 0)))
         XCTAssertEqual(spoken(state), "Ringing")
         knob.press(forDuration: 0.05, thenDragTo: knob.withOffset(CGVector(dx: slide.frame.width - 60, dy: 0)))
-        // It waits, so that the node comes in the story's middle; the button begins it before.
-        XCTAssertTrue(wait(20) { self.spoken(state) == "Waiting" }, spoken(state))
-        attach("call-waiting")
-        element("call.film").tap()
+        // It films from the pick-up on.
         XCTAssertTrue(wait(20) { self.spoken(state) == "Filming" }, spoken(state))
         for choice in ["front", "both"] {
             element("call.\(choice)").tap()

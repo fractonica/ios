@@ -4,10 +4,12 @@ import FractonicaNode
 import FractonicaRecords
 import XCTest
 @testable import Fractonica
+@testable import FractonicaInstruments
 
 /// What the app lends ends with what its hub allows (PHONE-1 stage A): the
 /// app's own models, a private hub, windows that watch, made pictures and a
-/// tone. Nothing here opens a real camera or a real microphone.
+/// tone. It is the Mac's app that runs the tests, so it lends what a Mac
+/// lends: `cam` and `mic`. Nothing here opens a real camera or a real microphone.
 @MainActor
 final class PairingEndsTests: XCTestCase {
     private var hubs: [TestHub] = []
@@ -30,6 +32,7 @@ final class PairingEndsTests: XCTestCase {
         viewers.forEach { $0.close() }
         await journal?.unpair()
         await eventually("the node ends") { !self.fleet.isDevice }
+        fleet?.device.quit()
         journal?.rest()
         hubs.forEach { $0.remove() }
         if let home { try? FileManager.default.removeItem(at: home) }
@@ -52,12 +55,12 @@ final class PairingEndsTests: XCTestCase {
 
     /// Both switched on, and a window of each that shows and hears something.
     private func stream(to hub: TestHub) async throws {
-        for instrument in [LiveInstrument.back, .mic] { await live.setSwitch(true, of: instrument) }
+        for instrument in [LiveInstrument.cam, .mic] { await live.setSwitch(true, of: instrument) }
         let alias = try XCTUnwrap(fleet.standing?.alias)
-        let back = try await StreamViewer(hub, device: alias, instrument: "back"), mic = try await StreamViewer(hub, device: alias, instrument: "mic", hears: true)
-        viewers = [back, mic]
-        await eventually("a picture and a sound come") { back.seen.pictures > 3 && mic.seen.samples > 9600 }
-        XCTAssertEqual(live.live, [.back, .mic])
+        let cam = try await StreamViewer(hub, device: alias, instrument: "cam"), mic = try await StreamViewer(hub, device: alias, instrument: "mic", hears: true)
+        viewers = [cam, mic]
+        await eventually("a picture and a sound come") { cam.seen.pictures > 3 && mic.seen.samples > 9600 }
+        XCTAssertEqual(live.live, [.cam, .mic])
         XCTAssertTrue(Awake.shared.reasons.contains(.live), "the screen stays on")
     }
 
@@ -128,7 +131,7 @@ final class PairingEndsTests: XCTestCase {
         let before = fleet.standing?.client
         try await pair(with: hub)
         XCTAssertEqual(fleet.standing?.client, before)
-        XCTAssertEqual(live.switches, [.back, .mic])
+        XCTAssertEqual(live.switches, [.cam, .mic])
         let seen = viewers[0].seen.pictures
         await eventually("pictures go on") { self.viewers[0].seen.pictures > seen + 10 }
         // A code that allows the journal only.

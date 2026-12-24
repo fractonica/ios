@@ -6,6 +6,7 @@ import FractonicaClient
 import FractonicaKit
 import FractonicaRecords
 @testable import Fractonica
+@testable import FractonicaInstruments
 
 /// JOURNAL and HUB: which journal a launch shows, the timeline's reading
 /// (every Fractonica word the core's, no Earth text in pure mode), the
@@ -22,7 +23,8 @@ final class JournalTests: XCTestCase {
     private let utc = TimeZone(identifier: "UTC")!
 
     private var demo: [StoredRecord] {
-        JournalDemo.records(around: a).map { StoredRecord($0) }.sorted { ($0.time, $0.id) > ($1.time, $1.id) }
+        // The journal's own: what the boards sent is FeedTests' matter.
+        JournalDemo.records(around: a).filter { $0.kind == JournalEntry.kind }.map { StoredRecord($0) }.sorted { ($0.time, $0.id) > ($1.time, $1.id) }
     }
 
     // MARK: Which journal
@@ -183,9 +185,9 @@ final class JournalTests: XCTestCase {
         let journal = JournalModel(source: .demo, now: a)
         XCTAssertFalse(journal.isLive)
         // Shown at once, before the store has them.
-        XCTAssertEqual(journal.entries.count, 8)
+        XCTAssertEqual(journal.entries.count, 13)
         journal.activate()
-        try await eventually { journal.count == 8 }
+        try await eventually { journal.count == 13 }
 
         var draft = EntryDraft()
         XCTAssertTrue(draft.isEmpty)
@@ -194,7 +196,7 @@ final class JournalTests: XCTestCase {
         XCTAssertFalse(draft.isEmpty)
         let saved = await journal.save(draft, at: a, zone: utc)
         XCTAssertTrue(saved)
-        try await eventually { journal.count == 9 }
+        try await eventually { journal.count == 14 }
         let made = try XCTUnwrap(journal.entries.first)
         XCTAssertEqual(made.time, RecordTime.seconds(a))
         XCTAssertEqual(made.zone, utc.identifier)
@@ -208,18 +210,18 @@ final class JournalTests: XCTestCase {
         let now = try XCTUnwrap(journal.entry(made.id))
         XCTAssertEqual(now.time, made.time)
         XCTAssertEqual(JournalEntry(data: now.data).title, "Sky")
-        XCTAssertEqual(journal.count, 9)
+        XCTAssertEqual(journal.count, 14)
 
         // Search narrows what is shown, not what is counted.
         journal.search = "clear SKY"
         try await eventually { journal.entries.count == 1 }
         XCTAssertEqual(journal.entries.first?.id, made.id)
-        XCTAssertEqual(journal.count, 9)
+        XCTAssertEqual(journal.count, 14)
         journal.search = ""
-        try await eventually { journal.entries.count == 9 }
+        try await eventually { journal.entries.count == 14 }
 
         await journal.delete(made.id, at: later)
-        try await eventually { journal.count == 8 }
+        try await eventually { journal.count == 13 }
         XCTAssertNil(journal.entry(made.id))
         // A made-up journal has no hub and asks for no network.
         XCTAssertEqual(journal.status.state, .unpaired)

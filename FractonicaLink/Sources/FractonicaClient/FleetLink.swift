@@ -1,4 +1,5 @@
 import Foundation
+import FractonicaEarlier
 import FractonicaRecords
 
 /// The live link to a hub's boards: `GET /v1/app`, a WebSocket that speaks `fr-app/1`
@@ -46,7 +47,7 @@ public actor FleetLink {
     private var listeners: [UUID: AsyncStream<Status>.Continuation] = [:]
     private var runner: Task<Void, Never>?
     private var socket: URLSessionWebSocketTask?
-    private var lastHeard = ContinuousClock.now
+    private var lastHeard = Tick.now
     private var nextRequest: Int64 = 1
     private var waiting: [Int64: CheckedContinuation<CommandAnswer, Never>] = [:]
 
@@ -113,7 +114,7 @@ public actor FleetLink {
         set(.connecting)
         var delay = 0.25
         while !Task.isCancelled {
-            let opened = ContinuousClock.now
+            let opened = Tick.now
             let ending = await once()
             if Task.isCancelled { return }
             switch ending {
@@ -122,8 +123,8 @@ public actor FleetLink {
             case .broken(let why): set(.away, problem: why)
             }
             // A link that held for a while ends the wait it had grown to.
-            if ContinuousClock.now - opened > .seconds(10) { delay = 0.25 }
-            try? await Task.sleep(for: .seconds(delay))
+            if opened.age > 10 { delay = 0.25 }
+            try? await Task.pause(seconds: delay)
             delay = min(5, delay * 2)
         }
     }
@@ -183,9 +184,9 @@ public actor FleetLink {
     private func watch(_ socket: URLSessionWebSocketTask) async {
         var id = 0
         while !Task.isCancelled {
-            try? await Task.sleep(for: .seconds(2))
+            try? await Task.pause(seconds: 2)
             guard !Task.isCancelled else { return }
-            if ContinuousClock.now - lastHeard > .seconds(6) { return socket.cancel(with: .goingAway, reason: nil) }
+            if lastHeard.age > 6 { return socket.cancel(with: .goingAway, reason: nil) }
             id += 1
             try? await socket.send(.string(JSONValue.object(["t": "ping", "id": .number(Double(id))]).text))
         }
@@ -256,7 +257,7 @@ public actor FleetLink {
         // The hub answers a board that stays silent with `timeout`. Should the hub itself stay
         // silent, this side ends the wait.
         let limit = Task {
-            try? await Task.sleep(for: .seconds(wait + 3))
+            try? await Task.pause(seconds: wait + 3)
             if !Task.isCancelled { self.answer(request, CommandAnswer(ok: false, status: "timeout", message: "the hub did not answer")) }
         }
         defer { limit.cancel() }

@@ -74,7 +74,13 @@ struct JournalTimeline: View {
     static func spoken(_ row: JournalReading.Row) -> String {
         var parts = [row.place]
         if let earth = row.earth { parts.append(earth) }
-        parts += [row.emoji, row.title, row.text].compactMap { $0 }
+        parts += [row.source, row.emoji, row.title, row.text].compactMap { $0 }
+        if let measure = row.words.feed?.measure {
+            parts += [measure.name, measure.spoken]
+            if !measure.curve.isEmpty, let span = row.words.feed?.span { parts.append(span) }
+        } else if let feed = row.words.feed, !feed.levels.isEmpty, let span = feed.span {
+            parts.append(span)
+        }
         let files = row.blobs.shown.count
         if files > 0 { parts.append("\(files) \(files == 1 ? "file" : "files")") }
         return parts.filter { !$0.isEmpty }.joined(separator: ", ")
@@ -99,6 +105,7 @@ struct JournalRow: View {
             }
             .frame(width: scribe.length(56), alignment: .leading)
             VStack(alignment: .leading, spacing: scribe.length(5)) {
+                if let source = row.source { scribe.engraved(source, 6.5, palette.ash).lineLimit(1) }
                 if row.emoji != nil || row.title != nil {
                     HStack(alignment: .firstTextBaseline, spacing: scribe.length(6)) {
                         if let emoji = row.emoji { Text(emoji).font(scribe.font(15)) }
@@ -113,7 +120,18 @@ struct JournalRow: View {
                         .lineLimit(6)
                         .multilineTextAlignment(.leading)
                 }
-                if !row.blobs.isEmpty { tiles }
+                if let feed = row.words.feed, let measure = feed.measure {
+                    MeasureView(measure: measure, span: feed.span, scribe: scribe)
+                }
+                if let feed = row.words.feed, !feed.levels.isEmpty {
+                    // A recording is drawn by its loudness: there is no picture of it.
+                    HStack(spacing: scribe.length(8)) {
+                        LevelStrokes(levels: feed.levels, palette: palette).frame(height: scribe.length(24))
+                        if let span = feed.span { scribe.value(span, 9.5, digits: palette.ash, letters: palette.etch3).lineLimit(1) }
+                    }
+                } else if !row.blobs.isEmpty {
+                    tiles
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }

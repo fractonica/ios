@@ -23,14 +23,15 @@ from the C core; the Swift code only draws.
 Two more screens hold a journal: JOURNAL (entries with text, an emoji and
 photos, each under the Helion it was written in) and HUB (the link to a
 Fractonica hub on the local network, which keeps a copy and passes it to
-the person's other devices). The journal is kept on the device and works
+the person's other devices). With a hub, JOURNAL also shows what its boards
+sent to the hub's Feed. The journal is kept on the device and works
 with no hub. On an iPhone or iPad the nodes of each Helion can call: a call
 answered films a short story and writes its entry by itself.
 Paired with a hub, the app also shows the boards that hub keeps: a tab,
 BOARDS, lists them, and each value and command of a board has its control.
 While it is on screen the app is one of the hub's devices itself, and the
-person may lend the hub the phone's cameras and microphone, each by its own
-switch.
+person may lend the hub the phone's cameras and microphone, or a Mac's, each
+by its own switch.
 The same clock runs in the browser at [fractonica.com](https://fractonica.com).
 
 ## The Fractonica repositories
@@ -87,8 +88,13 @@ Xcode if you are not on it.
   Another app can use it alone; `FractonicaLink/Examples/MiniJournal` is one
   of a single file. See [FractonicaLink/README.md](FractonicaLink/README.md).
   It also shows and drives the boards of a hub (`FleetLink`).
-- `FractonicaDevice`, a Swift package that makes an app a device of a hub,
-  with an example app of one file. See
+- `Fractonica Device`, a second, small app (`DeviceApp/`): a phone, also an
+  old one (iOS 15), as a device of a hub and nothing else. It lends the hub
+  its cameras, its microphone, a button, its sensors, its vibration and its
+  flashlight while it is on screen, and it is a screen of the hub's: a clock,
+  until the hub puts something else there.
+- `FractonicaDevice`, a Swift package that makes an app a device of a hub;
+  both apps stand on it. With an example app of one file. See
   [FractonicaDevice/README.md](FractonicaDevice/README.md).
 - Two modes. Pure mode shows only Fractonica units: no dates, clock times,
   Hz or metres, not even in accessibility text. Earth mode adds the
@@ -99,8 +105,8 @@ Xcode if you are not on it.
 - Phone and desktop layouts. A wide Mac window or an iPad shows the desktop
   layout; a narrow window, Split View or an iPhone shows the phone layout.
 - Tests: 103 kit tests that check the core's readings against the SPEC test
-  vectors, 63 tests of the records and of the link against a private hub,
-  14 of the app as a device, 236 app unit tests, and UI tests that drive the running app on the
+  vectors, 72 tests of the records and of the link against a private hub,
+  18 of the app as a device, 261 app unit tests, and UI tests that drive the running app on the
   iPhone and iPad simulators.
 - A snapshot mode that renders every screen, mode and layout to PNG at a
   pinned instant (188 pictures). Most pictures in `docs/` come from it.

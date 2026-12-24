@@ -1,6 +1,7 @@
 import UserNotifications
 import Foundation
 import Observation
+import FractonicaInstruments
 import FractonicaKit
 
 /// The app's one piece of shared state: which moment is shown, how, and where.
@@ -79,6 +80,8 @@ final class AppModel {
     let journal: JournalModel
     /// The boards of the paired hub, and this app as one of them (BOARDS).
     let fleet: FleetModel
+    /// A board's camera or microphone, live, and what is taken of it (BOARDS).
+    let watch: WatchModel
     /// The phone's cameras and microphone, lent to the hub (DEVICE).
     let live: LiveModel
     /// The alarms at Helion nodes (ALARMS).
@@ -148,7 +151,8 @@ final class AppModel {
         journal = JournalModel(source: records, now: moment)
         let boards = FleetSource(arguments, journal: records)
         live = LiveModel(source: LiveSource(arguments, fleet: boards), folder: boards == .live ? FleetModel.folder(of: journal) : nil)
-        fleet = FleetModel(source: boards, journal: journal, live: live, now: moment)
+        fleet = FleetModel(source: boards, journal: journal, live: live, now: moment, page: arguments.screenPage.flatMap(URL.init(string:)))
+        watch = WatchModel(fleet: fleet, journal: journal, clock: clock)
         if first == .board || first == .instrument { fleet.shownBoard = FleetDemo.firstBoardID }
         if first == .instrument { fleet.shownInstrument = FleetDemo.firstInstrument }
         // The alarms reach the system only on a launch that pins nothing and
@@ -172,7 +176,7 @@ final class AppModel {
         if source == .system {
             let receiver = AlarmReceiver(
                 ringsItself: { [weak self] in self?.calls.willRing ?? false },
-                isFilming: { [weak self] in self.map { $0.calls.session != nil || !$0.live.takers.isEmpty } ?? false },
+                isFilming: { [weak self] in self.map { $0.calls.session != nil || $0.live.isFilming } ?? false },
                 opened: { [weak self] node, kind in self?.open(alarmAt: node, kind) })
             UNUserNotificationCenter.current().delegate = receiver
             self.receiver = receiver
@@ -188,6 +192,10 @@ final class AppModel {
             #endif
         }
     }
+
+    /// Something stands over whatever is shown and has the sound to itself: a
+    /// node's call, or what the hub puts on the screen.
+    var isInterrupted: Bool { calls.session != nil || fleet.device.screen?.isUp == true }
 
     /// An alarm was pressed: its call opens, or, where nothing films, the
     /// journal, ready to write at that node.
@@ -396,6 +404,24 @@ final class AppModel {
         fleet.forgetAnswers()
         fleet.shownInstrument = instrument
         screen = .instrument
+    }
+
+    /// Opens an entry in JOURNAL, whatever was shown or searched there.
+    func open(entry id: String) {
+        watch.isFull = false
+        journal.showing = .all
+        journal.search = ""
+        journal.wanted = id
+        screen = .journal
+    }
+
+    /// The instrument whose page is shown, where it is another device's: this
+    /// one shows no picture of its own cameras (WATCH-1, D13).
+    var watchable: WatchTarget? {
+        guard screen == .instrument, let board = fleet.board(fleet.shownBoard), board.id != fleet.deviceID,
+              let instrument = fleet.shownInstrument.flatMap(board.instrument)
+        else { return nil }
+        return WatchTarget(board: board.id, instrument: instrument.name, capability: instrument.capability)
     }
 
     /// The level whose ring is moving on screen: the lens's own rung while

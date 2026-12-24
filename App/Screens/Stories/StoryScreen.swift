@@ -1,14 +1,15 @@
 #if os(iOS)
 import AVFoundation
 import SwiftUI
+import FractonicaInstruments
 import FractonicaKit
 import FractonicaRecords
 
-/// The story camera: the picture over the whole screen, with the mirrored
-/// Earth, the Helion's name and the moment over its top as they will stand in
-/// the file, and over its foot one button that films and stops
-/// (docs/design/tabs-alarms-stories.md, D22 to D28; the whole screen is the
-/// owner's, 2026-12-22).
+/// The story camera: the picture as it will be in the file, a black strip
+/// with the mirrored Earth, the Helion's name and the moment, and under it
+/// the two cameras' squares; over its foot one button that films and stops
+/// (docs/design/tabs-alarms-stories.md, D22 to D28, §8.6). A story runs
+/// until that button is pressed again.
 ///
 /// Three words choose what is seen: the back camera, both at once (the
 /// front one's picture above the back one's), or the front one. They work
@@ -18,7 +19,8 @@ import FractonicaRecords
 /// After Stop the story is written (`StoryWriter`), handed back with the
 /// moment it began, and the screen closes; the journal then opens the
 /// composer with the story in it. Nothing here shows a count of Earth
-/// seconds: a ring round the button fills as the story runs.
+/// seconds: how long it runs is said in the core's words, and the ring round
+/// the button fills in one Flavon and empties in the next.
 struct StoryScreen: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
@@ -33,9 +35,9 @@ struct StoryScreen: View {
     /// What is seen, and what this device can show.
     @State private var cameras = StoryCameras.both
     @State private var offers: [StoryCameras] = []
-    /// When the filming began, for the ring.
-    @State private var began: Date?
-    @State private var longest = 60.0
+    /// When the filming began, and how long its first Flavon is, for the ring.
+    @State private var began: Instant?
+    @State private var flavon = 20.0
     @State private var written = 0.0
     @State private var work: Task<Void, Never>?
 
@@ -73,7 +75,6 @@ struct StoryScreen: View {
                 .accessibilityValue(phase.spoken)
                 .accessibilityIdentifier("story.state")
         }
-        .fitsStory(stage)
         // The system's status bar shows an Earth clock: hidden here as on
         // every screen (AGENTS.md, rule 3).
         .statusBarHidden(true)
@@ -159,8 +160,15 @@ struct StoryScreen: View {
                 // The button stands in the middle.
                 Color.clear.frame(maxWidth: .infinity, maxHeight: 1)
             }
-            scribe.engraved(note, 7.5, palette.ash)
-                .accessibilityIdentifier("story.note")
+            TimelineView(.periodic(from: .now, by: 0.1)) { _ in
+                HStack(spacing: 8) {
+                    scribe.engraved(note, 7.5, palette.ash)
+                    if films, let began { scribe.value(StoryFilming.ran(model.clock, from: began, to: .now), 11) }
+                }
+            }
+            .frame(height: 16)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("story.note")
         }
         .frame(maxWidth: 400)
         .padding(.bottom, 10)
@@ -172,10 +180,12 @@ struct StoryScreen: View {
             ZStack {
                 Circle().stroke(palette.bone, lineWidth: 3)
                 if films, let began {
-                    // The ring fills as the story runs to its end.
+                    // The ring fills in one Flavon and empties in the next.
                     TimelineView(.animation) { timeline in
+                        let turns = max(timeline.date.timeIntervalSince(began.date) / flavon, 0), part = turns.truncatingRemainder(dividingBy: 1)
+                        let empties = Int(turns) % 2 == 1
                         Circle()
-                            .trim(from: 0, to: min(max(timeline.date.timeIntervalSince(began) / longest, 0), 1))
+                            .trim(from: empties ? part : 0, to: empties ? 1 : part)
                             .stroke(palette.now, style: StrokeStyle(lineWidth: 3, lineCap: .round))
                             .rotationEffect(.degrees(-90))
                     }
@@ -196,13 +206,12 @@ struct StoryScreen: View {
         .accessibilityIdentifier("story.record")
     }
 
-    /// Under the button: how long a story may run, in the core's words.
+    /// Under the button.
     private var note: String {
-        let length = StoryFilming.longestText(model.clock, at: model.now)
         switch phase {
         case .filming: return "Filming"
         case .writing: return "Writing"
-        default: return length.isEmpty ? "A story" : "A story runs up to \(length)"
+        default: return "Films until you stop it"
         }
     }
 
@@ -293,24 +302,27 @@ struct StoryScreen: View {
         // A pinned launch films at its own moment, not at the device's.
         let pinned = model.isTimeFrozen ? model.now : nil
         work = Task {
-            longest = StoryFilming.longest(clock, from: pinned ?? .now)
-            let film = await stage.film(longest: longest) { _ in
-                Task { @MainActor in began = Date() }
-            }
+            flavon = StoryFilming.flavon(clock, from: pinned ?? .now)
+            let film = await stage.film { start in Task { @MainActor in began = start } }
             guard let film else { return phase = .failed }
-            guard !Task.isCancelled else {
-                try? FileManager.default.removeItem(at: film.url)
-                return
-            }
+            defer { try? FileManager.default.removeItem(at: film.url) }
+            guard !Task.isCancelled else { return }
             // The cameras rest while the story is written.
             phase = .writing
             await rest()
-            await untilActive()
             let start = pinned ?? film.start
-            let blobs = await model.journal.addStory(plain: film.url, start: start, clock: clock, theme: theme) { part in
-                Task { @MainActor in written = part }
+            var blobs: [BlobRef]?
+            // The app may be left in the middle of the writing: once more then,
+            // whole. A film no story can be made of is kept as it is.
+            for _ in 0 ..< 2 where blobs == nil && !Task.isCancelled {
+                await untilActive()
+                written = 0
+                blobs = await model.journal.addStory(plain: film.url, start: start, clock: clock, theme: theme, keepsPlain: true) { part in
+                    Task { @MainActor in written = part }
+                }
             }
             guard !Task.isCancelled else { return }
+            if blobs == nil { blobs = await model.journal.addFilm(film.url, name: "reel") }
             guard let blobs else { return phase = .failed }
             made(blobs, start)
             dismiss()

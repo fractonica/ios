@@ -39,10 +39,10 @@ final class StoryTests: XCTestCase {
         XCTAssertEqual(next.date, reading.date)
         XCTAssertEqual(next.time, "34η 29ι 8λ 9ν")
         XCTAssertEqual(StoryFrame.moment(a, after: 1.5).microseconds, a.microseconds + 1_500_000)
-        XCTAssertEqual(StoryFrame.standard.size, CGSize(width: 360, height: 640))
+        XCTAssertEqual(StoryFrame.size, CGSize(width: 360, height: 804))
     }
 
-    func testTheBandIsDrawnAcrossTheTopOnASoftDarkGround() throws {
+    func testTheStripIsBlackWithTheEarthAndTheMoment() throws {
         let theme = Theme.named(nil)
         let reading = try XCTUnwrap(StoryReading.read(clock, at: a))
         let earths = StoryOverlay.earths(clock, at: a, theme: theme)
@@ -56,18 +56,18 @@ final class StoryTests: XCTestCase {
                 XCTAssertEqual(disc.light(x: x, y: y), disc.light(x: disc.width - 1 - x, y: y), accuracy: 2, "\(x), \(y)")
             }
         }
-        let band = try XCTUnwrap(StoryOverlay.image(reading, earths: earths, theme: theme, picture: CGSize(width: 1080, height: 1920)))
-        XCTAssertEqual(band.width, 1080)
-        XCTAssertEqual(band.height, Int(StoryFrame.standard.band * 3))
+        let band = try XCTUnwrap(StoryOverlay.image(reading, earths: earths, theme: theme, picture: CGSize(width: 1080, height: 2412)))
+        XCTAssertEqual([band.width, band.height], [1080, 252])
         let pixels = try Pixels(band)
-        // Dark and nearly solid at the top, clear at the foot.
-        XCTAssertGreaterThan(pixels.alpha(x: 1000, y: 4), 150)
-        XCTAssertLessThan(pixels.alpha(x: 1000, y: band.height - 2), 12)
-        XCTAssertLessThan(pixels.light(x: 1000, y: 4), 40)
+        // Black from edge to edge: nothing of the picture shows through it.
+        for (x, y) in [(2, 2), (1077, 2), (2, 249), (1077, 249), (540, 2), (540, 249)] {
+            XCTAssertEqual(pixels.alpha(x: x, y: y), 255, "\(x), \(y)")
+            XCTAssertLessThan(pixels.light(x: x, y: y), 12, "\(x), \(y)")
+        }
         // A disc at each side, and the name and the two lines between them.
         let side = GlobeRenderer.box * StoryFrame.earth * 3, margin = StoryFrame.margin * 3
-        XCTAssertGreaterThan(pixels.brightest(in: CGRect(x: margin, y: 30, width: side, height: side)), 200, "the left disc")
-        XCTAssertGreaterThan(pixels.brightest(in: CGRect(x: 1080 - margin - side, y: 30, width: side, height: side)), 200, "the right disc")
+        XCTAssertGreaterThan(pixels.brightest(in: CGRect(x: margin, y: 18, width: side, height: side)), 200, "the left disc")
+        XCTAssertGreaterThan(pixels.brightest(in: CGRect(x: 1080 - margin - side, y: 18, width: side, height: side)), 200, "the right disc")
         for (line, rows) in [("name", 30.0 ... 100), ("date", 110.0 ... 150), ("time", 165.0 ... 215)] {
             let place = CGRect(x: margin + side + 6, y: rows.lowerBound, width: 1080 - 2 * (margin + side) - 12, height: rows.upperBound - rows.lowerBound)
             XCTAssertGreaterThan(pixels.brightest(in: place), 170, line)
@@ -77,96 +77,58 @@ final class StoryTests: XCTestCase {
         // The longest name still fits between the discs.
         for number in 0 ..< 100 where (Fractonica.helionName(number) ?? "").count > 9 {
             let long = StoryReading(name: Fractonica.helionName(number) ?? "", date: "δ#10 ε#12", time: "100η 35ι 26λ 88ν")
-            let drawn = try Pixels(try XCTUnwrap(StoryOverlay.image(long, earths: StoryEarths(left: nil, right: nil), theme: theme, picture: CGSize(width: 1080, height: 1920))))
+            let drawn = try Pixels(try XCTUnwrap(StoryOverlay.image(long, earths: StoryEarths(left: nil, right: nil), theme: theme, picture: CGSize(width: 1080, height: 2412))))
             XCTAssertLessThan(drawn.brightest(in: CGRect(x: 0, y: 0, width: margin + side, height: 240)), 40, long.name)
         }
         // Without the Earth (outside the core's view) the lines are still drawn.
         XCTAssertNotNil(StoryOverlay.image(reading, earths: StoryEarths(left: nil, right: nil), theme: theme, picture: CGSize(width: 540, height: 960)))
     }
 
-    /// A story is filmed in the shape of the phone's screen, and so fills it
-    /// when it is played too (the owner, 2026-12-22).
-    func testAStoryHasTheShapeOfThePhonesScreen() throws {
-        for phone in [CGSize(width: 402, height: 874), CGSize(width: 393, height: 852), CGSize(width: 440, height: 956), CGSize(width: 375, height: 812)] {
-            let pixels = StoryFrame.pixels(display: phone, isPhone: true)
-            XCTAssertEqual(pixels.height, 1920)
-            XCTAssertEqual(pixels.width % 2, 0)
-            XCTAssertEqual(Double(pixels.width) / 1920, phone.width / phone.height, accuracy: 0.001)
-            let shape = CGSize(width: pixels.width, height: pixels.height), frame = StoryFrame(picture: shape)
-            // The lines begin under the phone's own camera.
-            XCTAssertEqual(frame.top, 50)
-            XCTAssertEqual(frame.band, 166)
-            // Played on this phone, and on any other like it, it leaves no edge.
-            for other in [phone, CGSize(width: 430, height: 932)] {
-                let place = StoryFrame.place(shape, on: other)
-                XCTAssertLessThanOrEqual(place.minX, 0.001)
-                XCTAssertLessThanOrEqual(place.minY, 0.001)
-                XCTAssertGreaterThanOrEqual(place.maxX, other.width - 0.001)
-                XCTAssertGreaterThanOrEqual(place.maxY, other.height - 0.001)
-                XCTAssertLessThan(place.width / other.width, 1.03)
-            }
+    /// A strip and two squares, whole under the phone's own camera (the owner, 2026-12-23).
+    func testAStoryLiesWholeUnderThePhonesCamera() throws {
+        let story = CGSize(width: StoryFrame.pixels.width, height: StoryFrame.pixels.height)
+        XCTAssertEqual(story.height / story.width, StoryFrame.size.height / StoryFrame.size.width)
+        XCTAssertEqual(StoryFrame.strip(of: story.height), 252)
+        XCTAssertEqual(story.height - 252, 2 * story.width, "two squares")
+        XCTAssertEqual(StoryFrame.pixels.height % 2, 0, "HEVC knows no other")
+        for (phone, top) in [(CGSize(width: 402, height: 874), 62.0), (CGSize(width: 393, height: 852), 59), (CGSize(width: 440, height: 956), 62), (CGSize(width: 375, height: 667), 0)] {
+            let place = StoryFrame.place(story, on: phone, top: top)
+            XCTAssertGreaterThanOrEqual(place.minY, top - 0.001)
+            XCTAssertLessThanOrEqual(place.maxY, phone.height + 0.001)
+            XCTAssertGreaterThanOrEqual(place.minX, -0.001)
+            XCTAssertEqual(place.midX, phone.width / 2, accuracy: 0.001)
+            XCTAssertEqual(place.height / place.width, story.height / story.width, accuracy: 0.001)
+            if top > 0 { XCTAssertGreaterThan(place.width / phone.width, 0.89, "nearly as wide as the phone") }
         }
-        // An old phone is 9 by 16 itself; a tablet, whatever its window, films that too.
-        XCTAssertTrue(StoryFrame.pixels(display: CGSize(width: 375, height: 667), isPhone: true) == (1080, 1920))
-        XCTAssertTrue(StoryFrame.pixels(display: CGSize(width: 820, height: 1180), isPhone: false) == (1080, 1920))
-        XCTAssertTrue(StoryFrame.pixels(display: CGSize(width: 320, height: 1180), isPhone: false) == (1080, 1920))
-        XCTAssertTrue(StoryFrame.pixels(display: .zero, isPhone: true) == (1080, 1920))
-        XCTAssertEqual(StoryFrame.standard.top, 0)
-        // Any other shape is shown whole, in the middle.
+        // On a tablet it is as tall as the display.
+        XCTAssertEqual(StoryFrame.place(story, on: CGSize(width: 1180, height: 820), top: 24).height, 796, accuracy: 0.001)
+        // A story filmed before in the shape of the screen still fills it.
         let phone = CGSize(width: 402, height: 874)
-        let old = StoryFrame.place(CGSize(width: 1080, height: 1920), on: phone)
+        let before = StoryFrame.place(CGSize(width: 886, height: 1920), on: phone, top: 62)
+        XCTAssertLessThanOrEqual(before.minX, 0.001)
+        XCTAssertLessThanOrEqual(before.minY, 0.001)
+        XCTAssertGreaterThanOrEqual(before.maxX, phone.width - 0.001)
+        XCTAssertGreaterThanOrEqual(before.maxY, phone.height - 0.001)
+        // Any other shape is shown whole, in the middle.
+        let old = StoryFrame.place(CGSize(width: 1080, height: 1920), on: phone, top: 62)
         XCTAssertEqual(old.width, 402, accuracy: 0.001)
         XCTAssertEqual(old.midY, 437, accuracy: 0.001)
         XCTAssertEqual(old.height, 402 * 16 / 9, accuracy: 0.001)
-        let wide = StoryFrame.place(CGSize(width: 1280, height: 720), on: phone)
+        let wide = StoryFrame.place(CGSize(width: 1280, height: 720), on: phone, top: 62)
         XCTAssertEqual(wide.width, 402, accuracy: 0.001)
         XCTAssertEqual(wide.height, 402 * 9 / 16, accuracy: 0.001)
-        XCTAssertEqual(StoryFrame.place(CGSize(width: 884, height: 1920), on: CGSize(width: 1180, height: 820)).height, 820, accuracy: 0.001)
     }
 
-    /// The band of a tall picture: the same, under a darker strip where the phone's camera is.
-    func testTheBandOfATallPictureBeginsUnderThePhonesCamera() throws {
-        let theme = Theme.named(nil), reading = try XCTUnwrap(StoryReading.read(clock, at: a))
-        let picture = CGSize(width: 884, height: 1920), scale = 884 / StoryFrame.width
-        let band = try XCTUnwrap(StoryOverlay.image(reading, earths: StoryOverlay.earths(clock, at: a, theme: theme), theme: theme, picture: picture))
-        XCTAssertEqual(band.width, 884)
-        XCTAssertEqual(Double(band.height), 166 * scale, accuracy: 1.5)
-        let pixels = try Pixels(band)
-        XCTAssertLessThan(pixels.brightest(in: CGRect(x: 0, y: 0, width: 884, height: 56 * scale)), 40, "nothing is drawn under the camera")
-        XCTAssertGreaterThan(pixels.brightest(in: CGRect(x: 300, y: 60 * scale, width: 284, height: 30 * scale)), 200, "the name")
-    }
-
-    /// The stage films in the shape it was fitted to; a film that runs keeps its own.
-    func testTheStageFilmsInTheShapeItWasFittedTo() async throws {
-        let stage = StoryStage()
-        stage.fit((442, 960))
-        let back = try Frame.of(width: 270, height: 480, red: 200, green: 20, blue: 20)
-        async let filmed = stage.film(longest: 5) { _ in }
-        try await Task.sleep(for: .milliseconds(50))
-        for number in 0 ..< 12 {
-            let pair = Pair(back: back, front: back, sound: nil)
-            if number == 6 { stage.fit((270, 480)) }
-            stage.queue.sync { stage.frame(pair.back, from: .back, at: CMTime(value: CMTimeValue(number), timescale: 30)) }
-            try await Task.sleep(for: .milliseconds(20))
+    /// Nothing says how long a story may run; how long it runs is said by the core.
+    func testHowLongAStoryRunsIsTheCores() throws {
+        let end = try clock.instant(byStepping: .flavon, by: 1, from: a)
+        XCTAssertEqual(StoryFilming.flavon(clock, from: a), Double(end.microseconds(since: a)) / 1_000_000, accuracy: 0.000_001)
+        for seconds in [0.9, 45, 3_600] {
+            let now = StoryFrame.moment(a, after: seconds), said = StoryFilming.ran(clock, from: a, to: now)
+            XCTAssertEqual(said, try clock.span(from: a, to: now).text(maxParts: 2))
+            XCTAssertFalse(said.isEmpty)
         }
-        stage.stop()
-        let made = await filmed
-        let film = try XCTUnwrap(made)
-        defer { try? FileManager.default.removeItem(at: film.url) }
-        let track = try await AVURLAsset(url: film.url).loadTracks(withMediaType: .video).first
-        let size = try await XCTUnwrap(track).load(.naturalSize)
-        XCTAssertEqual(size, CGSize(width: 442, height: 960))
-    }
-
-    func testAStoryRunsThreeFlavonsAtTheLongest() throws {
-        XCTAssertEqual(StoryFilming.flavons, 3)
-        // The length is the core's: to the moment it gives for three Flavons on.
-        let end = try clock.instant(byStepping: .flavon, by: 3, from: a)
-        let longest = StoryFilming.longest(clock, from: a)
-        XCTAssertEqual(longest, Double(end.microseconds(since: a)) / 1_000_000, accuracy: 0.000_001)
-        XCTAssertGreaterThan(longest, 55)
-        XCTAssertLessThan(longest, 62)
-        XCTAssertEqual(StoryFilming.longestText(clock, at: a), "3λ")
+        XCTAssertEqual(StoryFilming.ran(clock, from: a, to: a), "")
         // A Mac films no story: the camera's mark is not in its journal.
         XCTAssertFalse(StoryFilming.isOffered(AppModel(arguments: LaunchArguments(["--t", "1791460800", "--journal", "empty"]))))
     }
@@ -194,20 +156,22 @@ final class StoryTests: XCTestCase {
 
     // MARK: The two cameras
 
-    /// One camera fills the picture; both share it, the front one above.
+    /// One camera fills what is under the strip; both have a square each, the front one above.
     func testThePictureOfOneCameraAndOfBoth() throws {
-        let mixer = StoryMixer(width: 270, height: 480)
+        let mixer = StoryMixer(width: 360, height: 804)
         let back = try Frame.of(width: 540, height: 960, red: 200, green: 20, blue: 20)
         let front = try Frame.of(width: 540, height: 960, red: 20, green: 20, blue: 200)
         func colours(_ cameras: StoryCameras, _ back: CVPixelBuffer?, _ front: CVPixelBuffer?) throws -> [Frame.Seen] {
             let picture = try XCTUnwrap(mixer.picture(cameras, back: back, front: front))
-            XCTAssertEqual([CVPixelBufferGetWidth(picture), CVPixelBufferGetHeight(picture)], [270, 480])
-            return [4, 236, 244, 476].map { Frame.seen(in: picture, x: 135, y: $0) }
+            XCTAssertEqual([CVPixelBufferGetWidth(picture), CVPixelBufferGetHeight(picture)], [360, 804])
+            // The strip is left black, whatever is seen.
+            XCTAssertEqual([2, 81].map { Frame.seen(in: picture, x: 180, y: $0) }, [.dark, .dark])
+            return [87, 441, 447, 801].map { Frame.seen(in: picture, x: 180, y: $0) }
         }
         XCTAssertEqual(try colours(.back, back, front), [.back, .back, .back, .back])
         XCTAssertEqual(try colours(.front, back, front), [.front, .front, .front, .front])
         XCTAssertEqual(try colours(.both, back, front), [.front, .front, .back, .back])
-        // Before the front camera has shown anything its half is dark.
+        // Before the front camera has shown anything its square is dark.
         XCTAssertEqual(try colours(.both, back, nil), [.dark, .dark, .back, .back])
         XCTAssertNil(mixer.picture(.front, back: back, front: nil))
         XCTAssertNil(mixer.picture(.back, back: nil, front: front))
@@ -219,7 +183,7 @@ final class StoryTests: XCTestCase {
 
     /// The cameras are turned while the story runs: one film, without a gap.
     func testTheCamerasTurnWhileAStoryRuns() async throws {
-        let stage = StoryStage(width: 270, height: 480)
+        let stage = StoryStage(width: 360, height: 804)
         let back = try Frame.of(width: 270, height: 480, red: 200, green: 20, blue: 20)
         let front = try Frame.of(width: 270, height: 480, red: 20, green: 20, blue: 200)
         let clock = CMClockGetHostTimeClock()
@@ -227,7 +191,7 @@ final class StoryTests: XCTestCase {
         let shown = Counter()
         stage.onPicture { _ in shown.count() }
         let before = Instant.now
-        async let filmed = stage.film(longest: 30) { _ in shown.begin() }
+        async let filmed = stage.film { _ in shown.begin() }
         // Both cameras run all the time, as on a phone; the sound beside them.
         let turns: [(StoryCameras, Int)] = [(.back, 15), (.both, 15), (.front, 15), (.back, 15)]
         var number = 0
@@ -269,25 +233,24 @@ final class StoryTests: XCTestCase {
         for (seconds, expected) in [(0.2, [Frame.Seen.back, .back]), (0.75, [.front, .back]), (1.25, [.front, .front]), (1.75, [.back, .back])] {
             let picture = try await generator.image(at: CMTime(seconds: seconds, preferredTimescale: 600)).image
             let pixels = try Pixels(picture)
-            XCTAssertEqual([Frame.Seen(pixels.colour(x: 135, y: 60)), Frame.Seen(pixels.colour(x: 135, y: 420))], expected, "\(seconds)")
+            XCTAssertEqual([Frame.Seen(pixels.colour(x: 180, y: 260)), Frame.Seen(pixels.colour(x: 180, y: 620))], expected, "\(seconds)")
         }
 
-        // The story made of it has the band over whichever camera is seen.
-        let url = folder.appendingPathComponent("story.mp4"), theme = Theme.named(nil)
-        let earths = StoryOverlay.earths(self.clock, at: a, theme: theme)
+        // The story made of it has the strip over whichever camera is seen.
+        let url = folder.appendingPathComponent("story.mp4"), theme = Theme.named(nil), saros = self.clock
         let story = try await StoryWriter.write(
             plain: film.url, to: url, start: a, clock: self.clock,
-            band: { StoryOverlay.image($0, earths: earths, theme: theme, picture: $1) })
-        XCTAssertEqual([story.width, story.height], [270, 480])
+            band: { StoryOverlay.image($0, earths: StoryOverlay.earths(saros, at: $1, theme: theme), theme: theme, picture: $2) })
+        XCTAssertEqual([story.width, story.height], [360, 804])
         XCTAssertTrue(story.hasSound)
         XCTAssertGreaterThan(story.frames, 50)
     }
 
-    /// A story ends by itself at its longest, and one without a frame is none.
-    func testAStoryEndsAtItsLongestAndNothingMakesNoFilm() async throws {
+    /// A film nobody stops (a muted call's) ends when it is told to, and one without a frame is none.
+    func testAFilmNobodyStopsEndsAndNothingMakesNoFilm() async throws {
         let stage = StoryStage(width: 270, height: 480)
         let back = try Frame.of(width: 270, height: 480, red: 200, green: 20, blue: 20)
-        async let filmed = stage.film(longest: 0.5) { _ in }
+        async let filmed = stage.film(lasts: { _ in 0.5 }) { _ in }
         try await Task.sleep(for: .milliseconds(50))
         for number in 0 ..< 30 {
             let pair = Pair(back: back, front: back, sound: nil)
@@ -306,7 +269,7 @@ final class StoryTests: XCTestCase {
 
         // Its length may be reckoned from the first frame; frames dropped at
         // its end do not shorten it, nor the story made of it.
-        async let halved = stage.film(longest: 5, lasts: { _ in 0.9 }) { _ in }
+        async let halved = stage.film(lasts: { _ in 0.9 }) { _ in }
         try await Task.sleep(for: .milliseconds(50))
         for number in [0, 1, 2, 3, 6, 10, 15, 28] {
             let pair = Pair(back: back, front: back, sound: nil)
@@ -317,23 +280,93 @@ final class StoryTests: XCTestCase {
         let gappy = try XCTUnwrap(short), url = folder.appendingPathComponent("gappy.mp4")
         let gappyLength = try await AVURLAsset(url: gappy.url).load(.duration).seconds
         XCTAssertEqual(gappyLength, 0.9, accuracy: 0.001)
-        let story = try await StoryWriter.write(plain: gappy.url, to: url, start: a, clock: clock, band: { _, _ in nil }, chime: { _ in (.rare, 0.45) })
+        let story = try await StoryWriter.write(plain: gappy.url, to: url, start: a, clock: clock, band: { _, _, _ in nil }, chime: { _ in (.rare, 0.45) })
         XCTAssertEqual(story.duration, 0.9, accuracy: 0.001)
         let storyLength = try await AVURLAsset(url: url).load(.duration).seconds
         XCTAssertEqual(storyLength, 0.9, accuracy: 0.03)
         try? FileManager.default.removeItem(at: gappy.url)
 
-        async let none = stage.film(longest: 5) { _ in }
+        async let none = stage.film { _ in }
         try await Task.sleep(for: .milliseconds(50))
         stage.stop()
         let nothing = await none
         XCTAssertNil(nothing)
-        // Cameras that fall silent do not leave a story running for ever.
-        let silent = await stage.film(longest: 0.1) { _ in }
+        // Cameras that fall silent do not leave it running for ever.
+        let silent = await stage.film(lasts: { _ in 0.1 }) { _ in }
         XCTAssertNil(silent)
     }
 
-    /// Whole 1080 × 1920 pictures of both cameras, in the cameras' own
+    /// An alarm takes the microphone and the cameras for a while: the film
+    /// goes on, and what comes after stands at its own moment, in picture and
+    /// in sound (the owner, 2026-12-23: a story does not end by itself).
+    func testAFilmOutlastsAnInterruption() async throws {
+        let stage = StoryStage(width: 360, height: 804)
+        let back = try Frame.of(width: 270, height: 480, red: 200, green: 20, blue: 20)
+        let front = try Frame.of(width: 270, height: 480, red: 20, green: 20, blue: 200)
+        stage.queue.sync { stage.set(hears: true, clock: nil) }
+        async let filmed = stage.film { _ in }
+        try await Task.sleep(for: .milliseconds(50))
+        // Heard and seen to 1.0; nothing at all to 2.5; seen alone to 4.0; then both again, to 5.0.
+        for number in 0 ..< 150 where !(30 ..< 75).contains(number) {
+            let time = CMTime(value: CMTimeValue(number), timescale: 30)
+            let hears = number < 30 || number >= 120
+            let sound = hears ? try Frame.tone(at: time, count: 1600, rate: 48_000) : nil
+            let pair = Pair(back: number < 30 ? back : front, front: front, sound: sound)
+            stage.queue.sync {
+                stage.frame(pair.back, from: .back, at: time)
+                if let sound = pair.sound { stage.sound(sound) }
+            }
+            try await Task.sleep(for: .milliseconds(12))
+        }
+        stage.stop()
+        let made = await filmed
+        let film = try XCTUnwrap(made), url = folder.appendingPathComponent("whole.mp4")
+        defer { try? FileManager.default.removeItem(at: film.url) }
+        let story = try await StoryWriter.write(plain: film.url, to: url, start: a, clock: clock, band: { _, _, _ in nil })
+        for file in [film.url, url] {
+            let asset = AVURLAsset(url: file)
+            let length = try await asset.load(.duration).seconds
+            XCTAssertEqual(length, 5, accuracy: 0.1)
+            let generator = AVAssetImageGenerator(asset: asset)
+            generator.requestedTimeToleranceBefore = .zero
+            generator.requestedTimeToleranceAfter = .zero
+            for (seconds, seen) in [(0.5, Frame.Seen.back), (1.8, .back), (2.6, .front), (4.5, .front)] {
+                let picture = try Pixels(try await generator.image(at: CMTime(seconds: seconds, preferredTimescale: 600)).image)
+                XCTAssertEqual(Frame.Seen(picture.colour(x: 180, y: 600)), seen, "\(seconds)")
+            }
+            // In twentieths of a second: heard, silent, heard again at its own time.
+            let loud = try Heard.loudness(of: file)
+            XCTAssertGreaterThan(loud.count, 95)
+            XCTAssertGreaterThan(loud[2 ..< 18].min() ?? 0, 0.02)
+            XCTAssertLessThan(loud[24 ..< 76].max() ?? 1, 0.01)
+            XCTAssertGreaterThan(loud[84 ..< 95].min() ?? 0, 0.02)
+        }
+        XCTAssertTrue(story.hasSound)
+    }
+
+    /// A disk that is nearly full ends the film before it is spoilt: what there is of it is kept.
+    func testAFullDiskEndsAFilmAndKeepsIt() async throws {
+        let left = Room()
+        let stage = StoryStage(width: 360, height: 804, free: { left.bytes })
+        let back = try Frame.of(width: 270, height: 480, red: 200, green: 20, blue: 20)
+        async let filmed = stage.film { _ in }
+        try await Task.sleep(for: .milliseconds(50))
+        for number in 0 ..< 40 {
+            // A frame every half second: the disk is looked at every five.
+            if number == 25 { left.bytes = 400_000_000 }
+            let pair = Pair(back: back, front: back, sound: nil)
+            stage.queue.sync { stage.frame(pair.back, from: .back, at: CMTime(value: CMTimeValue(number), timescale: 2)) }
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        let made = await filmed
+        let film = try XCTUnwrap(made)
+        defer { try? FileManager.default.removeItem(at: film.url) }
+        let length = try await AVURLAsset(url: film.url).load(.duration).seconds
+        XCTAssertGreaterThan(length, 12)
+        XCTAssertLessThan(length, 16)
+    }
+
+    /// Whole 1080 × 2412 pictures of both cameras, in the cameras' own
     /// format and at their own pace: next to none is dropped.
     func testBothCamerasAtFullSizeKeepTheirPace() async throws {
         let stage = StoryStage()
@@ -341,7 +374,7 @@ final class StoryTests: XCTestCase {
         let clock = CMClockGetHostTimeClock()
         stage.queue.sync { stage.set(hears: false, clock: clock) }
         stage.turn(to: .both)
-        async let filmed = stage.film(longest: 30) { _ in }
+        async let filmed = stage.film { _ in }
         let first = clock.time
         for number in 0 ..< 90 {
             let time = first + CMTime(value: CMTimeValue(number), timescale: 30)
@@ -360,11 +393,11 @@ final class StoryTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: film.url) }
         XCTAssertLessThan(late, 0.1, "the last picture was made in time")
         let url = folder.appendingPathComponent("story.mp4")
-        let story = try await StoryWriter.write(plain: film.url, to: url, start: a, clock: self.clock, band: { _, _ in nil })
-        XCTAssertEqual([story.width, story.height], [1080, 1920])
+        let story = try await StoryWriter.write(plain: film.url, to: url, start: a, clock: self.clock, band: { _, _, _ in nil })
+        XCTAssertEqual([story.width, story.height], [1080, 2412])
         XCTAssertGreaterThanOrEqual(story.frames, 84, "of 90")
         let still = try Pixels(story.poster)
-        XCTAssertGreaterThan(still.light(x: 540, y: 1500), still.light(x: 540, y: 400) + 60, "the back camera below, the front one above")
+        XCTAssertGreaterThan(still.light(x: 540, y: 1800), still.light(x: 540, y: 700) + 60, "the back camera below, the front one above")
     }
 
     func testTheCamerasLastUsedAreKept() {
@@ -386,7 +419,7 @@ final class StoryTests: XCTestCase {
         let asked = Asked()
         let story = try await StoryWriter.write(
             plain: plain, to: url, start: a, clock: clock,
-            band: { reading, picture in
+            band: { reading, _, picture in
                 asked.readings.append(reading)
                 asked.widths.insert(Int(picture.width))
                 return StoryOverlay.image(reading, earths: earths, theme: theme, picture: picture)
@@ -443,7 +476,7 @@ final class StoryTests: XCTestCase {
         generator.requestedTimeToleranceAfter = .zero
         for seconds in [0.0, 1.0, 1.9] {
             let frame = try Pixels(try await generator.image(at: CMTime(seconds: seconds, preferredTimescale: 600)).image)
-            XCTAssertLessThan(frame.light(x: 500, y: 3), 70, "\(seconds)")
+            XCTAssertLessThan(frame.light(x: 500, y: 3), 20, "\(seconds)")
             XCTAssertGreaterThan(frame.brightest(in: CGRect(x: 170, y: 15, width: 200, height: 90)), 150, "\(seconds)")
             XCTAssertEqual(frame.light(x: 270, y: 700), Movie.light, accuracy: 14, "\(seconds)")
         }
@@ -452,7 +485,7 @@ final class StoryTests: XCTestCase {
     func testAMovieWithoutSoundOrWithoutPicture() async throws {
         let silent = folder.appendingPathComponent("silent.mov"), url = folder.appendingPathComponent("story.mp4")
         try await Movie.make(at: silent, width: 360, height: 640, frames: 12, sound: false)
-        let story = try await StoryWriter.write(plain: silent, to: url, start: a, clock: clock, band: { _, _ in nil })
+        let story = try await StoryWriter.write(plain: silent, to: url, start: a, clock: clock, band: { _, _, _ in nil })
         XCTAssertFalse(story.hasSound)
         XCTAssertEqual(story.frames, 12)
         // No band could be drawn: the picture is written as it was.
@@ -461,7 +494,7 @@ final class StoryTests: XCTestCase {
         let nothing = folder.appendingPathComponent("nothing.mov"), out = folder.appendingPathComponent("none.mp4")
         try Data("not a movie".utf8).write(to: nothing)
         do {
-            _ = try await StoryWriter.write(plain: nothing, to: out, start: a, clock: clock, band: { _, _ in nil })
+            _ = try await StoryWriter.write(plain: nothing, to: out, start: a, clock: clock, band: { _, _, _ in nil })
             XCTFail("a file that is no movie made a story")
         } catch {}
         XCTAssertFalse(FileManager.default.fileExists(atPath: out.path))
@@ -490,7 +523,7 @@ final class StoryTests: XCTestCase {
             for chime in [NodeChime?.none, .epic] {
                 let url = folder.appendingPathComponent("story-\(heard)-\(chime?.rawValue ?? "none").mp4")
                 let story = try await StoryWriter.write(
-                    plain: plain, to: url, start: a, clock: clock, band: { _, _ in nil },
+                    plain: plain, to: url, start: a, clock: clock, band: { _, _, _ in nil },
                     chime: { length in
                         XCTAssertEqual(length, 3, accuracy: 0.1)
                         return chime.map { ($0, 1.5) }
@@ -772,6 +805,17 @@ private final class Counter: @unchecked Sendable {
     func begin() { lock.withLock { begun = true } }
     var counted: Int { lock.withLock { pictures } }
     var hasBegun: Bool { lock.withLock { begun } }
+}
+
+/// A disk with as much room as a test gives it.
+private final class Room: @unchecked Sendable {
+    private let lock = NSLock()
+    private var left: Int64 = 100_000_000_000
+
+    var bytes: Int64 {
+        get { lock.withLock { left } }
+        set { lock.withLock { left = newValue } }
+    }
 }
 
 /// What the writer asked the band for.

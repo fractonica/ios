@@ -42,7 +42,6 @@ struct StoryCover: View {
             Button(action: press) { picture(scribe) }
                 .buttonStyle(Bare())
                 .keyboardShortcut(.space, modifiers: [])
-                .ignoresSafeArea()
                 .accessibilityHidden(true)
             Color.clear.speaksForPicture(foot: 110)
                 .accessibilityLabel("Story")
@@ -74,16 +73,16 @@ struct StoryCover: View {
         #endif
         .task { await open() }
         .onDisappear { playback.close() }
-        // A node's call rings over it.
-        .onChange(of: model.calls.session?.id) { _, call in
-            if call != nil, playback.isPlaying { playback.toggle() }
+        // A node's call rings over it, or the hub shows something.
+        .onChange(of: model.isInterrupted) { _, now in
+            if now, playback.isPlaying { playback.toggle() }
         }
     }
 
     /// The still, and the video over it from its first picture on.
     private func picture(_ scribe: Scribe) -> some View {
-        GeometryReader { box in
-            let place = StoryFrame.place(story.shape ?? box.size, on: box.size)
+        FullDisplay { display, top in
+            let place = StoryFrame.place(story.shape ?? display, on: display, top: top)
             ZStack {
                 BlobTile(blob: story.blob, poster: story.poster, large: true, wordless: true, scribe: scribe)
                 if let player = playback.player { PlayerPicture(player: player) }
@@ -91,7 +90,6 @@ struct StoryCover: View {
             .frame(width: place.width, height: place.height)
             .position(x: place.midX, y: place.midY)
         }
-        .clipped()
         .contentShape(Rectangle())
     }
 
@@ -156,7 +154,7 @@ struct StoryCover: View {
         guard let url else { return isMissing = true }
         playback.open(url)
         // A call that rings now is not played over.
-        if model.calls.session == nil { playback.toggle() }
+        if !model.isInterrupted { playback.toggle() }
     }
 
     /// The whole picture is the button: it does not dim when it is pressed.

@@ -55,6 +55,8 @@ targets:
         product: FractonicaClient
       - package: FractonicaDevice
         product: FractonicaNode
+      - package: FractonicaDevice
+        product: FractonicaInstruments
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: org.fractonica.clock
@@ -68,8 +70,10 @@ targets:
         # Asked once, for everything the app does with them: the stories, the
         # QR code a hub shows for pairing, and the streams of DEVICE, which
         # have a switch of their own in the app.
-        INFOPLIST_KEY_NSCameraUsageDescription: "Fractonica films your journal's stories, reads the pairing code your hub shows, and, when you switch a camera on under Device, streams it to your hub."
-        INFOPLIST_KEY_NSMicrophoneUsageDescription: "Fractonica records the sound of your stories and, when you switch the microphone on under Device, streams it to your hub."
+        INFOPLIST_KEY_NSCameraUsageDescription: "Fractonica films your journal's stories, reads the pairing code your hub shows, takes a picture or a film when you answer something your hub asks on this screen, and streams a camera to your hub, or tells it how bright it is, when you switch that on under Device."
+        INFOPLIST_KEY_NSMotionUsageDescription: "Fractonica tells your hub the air pressure, and how far you went up or down, when you switch that on under Device."
+        INFOPLIST_KEY_NSLocationWhenInUseUsageDescription: "Fractonica tells your hub where this device is when somebody there asks, once you switch that on under Device. The hub keeps it only where you record it."
+        INFOPLIST_KEY_NSMicrophoneUsageDescription: "Fractonica records the sound of your stories, your voice when you answer something your hub asks on this screen, and, when you switch the microphone on under Device, streams it to your hub."
         # The keys build settings cannot express (the launch screen's colour,
         # the pairing link's scheme, the local network keys of the hub's link)
         # are in App/Resources/Info.plist and merged with the generated ones.
@@ -97,6 +101,59 @@ targets:
         ENABLE_HARDENED_RUNTIME: NO
         ENABLE_PREVIEWS: NO
 
+  # The small app that is only a device of the hub, for old phones too
+  # (docs/design/device-app.md): iOS 15, no clock core. Its pages are in
+  # DeviceApp; the look and the few views both apps show are the big app's files.
+  Fractonica Device:
+    type: application
+    platform: iOS
+    deploymentTarget: "15.0"
+    sources:
+      - path: DeviceApp
+      - path: App/Design/Theme.swift
+      - path: App/Design/Theme+Astrolabe.swift
+      - path: App/Design/Theme+Basalt.swift
+      - path: App/Design/SystemFace.swift
+      - path: App/Design/DesignSpace.swift
+      - path: App/Design/Motion.swift
+      - path: App/Drawing/Ink.swift
+      - path: App/Drawing/InkText.swift
+      - path: App/Drawing/Scribe.swift
+      - path: App/Drawing/PhoneMark.swift
+      - path: App/Screens/Chrome/LiveLine.swift
+      - path: App/Screens/Boards/IdentityCard.swift
+      - path: App/Screens/Device/InstrumentRow.swift
+      - path: App/Screens/Device/PressField.swift
+      - path: App/Screens/Device/ScreenStage.swift
+      - path: App/Screens/Hub/PairingScanner.swift
+    dependencies:
+      - package: FractonicaLink
+        product: FractonicaClient
+      - package: FractonicaDevice
+        product: FractonicaInstruments
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.fractonica.device
+        PRODUCT_NAME: Fractonica Device
+        PRODUCT_MODULE_NAME: FractonicaDeviceApp
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_FILE: DeviceApp/Resources/Info.plist
+        INFOPLIST_KEY_CFBundleDisplayName: Fractonica Device
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.utilities
+        INFOPLIST_KEY_NSLocalNetworkUsageDescription: "Fractonica Device finds your hub on this network and lends it what you switch on."
+        INFOPLIST_KEY_NSCameraUsageDescription: "Fractonica Device reads the pairing code your hub shows, takes a picture or a film when you answer something your hub asks on this screen, and streams a camera to your hub, or tells it how bright it is, when you switch that on."
+        INFOPLIST_KEY_NSMotionUsageDescription: "Fractonica Device tells your hub the air pressure, and how far you went up or down, when you switch that on."
+        INFOPLIST_KEY_NSLocationWhenInUseUsageDescription: "Fractonica Device tells your hub where this device is when somebody there asks, once you switch that on. The hub keeps it only where you record it."
+        INFOPLIST_KEY_NSMicrophoneUsageDescription: "Fractonica Device streams the microphone to your hub when you switch it on, and records your voice when you answer something your hub asks on this screen."
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: UIInterfaceOrientationPortrait
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        TARGETED_DEVICE_FAMILY: "1,2"
+        CODE_SIGN_STYLE: Automatic
+        DEVELOPMENT_TEAM: G23G724G3D
+        CODE_SIGN_IDENTITY: Apple Development
+        ENABLE_PREVIEWS: NO
+
   FractonicaTests:
     type: bundle.unit-test
     supportedDestinations: [macOS]
@@ -109,6 +166,8 @@ targets:
         group: AppTests/Hub
     dependencies:
       - target: Fractonica
+      - package: FractonicaLink
+        product: FractonicaEarlier
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: org.fractonica.clock.tests
@@ -119,6 +178,24 @@ targets:
         BUNDLE_LOADER: "$(TEST_HOST)"
         TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Fractonica.app/Contents/MacOS/Fractonica"
 
+  # What is there on a phone only (Tools/test-phone.sh): on a simulator, with
+  # no app around it, and played where a simulator has none.
+  FractonicaPhoneTests:
+    type: bundle.unit-test
+    supportedDestinations: [iOS]
+    sources:
+      - path: PhoneTests
+    dependencies:
+      - package: FractonicaDevice
+        product: FractonicaInstruments
+      - package: FractonicaDevice
+        product: FractonicaNode
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.fractonica.clock.phonetests
+        GENERATE_INFOPLIST_FILE: YES
+        CODE_SIGNING_ALLOWED: "NO"
+
   # Drives the running app as a person would (Tools/test-ui.sh): turns the
   # limb, toggles the mode, opens each screen, scrubs the wave, returns to NOW.
   FractonicaUITests:
@@ -126,6 +203,8 @@ targets:
     supportedDestinations: [iOS, macOS]
     sources:
       - path: AppUITests
+      # A page in the place of the hub's, for the screen that is lent to it.
+      - path: AppTests/StandInHub.swift
     dependencies:
       - target: Fractonica
     settings:
@@ -139,6 +218,22 @@ targets:
         TEST_TARGET_NAME: Fractonica
 
 schemes:
+  Fractonica Device:
+    build:
+      targets:
+        Fractonica Device: all
+    # As with the big app: Xcode's Run button starts what a person would use.
+    run:
+      config: Release
+      debugEnabled: false
+  FractonicaPhoneTests:
+    build:
+      targets:
+        FractonicaPhoneTests: [test]
+    test:
+      config: Debug
+      targets:
+        - FractonicaPhoneTests
   FractonicaUITests:
     build:
       targets:

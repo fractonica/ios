@@ -12,8 +12,9 @@ public struct WriteResult: Sendable, Hashable {
 
 /// Which records to read.
 public struct RecordQuery: Sendable, Hashable {
-    /// One kind, or every kind.
-    public var kind: String?
+    /// Only records of these kinds: a kind (`journal.entry`) or a family of them (`feed.*`).
+    /// Empty reads every kind.
+    public var kinds: [String]
     /// Words that must all be found (``SearchText``); empty finds everything.
     public var search: String
     /// Tombstones too.
@@ -22,7 +23,11 @@ public struct RecordQuery: Sendable, Hashable {
     public var offset: Int
 
     public init(kind: String? = nil, search: String = "", includeDeleted: Bool = false, limit: Int? = nil, offset: Int = 0) {
-        self.kind = kind
+        self.init(kinds: kind.map { [$0] } ?? [], search: search, includeDeleted: includeDeleted, limit: limit, offset: offset)
+    }
+
+    public init(kinds: [String], search: String = "", includeDeleted: Bool = false, limit: Int? = nil, offset: Int = 0) {
+        self.kinds = kinds
         self.search = search
         self.includeDeleted = includeDeleted
         self.limit = limit

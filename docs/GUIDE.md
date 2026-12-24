@@ -7,7 +7,7 @@ harmonic clock. The app is an instrument, not a dashboard: nested alternating
 circular arcs show every cycle, one cold light fills in what has already
 happened, and in *pure* mode not a single Gregorian or SI unit appears.
 
-- Targets: iOS 17+, macOS 14+. One multiplatform SwiftUI app.
+- Targets: iOS 17+, macOS 14+. One multiplatform SwiftUI app. Beside it a small one, *Fractonica Device*, for iOS 15+ ([below](#fractonica-device-the-small-app)).
 - Dependencies: Apple frameworks and the Fractonica C core (`../core`). Nothing else.
 - All clock arithmetic, names and text come from the core. The Swift code draws.
 
@@ -63,6 +63,7 @@ ios/
   FractonicaKit/   Swift package: a thin, documented Swift face of the C core
   FractonicaLink/  Swift package: records, their store on the device, the link to a hub (its own README)
   FractonicaDevice/ Swift package: the app as a device of a hub (its own README)
+  DeviceApp/       the small app Fractonica Device: its pages
   App/             the app: Model, Design (tokens), Drawing, Instrument, Screens, Snapshot
   AppTests/        the app's unit tests
   AppUITests/      UI tests: the running app driven as a person would drive it
@@ -71,6 +72,61 @@ ios/
   AGENTS.md        the map for engineers and coding agents: read it first
 ```
 
+
+## Fractonica Device, the small app
+
+An old phone as a device of your hub: cameras, a microphone, a button,
+sensors, its vibration and its flashlight, for as long as the app is on screen. It is also a screen of the
+hub's: it shows the hub's clock, and whatever the hub puts there. It runs from iOS 15 on and keeps no journal.
+
+1. `Tools/build.sh device` checks that it builds. To put it on a phone, run
+   `xcodegen generate`, open `Fractonica.xcodeproj`, choose the scheme
+   **Fractonica Device** and the phone, and press Run. For a phone below
+   iOS 17 open the project with Xcode 26; Xcode 27 installs only on iOS 17
+   and later.
+2. On the hub's DEVICES page press PAIR. In the app press SCAN CODE and hold
+   the phone to it, or type the address and the code. Then press PAIR.
+3. Switch on what the hub may use. The button, motion and compass are on from
+   the start, and so is the screen. Everything else is off until you press its
+   switch, and iOS asks once. While something is live the app says so, with
+   STOP.
+4. The small phone at the upper right of the clock leads to the switches,
+   **‹ SCREEN** leads back.
+
+| Switch | What the hub gets | Good to know |
+|---|---|---|
+| Back camera, Front camera, Microphone | live picture and sound | an old phone runs one camera at a time |
+| Button | a click, a long press | the field at the lower edge |
+| Motion | acceleration, turning, how it is held | lying on its back, `az` is about −9.8 m/s² |
+| Compass | heading to magnetic north, the magnetic field | metal and magnets nearby mislead it |
+| Air pressure | the pressure, how far it went up or down | iOS calls this "Motion & Fitness" |
+| Something near | yes or no | iOS darkens the screen while something is close |
+| Light | about how bright it is | the front camera runs for it all the time |
+| Place | where it is, how exact that is | only when somebody at the hub asks or watches. If iOS asks, "Allow Once" ends when you leave the app |
+| Vibration | it lets the phone shake: a pulse, a pattern, taps | an iPhone 7 knocks many times for a long one |
+| Flashlight | it turns the lamp on and off, sets how bright, lets it blink | goes out when you leave the app |
+| Screen | it puts a text, a picture, a film, a sound, another board, a page or a question there | below |
+
+At the hub, vibration and flashlight are driven as a board's are: on the
+phone's page, in a flow, or in a terminal, with the phone's name in the hub:
+`fr send my-phone torch.set '{"on":true,"brightness":80}'`, `fr send my-phone
+haptic.pulse '{"ms":300,"level":60}'`.
+
+**The screen.** What the hub sends comes up by itself and goes when its time is
+over or you answered. A question takes a choice, words, a photo or a film (the
+system's camera opens), or your voice: RECORD, then STOP. CLOSE puts anything
+away; a question is then declined. From the hub:
+`fr screen my-phone text "Dinner is ready"`, and its manual has the rest.
+While you film a story, scan a code, write an entry or a node calls, the hub is
+told that the phone is in use. In the big app the switch **Screen** is off at
+first, and SHOW IT under it opens the hub's clock.
+
+A sensor needs a hub that knows sensors. An older one shows the cameras, the
+microphone and the button only. How to read, watch and record them at the hub
+is in the hub's manual, section 28.
+
+The screen stays on while the app is paired. FORGET THIS HUB ends the pairing
+and tells the hub.
 
 ## FractonicaKit in one minute
 
@@ -235,19 +291,28 @@ The Mac app, once built, is
   emoji, a title, text and photos. A tap on an entry opens it, with Edit
   and Delete; a film in it plays over the whole screen, a voice where it stands. FIND narrows the list by words. Earth mode adds the ⊕ day and
   minute. The journal is kept on the device and needs no hub.
+  With a hub paired the list is the hub's Feed: what your boards sent to it
+  (a photo, a film, a value, a curve) stands among the entries, with the
+  board's name over it, and comes by itself while the app is open. ALL,
+  JOURNAL and BOARDS over the list choose whose entries you see. Such an
+  entry is deleted on the hub (`fr records rm <id>`), not on the phone, unless
+  you had it taken from this app: that one has Delete like your own.
 - **A story** is a short video for the journal, filmed in the app on an
   iPhone or iPad. Press the camera mark beside the composer's. The first
   time, the system asks for the camera and the microphone (without the
-  microphone a story has no sound). Hold the phone upright: the picture
-  fills the screen, and the buttons lie over it. BACK, BOTH and
-  FRONT choose the camera, before the filming and while it runs; a double
-  tap on the picture turns from back to front. BOTH shows the front camera
-  in the upper half and the back one in the lower (on an iPhone or iPad
-  that can run two cameras at once; elsewhere it is not offered). The app
-  remembers your choice. Press the round button to film and again to stop; a
-  ring round it fills, and the story stops by itself after three Flavons
-  (about a minute). The mirrored pair of the Earth stands at the top of
-  the picture, a disc at each side, as it will in the file; between them
+  microphone a story has no sound). Hold the phone upright. A story has a
+  black strip at its top and two squares under it, the front camera's
+  above the back one's; the buttons lie over its foot. BACK, BOTH and
+  FRONT choose the camera, before the filming and while it runs: BACK or
+  FRONT alone fills the room of both squares, and a double tap on the
+  picture turns from one to the other. (BOTH is offered on an iPhone or
+  iPad that can run two cameras at once.) The back camera is the widest
+  lens the phone has, 0.5×. The app remembers your choice. Press the round
+  button to film and again to stop: a story is as long as you like. How
+  long it runs stands under the button, and the ring round it fills in one
+  Flavon and empties in the next. An alarm or a call you refuse does not
+  end it; leaving the app does. The strip has the mirrored pair of the
+  Earth, a disc at each side, and between them
   the Helion's name (`Jesse`), the date (`δ#2 ε#7`) and the time, which
   runs (`34η 29ι 8λ 41ν`), so every frame bears its own moment. The app then writes the story (a line
   fills) and opens the composer with it: add an emoji, a title or words,
@@ -261,8 +326,8 @@ The Mac app, once built, is
   place, no camera data, and the footage without the Earth and the moment
   is not kept. With a hub paired, the story goes there as any file of an
   entry does, and another device fetches it when you first play it.
-- **ALARMS** (under SETTINGS) makes the nodes of each Helion call you: three
-  Flavons (about a minute) before it begins and three before its Node,
+- **ALARMS** (under SETTINGS) makes the nodes of each Helion call you: a
+  Flavon (about 20 seconds) before it begins and one before its Node,
   about every half Helion. Press SWITCH ON; the system asks once for notifications, and on
   an iPhone or iPad for alarms (iOS 26 and later), the camera and the
   microphone. The next node, how far off it is and how many are queued
@@ -278,28 +343,30 @@ The Mac app, once built, is
   phone queues 32 nodes and 30 events ahead and fills the queue each time the app is
   opened; left closed for some days, the last one says so. Each device has
   its own switch.
-- **A call** rings for five Flavons. Its picture is an emoji drawn at
+- **A call** rings for four Flavons. Its picture is an emoji drawn at
   random, which its entry then bears. While the app is open it rings in the
   app, over any screen; else as the system's alarm, which silence and a
   Focus do not hold back, or, before iOS 26 or with alarms not allowed, as a
-  notification to press. **Slide to answer**: it films by itself, as a story
-  does, from a Flavon and a half before the node to as much after it, so
-  the node comes in the very middle of the story, with a short sound in
-  the file at that moment. Until then the page says how far off the
-  filming is; the round button begins it at once, the square one ends it
-  early. BACK, BOTH and
+  notification to press. **Slide to answer**: it films from then on, as a
+  story does, until you press the square button. The node comes soon
+  after, with a short sound in the file at that moment. The ring round the
+  button is half full at the node and full once as much is filmed after it
+  as before: hung up then, the story has the node in its very middle.
+  Nothing ends by itself. BACK, BOTH and
   FRONT turn the cameras; a press on the picture keeps a photo as well.
   Then the story and its entry (`Answered`) are written with nothing more
-  to do, at the node's moment. MUTE does the same with the screen dark.
+  to do, at the node's moment. MUTE does the same with the screen dark, and
+  ends by itself a Flavon after the node.
   DECLINE keeps a photo from each
   camera. A call nobody takes leaves an entry that says `Missed`. If you
   leave the app before the entry is written, it is written when you come
   back. While you film a story or scan a code no call breaks in. On a Mac a
   node sends a notification, and a press on it opens the composer.
-- **HUB** is the link to a Fractonica hub (the `devices` repository): on the
-  hub's machine `fr records pair` prints a code, a link and the link as a QR
-  code. On an iPhone or an iPad press SCAN CODE and hold the camera to it;
-  anywhere, paste the link, or type the address and the code. Then press
+- **HUB** is the link to a Fractonica hub (the `devices` repository): PAIR on
+  the hub's DEVICES page shows a QR code, the address and a code. On the hub's
+  machine `fr records pair` prints the same, and a link. On an iPhone or an
+  iPad press SCAN CODE and hold the camera to the QR code; anywhere, type the
+  address and the code, or paste the link. Then press
   PAIR (reading a code fills the form and pairs nothing by itself). From then on entries and
   their files go both ways while the app is in front. The screen says how
   the link stands (`IN SYNC`, `OFFLINE`, `REVOKED`…), what waits to be sent,
@@ -316,21 +383,42 @@ The Mac app, once built, is
   shown in the board's or the hub's own words. On a Mac or an iPad the three
   pages stand side by side. What is there and what it can do comes from the
   hub, so a new kind of board needs no new version of the app.
+- **A camera or a microphone of a board** is watched on its page. A camera's
+  picture comes when the page opens; a microphone is heard after LISTEN. One
+  word under it says how it stands: `LIVE`, or why nothing comes, and since
+  when. A picture that is not live is dimmed, and comes back by itself. Press
+  the picture to fill the screen with it (on an iPhone a wide one lies on its
+  side); press again to hide the buttons. PHOTO takes a photo. RECORD films
+  or records until STOP, ten minutes at the most: the hub does it, so it goes
+  on while you leave the page or the app, and STOP is there when you return.
+  What was taken is an entry of JOURNAL, and the line that says so opens it.
+  Under ITS CAPTURES stand the ones you made on the hub for that board
+  (`fr capture set`). It works with another phone that lends its camera too.
 - **The app is a device of the hub too**, while it is on screen (on a Mac,
   while it runs): the hub lists it with its battery, and "identify" on the
   hub or in another app taps the phone and shows its name for a while. HUB
   says whether the hub allows this and the boards. An app that was paired
   before the hub knew either has to be allowed: HUB shows the command, or
   pair anew.
-- **DEVICE** (on SETTINGS) lends the phone's cameras and its microphone to
-  the hub. Each has a switch, off until you press it, and iOS asks the first
-  time. From then on the hub's pages can show that camera, or let you hear the
-  microphone, while the app is on screen; nothing is kept unless someone
-  records it there. While something streams, a line at the foot of every
+- **DEVICE** (on SETTINGS) lends the phone's cameras, its microphone, its
+  sensors, a button, its vibration, its flashlight and its screen to the hub. Each has a switch. The button, motion and
+  compass are on from the pairing on, the others off until you press them, and
+  iOS asks the first time ([what each gives](#fractonica-device-the-small-app)).
+  From then on the hub's pages can show that camera, or let you hear the
+  microphone, while the app is on screen, and so can any other app that the hub
+  lets drive its boards; nothing is kept unless someone records it. While something streams, a line at the foot of every
   screen says what, with STOP; press its words to come to DEVICE. A story and
   the code scanner take the cameras for themselves, and the hub's windows wait
-  and come back. Pairing with another hub switches all three off, and so does
-  the hub when it no longer takes the app as a device. A Mac lends nothing.
+  and come back. Pairing with another hub sets the switches back to how they are at first;
+  without a hub all are off.
+- **DEVICE on a Mac** lends one camera and the microphone, in the same way,
+  for as long as Fractonica runs: also behind other windows, and with its
+  window closed. The line names the camera. With more than one connected,
+  press the other's button to take that one; one that is pulled out (or whose
+  lid is closed) is waited for, and no other takes its place. The microphone
+  is the one System Settings name under Sound. STOP is also in the menu
+  Instrument (⌘.). While something streams the Mac does not fall asleep by
+  itself. macOS asks the first time, and may ask again after a new build.
 - **Time travel is global.** Away from the present, every screen shows the
   scrubbed moment and a NOW mark with the offset as a span (`+3η 12ι`). Tap
   it (or ⌘0) to return. Time travel never leaves the catalogue.

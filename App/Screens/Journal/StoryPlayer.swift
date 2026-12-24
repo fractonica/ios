@@ -1,12 +1,15 @@
 import AVFoundation
 import SwiftUI
 import FractonicaRecords
+import FractonicaInstruments
 
 /// A story in an opened entry: its still, under a mark that says it plays.
 /// Pressed, it plays over the whole screen (``StoryCover``).
 struct StoryTile: View {
     @Environment(AppModel.self) private var model
     let story: WatchedStory
+    /// What it is called: a person's story, or a board's film.
+    var word = "Story"
     let scribe: Scribe
 
     var body: some View {
@@ -15,7 +18,7 @@ struct StoryTile: View {
             .onTapGesture { watch() }
             .accessibilityElement(children: .ignore)
             .accessibilityAddTraits(.isButton)
-            .accessibilityLabel("Story")
+            .accessibilityLabel(word)
             .accessibilityValue("Still")
             .accessibilityAction { watch() }
             .accessibilityIdentifier("entry.story")
@@ -28,10 +31,17 @@ struct StoryTile: View {
 
 /// A voice in an opened entry: a mark that plays and stops it, and a line
 /// that fills as it is heard. Like a story it says no Earth minutes, and one
-/// only the hub has is fetched when it is first pressed.
+/// only the hub has is fetched when it is first pressed. A board's recording
+/// brings its levels, which stand in the line's place, and how long it is.
 struct VoicePlayer: View {
     @Environment(AppModel.self) private var model
     let blob: BlobRef
+    /// What it is called: a person's voice, or a board's recording.
+    var word = "Voice"
+    /// How loud it is along its way, each 0...1; empty when nobody measured it.
+    var levels: [Double] = []
+    /// How long it is: the core's span.
+    var span: String?
     let scribe: Scribe
     @State private var playback = StoryPlayback()
     @State private var isFetching = false
@@ -50,17 +60,27 @@ struct VoicePlayer: View {
                 PlayMark(radius: radius, palette: palette)
             }
             VStack(alignment: .leading, spacing: scribe.length(6)) {
-                scribe.engraved(said, 6.8, palette.ash)
-                GeometryReader { line in
-                    ZStack(alignment: .leading) {
-                        Rectangle().fill(palette.etch2)
-                        Rectangle().fill(palette.lumen).frame(width: line.size.width * playback.part)
-                    }
+                HStack(alignment: .firstTextBaseline, spacing: scribe.length(8)) {
+                    scribe.engraved(said, 6.8, palette.ash)
+                    Spacer(minLength: 0)
+                    if let span { scribe.value(span, 10, digits: palette.ash, letters: palette.etch3) }
                 }
-                .frame(height: 2)
+                if levels.isEmpty {
+                    GeometryReader { line in
+                        ZStack(alignment: .leading) {
+                            Rectangle().fill(palette.etch2)
+                            Rectangle().fill(palette.lumen).frame(width: line.size.width * playback.part)
+                        }
+                    }
+                    .frame(height: 2)
+                } else {
+                    LevelStrokes(levels: levels, heard: playback.part, palette: palette)
+                        .frame(height: scribe.length(34))
+                }
             }
         }
         .padding(.horizontal, scribe.length(12))
+        .padding(.vertical, levels.isEmpty ? 0 : scribe.length(9))
         .frame(minHeight: max(scribe.length(54), 44))
         .background(RoundedRectangle(cornerRadius: scribe.length(3)).fill(palette.plate))
         .overlay(RoundedRectangle(cornerRadius: scribe.length(3)).stroke(palette.etch2, lineWidth: 1))
@@ -68,19 +88,19 @@ struct VoicePlayer: View {
         .onTapGesture { press() }
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(.isButton)
-        .accessibilityLabel("Voice")
-        .accessibilityValue(playback.isPlaying ? "Playing" : said == "Voice" ? "Still" : said)
+        .accessibilityLabel([word, span].compactMap { $0 }.joined(separator: ", "))
+        .accessibilityValue(playback.isPlaying ? "Playing" : said == word ? "Still" : said)
         .accessibilityIdentifier("entry.voice")
         .onDisappear { playback.close() }
-        .onChange(of: model.calls.session?.id) { _, call in
-            if call != nil, playback.isPlaying { playback.toggle() }
+        .onChange(of: model.isInterrupted) { _, now in
+            if now, playback.isPlaying { playback.toggle() }
         }
     }
 
     private var said: String {
         if isFetching { return "Fetching" }
         if isMissing { return "Not here, and the hub is away" }
-        return playback.hasFailed ? "It cannot be played here" : "Voice"
+        return playback.hasFailed ? "It cannot be played here" : word
     }
 
     private func press() {
@@ -94,6 +114,32 @@ struct VoicePlayer: View {
             playback.open(url)
             playback.toggle()
         }
+    }
+}
+
+/// How loud a recording is along its way: a stroke for each part of it, as
+/// far as it was heard in light.
+struct LevelStrokes: View {
+    /// Each 0 (silent) to 1.
+    let levels: [Double]
+    /// How much of it was heard, 0...1.
+    var heard = 0.0
+    let palette: Palette
+
+    var body: some View {
+        Canvas { context, size in
+            guard !levels.isEmpty else { return }
+            let step = size.width / CGFloat(levels.count), until = heard * Double(levels.count)
+            var dim = Path(), lit = Path()
+            for (index, level) in levels.enumerated() {
+                let half = max(CGFloat(level) * size.height / 2, 0.5), x = (CGFloat(index) + 0.5) * step
+                let stroke = CGRect(x: x - min(step * 0.3, 1), y: size.height / 2 - half, width: min(step * 0.6, 2), height: half * 2)
+                if Double(index) < until { lit.addRect(stroke) } else { dim.addRect(stroke) }
+            }
+            context.fill(dim, with: .color(palette.ash))
+            context.fill(lit, with: .color(palette.lumen))
+        }
+        .accessibilityHidden(true)
     }
 }
 

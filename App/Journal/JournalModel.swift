@@ -3,6 +3,7 @@ import CoreGraphics
 import Foundation
 import Observation
 import FractonicaClient
+import FractonicaInstruments
 import FractonicaKit
 import FractonicaRecords
 #if os(iOS)
@@ -66,15 +67,6 @@ struct EntryDraft: Equatable, Sendable {
     }
 }
 
-/// What the hub's form holds while a link is made.
-struct PairingDraft: Equatable, Sendable {
-    var address = ""
-    var code = ""
-    var isBusy = false
-    /// Why the last try did not work, in plain words.
-    var problem: String?
-}
-
 /// The journal: the records of kind `journal.entry` in this device's store,
 /// and the link that keeps the store and a hub the same (FractonicaLink).
 ///
@@ -90,12 +82,44 @@ final class JournalModel {
     private(set) var entries: [StoredRecord] = [] {
         didSet { timeline = nil }
     }
-    /// How many entries there are, whatever is searched for.
+    /// How many entries there are of those asked for (``showing``), whatever is searched for.
     private(set) var count = 0
+    /// Whose entries are shown.
+    var showing = Showing.all {
+        didSet { if showing != oldValue { refresh() } }
+    }
+    /// Whether any board has sent an entry.
+    private(set) var hasSent = false
+    /// Only then is there a choice, and as long as one is made.
+    var offersChoice: Bool { hasSent || showing != .all }
+
+    /// The timeline is the hub's Feed: what people wrote and what boards sent.
+    enum Showing: String, CaseIterable, Sendable {
+        case all, journal, boards
+
+        var word: String {
+            switch self {
+            case .all: return "All"
+            case .journal: return "Journal"
+            case .boards: return "Boards"
+            }
+        }
+
+        /// The kinds of record, as the store and the hub's Feed name them.
+        var kinds: [String] {
+            switch self {
+            case .all: return Showing.journal.kinds + Showing.boards.kinds
+            case .journal: return ["journal.*"]
+            case .boards: return [FeedEntry.kinds]
+            }
+        }
+    }
     /// Words every shown entry must hold; empty shows all.
     var search = "" {
         didSet { if search != oldValue { refresh() } }
     }
+    /// An entry that another screen leads to: JOURNAL opens it.
+    var wanted: String?
     /// The link to the hub, as the engine last said it.
     private(set) var status = SyncEngine.Status()
     /// Why the store could not be opened or written, if it could not.
@@ -164,6 +188,7 @@ final class JournalModel {
             // Shown at once, before the store has them: a still picture is drawn without waiting.
             entries = JournalDemo.records(around: now).map { StoredRecord($0) }.sorted { ($0.time, $0.id) > ($1.time, $1.id) }
             count = entries.count
+            hasSent = entries.contains { FeedEntry($0.record) != nil }
         }
     }
 
@@ -225,11 +250,13 @@ final class JournalModel {
     private func load() async {
         refreshes += 1
         let turn = refreshes
-        let found = try? await store.records(RecordQuery(kind: JournalEntry.kind, search: search))
-        let all = try? await store.count(RecordQuery(kind: JournalEntry.kind))
+        let found = try? await store.records(RecordQuery(kinds: showing.kinds, search: search))
+        let all = try? await store.count(RecordQuery(kinds: showing.kinds))
+        let sent = try? await store.count(RecordQuery(kinds: Showing.boards.kinds))
         guard turn == refreshes else { return }                  // a later search has been asked since
         if let found { entries = found }
         if let all { count = all }
+        if let sent { hasSent = sent > 0 }
     }
 
     /// The entry with that id, if it is among those shown.
@@ -271,6 +298,7 @@ final class JournalModel {
                 var record = entry.record(time: bears, zone: zone.identifier, blobs: draft.blobs, now: seconds)
                 if let node = draft.capture { record.data["capture"] = .object(JournalModel.capture(of: node)) }
                 _ = try await store.write(record)
+                if showing == .boards { showing = .all }          // what was just written is seen
             }
             problem = nil
             return true
@@ -368,12 +396,12 @@ final class JournalModel {
 
     // MARK: Stories
 
-    /// Makes a story of a movie as the camera filmed it: the band drawn on
+    /// Makes a story of a movie as the camera filmed it: the strip drawn on
     /// every frame, each bearing its own moment from `start` on
     /// (`StoryWriter`), kept among the journal's files with its still. The
     /// plain movie is removed whatever happens: the clean footage is not
-    /// kept (the owner, 2026-12-21). A call keeps it until its entry has the
-    /// story (`keepsPlain`), and then removes it itself. Where a Helion's
+    /// kept (the owner, 2026-12-21). Who may need it once more keeps it
+    /// (`keepsPlain`), and then removes it. Where a Helion's
     /// node passes in it, the story has a sound there (`NodeChime`): the
     /// call's own `node`, or the one the core finds.
     /// - Returns: the video and its still, as an entry lists them; `nil`
@@ -384,12 +412,13 @@ final class JournalModel {
     ) async -> [BlobRef]? {
         defer { if !keepsPlain { try? FileManager.default.removeItem(at: plain) } }
         let files = files
-        let earths = StoryOverlay.earths(clock, at: start, theme: theme)
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("story-\(UUID().uuidString).mp4")
         do {
             let story = try await StoryWriter.write(
                 plain: plain, to: url, start: start, clock: clock,
-                band: { reading, picture in StoryOverlay.image(reading, earths: earths, theme: theme, picture: picture) },
+                band: { reading, moment, picture in
+                    StoryOverlay.image(reading, earths: StoryOverlay.earths(clock, at: moment, theme: theme), theme: theme, picture: picture)
+                },
                 chime: { length in
                     let end = StoryFrame.moment(start, after: length)
                     guard let node = node ?? NodeAlarms.passing(clock, from: start, to: end), start < node.instant, node.instant < end
@@ -417,8 +446,8 @@ final class JournalModel {
         }
     }
 
-    /// Keeps a call's film as the camera filmed it, where no story could be
-    /// made of it: what was filmed at a node is not filmed again.
+    /// Keeps a film as the camera filmed it, where no story could be made of
+    /// it: what was filmed is not filmed again.
     func addFilm(_ url: URL, name: String) async -> [BlobRef]? {
         let files = files
         return await Task.detached(priority: .userInitiated) { () -> [BlobRef]? in
@@ -492,52 +521,24 @@ final class JournalModel {
     /// Fills the form from a link that was read (a QR code held to the
     /// camera, a link the system opened). Like every link, it pairs nothing.
     func take(scanned link: PairingLink) {
-        pairing = PairingDraft(address: link.address.description, code: PairingCode.shown(link.code))
+        pairing = PairingDraft(link)
     }
 
     /// Fills the form from pasted text: a link, the lines `fr records pair`
     /// printed, a code, or an address.
-    func take(pasted text: String) {
-        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        if let link = PairingLink(text: text) {
-            pairing = PairingDraft(address: link.address.description, code: PairingCode.shown(link.code))
-        } else if let code = PairingCode.normalized(text) {
-            pairing.code = PairingCode.shown(code)
-            pairing.problem = nil
-        } else if let address = HubAddress(text) {
-            pairing.address = address.description
-            pairing.problem = nil
-        } else {
-            pairing.problem = "That is not a pairing link, a code or an address"
-        }
-    }
+    func take(pasted text: String) { pairing.take(pasted: text) }
 
     func pair() async {
-        guard let address = HubAddress(pairing.address) else {
-            pairing.problem = "That is not an address"
-            return
-        }
-        guard let code = PairingCode.normalized(pairing.code) else {
-            pairing.problem = "A code is 8 letters and digits"
-            return
-        }
+        guard let (address, code) = pairing.read() else { return }
         pairing.isBusy = true
         pairing.problem = nil
         do {
-            _ = try await engine.pair(address: address, code: code, name: JournalModel.deviceName, platform: JournalModel.platform)
+            _ = try await engine.pair(address: address, code: code, name: ThisDevice.name, platform: ThisDevice.platform)
             pairing = PairingDraft()
             stopLooking()
             onPaired?()
-        } catch let error as HubError {
-            pairing.isBusy = false
-            switch error.status {
-            case 0: pairing.problem = "No hub answered at this address"
-            case 404: pairing.problem = "The hub does not know this code: wrong, used or too old"
-            default: pairing.problem = error.description
-            }
         } catch {
-            pairing.isBusy = false
-            pairing.problem = "\(error)"
+            pairing.failed(error)
         }
     }
 
@@ -573,24 +574,5 @@ final class JournalModel {
         } else {
             pairing.problem = "That hub did not answer"
         }
-    }
-
-    /// What the hub will call this app.
-    private static var deviceName: String {
-        #if os(macOS)
-        return Host.current().localizedName ?? "Mac"
-        #else
-        return UIDevice.current.name
-        #endif
-    }
-
-    private static var platform: String {
-        let version = ProcessInfo.processInfo.operatingSystemVersion
-        #if os(macOS)
-        let system = "macOS"
-        #else
-        let system = UIDevice.current.systemName
-        #endif
-        return "\(system) \(version.majorVersion).\(version.minorVersion)"
     }
 }

@@ -1,5 +1,6 @@
 import CoreGraphics
 import Foundation
+import FractonicaInstruments
 import FractonicaKit
 #if os(iOS)
 import UIKit
@@ -50,7 +51,7 @@ extension AppModel {
                 #endif
                 return NoCallCameras()
             },
-            isBusy: { [weak self] in self?.live.takers.isEmpty == false },
+            isBusy: { [weak self] in self?.live.isFilming == true },
             captured: { [weak self] start in
                 // Another device may have taken the call: its entry comes with the hub's.
                 try? await Task.sleep(for: .seconds(2))
@@ -103,9 +104,7 @@ final class NoCallCameras: CallCameras {
     let offers: [StoryCameras] = []
     func start(asks: Bool) async -> CallPicture { .none }
     func turn(to cameras: StoryCameras) {}
-    func film(
-        longest seconds: Double, lasts: @escaping @Sendable (Instant) -> Double, began: @escaping @Sendable (Instant) -> Void
-    ) async -> StoryStage.Film? { nil }
+    func film(lasts: (@Sendable (Instant) -> Double)?, began: @escaping @Sendable (Instant) -> Void) async -> StoryStage.Film? { nil }
     func stopFilming() {}
     func still(_ side: StorySide) async -> CGImage? { nil }
     func stop() async {}

@@ -12,6 +12,8 @@ public struct HubInfo: Sendable, Hashable {
     /// Where the hub takes the streams of a device's cameras and microphone
     /// (`network.node_http_port`, spec 13 §13.2); `nil` from a hub that names none.
     public let streamPort: UInt16?
+    /// Whether its page can be an app's screen (``HubAPI/screen()``); `false` from an older hub.
+    public var screens = false
 }
 
 /// This app as a hub knows it (spec 13 §13.2).
@@ -192,7 +194,8 @@ public struct HubAPI: Sendable {
         guard let id = json["hub"]?["id"]?.string, !id.isEmpty else { throw HubError.badAnswer(status, "no hub id") }
         return HubInfo(
             id: id, name: json["hub"]?["name"]?.string ?? "", version: json["hub"]?["version"]?.string ?? "", api: Int(json["api"]?.integer ?? 0),
-            streamPort: json["network"]?["node_http_port"]?.integer.flatMap { UInt16(exactly: $0) }.flatMap { $0 == 0 ? nil : $0 })
+            streamPort: json["network"]?["node_http_port"]?.integer.flatMap { UInt16(exactly: $0) }.flatMap { $0 == 0 ? nil : $0 },
+            screens: json["screens"]?.bool ?? json["hub"]?["screens"]?.bool ?? false)
     }
 
     // MARK: Routes

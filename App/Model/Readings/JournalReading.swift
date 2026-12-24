@@ -5,7 +5,8 @@ import FractonicaRecords
 
 /// The journal's timeline as it is shown: entries newest first, under the
 /// Helion each was written in, with a band where the Pentad or the Nuclide
-/// changes.
+/// changes. What boards sent to the hub's Feed stands among them, at its
+/// moment, so the list is the hub's own Feed.
 ///
 /// Every Fractonica word here is the core's, made from an entry's `time`
 /// (`Catalogue.date(at:)`, `Catalogue.pentad(at:)`); the hub's own reading of
@@ -18,10 +19,14 @@ struct JournalReading: Equatable, Sendable {
         let place: String
         /// Earth mode only: the minute, `12:00`.
         let earth: String?
-        let emoji: String?
-        let title: String?
-        let text: String
+        let words: EntryWords
         let blobs: [BlobRef]
+
+        var emoji: String? { words.emoji }
+        var title: String? { words.title }
+        var text: String { words.text }
+        /// Who sent it, or what it is, where it is no plain journal entry: `cam-esp32-2 · photo`, `date`.
+        var source: String? { words.feed?.source ?? words.kind }
     }
 
     struct Section: Equatable, Sendable, Identifiable {
@@ -62,7 +67,7 @@ struct JournalReading: Equatable, Sendable {
         for entry in entries {
             let instant = RecordTime.instant(entry.time)
             let earth = mode == .earth
-            let journal = JournalEntry(data: entry.data)
+            let words = EntryWords.read(entry, clock: clock, mode: mode)
             let row: Row
             let key: String
             if let date = try? clock.date(at: instant), let helion = try? clock.cycle(.helion, at: instant) {
@@ -76,7 +81,7 @@ struct JournalReading: Equatable, Sendable {
                 }
                 row = Row(
                     id: entry.id, place: "\(date.term(.preon)) \(date.term(.flavon))", earth: earth ? EarthText.minute(instant, zone: zone) : nil,
-                    emoji: journal.emoji, title: journal.title, text: journal.markdown, blobs: entry.blobs)
+                    words: words, blobs: entry.blobs)
             } else {
                 // Written at a moment the catalogue does not reach: said so, in the core's words.
                 key = "out"
@@ -84,9 +89,7 @@ struct JournalReading: Equatable, Sendable {
                     close()
                     head = (key, "", "", "", "", NowReading.read(clock, at: instant, focus: .helion).outOfCatalogue, earth ? EarthText.day(instant, zone: zone) : nil)
                 }
-                row = Row(
-                    id: entry.id, place: "", earth: earth ? EarthText.minute(instant, zone: zone) : nil, emoji: journal.emoji,
-                    title: journal.title, text: journal.markdown, blobs: entry.blobs)
+                row = Row(id: entry.id, place: "", earth: earth ? EarthText.minute(instant, zone: zone) : nil, words: words, blobs: entry.blobs)
             }
             rows.append(row)
         }
@@ -106,22 +109,32 @@ struct EntryReading: Equatable, Sendable {
     let name: String
     /// Earth mode only: `THU 8 OCT 2026 · 12:00:00 UTC`.
     let earth: String?
-    let emoji: String?
-    let title: String?
-    let text: String
-    /// What was said in the entry's voice, when a client wrote it down.
-    let transcript: String?
+    let words: EntryWords
     let blobs: [BlobRef]
+    /// This app had it taken: the hub lets it delete it.
+    var isOwn = false
 
-    static func read(_ entry: StoredRecord, clock: Catalogue, mode: DisplayMode, zone: TimeZone) -> EntryReading {
+    var emoji: String? { words.emoji }
+    var title: String? { words.title }
+    var text: String { words.text }
+    /// What was said in the entry's voice, when a client wrote it down.
+    var transcript: String? { words.transcript }
+    /// Who sent it and from which part, or what it is: `cam-esp32-2 · cam · photo`, `date`.
+    var source: String? { words.feed?.origin ?? words.kind }
+    /// The composer writes journal entries; a board's is not a person's to correct.
+    var canEdit: Bool { words.isJournalEntry }
+    /// The hub refuses a device that deletes what it did not write, outside the journal.
+    var canDelete: Bool { words.isJournals || isOwn }
+
+    /// - Parameter client: this app at the hub its journal is paired with.
+    static func read(_ entry: StoredRecord, client: String? = nil, clock: Catalogue, mode: DisplayMode, zone: TimeZone) -> EntryReading {
         let instant = RecordTime.instant(entry.time)
         let date = try? clock.date(at: instant)
-        let journal = JournalEntry(data: entry.data)
         return EntryReading(
             id: entry.id, stamp: date?.text(.letters, finest: .flavon) ?? NowReading.read(clock, at: instant, focus: .helion).outOfCatalogue,
             pentad: (try? clock.pentad(at: instant))?.name ?? "", name: date?.helionName ?? "",
-            earth: mode == .earth ? EarthText.dateLine(instant, zone: zone) : nil, emoji: journal.emoji, title: journal.title,
-            text: journal.markdown, transcript: journal.transcript.flatMap { $0.isEmpty ? nil : $0 }, blobs: entry.blobs)
+            earth: mode == .earth ? EarthText.dateLine(instant, zone: zone) : nil, words: EntryWords.read(entry, clock: clock, mode: mode),
+            blobs: entry.blobs, isOwn: client != nil && entry.source == client)
     }
 }
 

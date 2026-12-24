@@ -1,4 +1,5 @@
 import SwiftUI
+import FractonicaInstruments
 import FractonicaKit
 
 /// SETTINGS: the small fourth tab (the owner, 2026-12-21). A page that lists
@@ -6,7 +7,7 @@ import FractonicaKit
 ///
 /// It holds HUB, the link to the hub that keeps the records, ALARMS, the
 /// ring before each node of a Helion (docs/design/tabs-alarms-stories.md,
-/// stage B), and DEVICE, what this phone lends its hub
+/// stage B), and DEVICE, what this phone or Mac lends its hub
 /// (docs/design/phone-p1-stage-a.md).
 struct SettingsScreen: View {
     @Environment(AppModel.self) private var model
@@ -21,6 +22,7 @@ struct SettingsScreen: View {
         let alarms = AlarmsReading.read(
             settings: model.alarms.settings, permission: model.alarms.permission, next: model.alarms.next,
             queued: model.alarms.queued, testLead: nil, clock: model.clock, now: model.now, mode: model.mode)
+        let device = DeviceReading.read(model.live, isLent: model.fleet.standing?.mayBeDevice == true)
         ZStack {
             PlateView(center: places.plate, firstRadius: 150)
             DesignCanvas { ink in
@@ -29,10 +31,7 @@ struct SettingsScreen: View {
             VStack(alignment: .leading, spacing: 0) {
                 line(.hub, state: hub.state, lit: !hub.isTrouble, scribe)
                 line(.alarms, state: alarms.state, lit: alarms.rings, scribe)
-                if !model.live.instruments.isEmpty {
-                    let device = DeviceReading.read(model.live, isLent: model.fleet.standing?.mayBeDevice == true)
-                    line(.device, state: device.state, lit: device.isLit, scribe)
-                }
+                line(.device, state: device.state, lit: device.isLit, scribe)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .padding(.horizontal, scribe.length(20))

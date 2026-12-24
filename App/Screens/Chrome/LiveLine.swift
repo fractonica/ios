@@ -2,15 +2,18 @@ import SwiftUI
 
 /// What streams to the hub now, and STOP: on every screen of the app while
 /// anything does (PHONE-1 stage A, docs/design/phone-p1-stage-a.md, D3).
-/// It stands still: nothing in it blinks.
+/// It stands still: nothing in it blinks. The small app Fractonica Device shows
+/// the same line.
 struct LiveLine: View {
-    let live: LiveModel
+    /// What is live, in words (`LiveInstrument.words`).
+    let words: [String]
     let scribe: Scribe
-    /// Opens DEVICE; `nil` over a screen that covers the app.
+    /// Opens DEVICE; `nil` where there is nothing to open.
     var open: (() -> Void)?
+    let stop: () -> Void
 
     var body: some View {
-        let palette = scribe.palette, words = LiveInstrument.words(live.live)
+        let palette = scribe.palette
         HStack(spacing: 0) {
             Button { open?() } label: {
                 HStack(spacing: scribe.length(8)) {
@@ -28,7 +31,7 @@ struct LiveLine: View {
             .accessibilityAddTraits(open == nil ? .isStaticText : .isButton)
             .accessibilityIdentifier("live.words")
             Spacer(minLength: scribe.length(20))
-            Button { live.stop() } label: {
+            Button(action: stop) {
                 scribe.engraved("Stop", 7.5, palette.lumen)
                     .padding(.horizontal, scribe.length(12))
                     .frame(height: scribe.length(22))
@@ -42,46 +45,5 @@ struct LiveLine: View {
             .accessibilityIdentifier("live.stop")
         }
         .lineLimit(1)
-    }
-}
-
-/// The line over the app's own screens: above the tabs on the phone, at the
-/// lower right on the desktop.
-struct LiveMark: View {
-    @Environment(AppModel.self) private var model
-    @Environment(\.designSpace) private var space
-    @Environment(\.theme) private var theme
-
-    var body: some View {
-        if !model.live.live.isEmpty {
-            let scribe = Scribe(theme, space), frame = ChromePlaces(layout: space.layout).liveLine
-            LiveLine(live: model.live, scribe: scribe) { model.screen = .device }
-                .padding(.horizontal, scribe.length(space.layout == .phone ? 20 : 12))
-                .background(theme.palette.void)
-                .designFrame(frame)
-        }
-    }
-}
-
-extension ChromePlaces {
-    /// Between a screen's content and the tabs. Some lists reach under its
-    /// upper part; they scroll.
-    var liveLine: CGRect {
-        layout == .phone ? CGRect(x: 0, y: 730, width: 393, height: 40) : CGRect(x: 853, y: 760, width: 392, height: 40)
-    }
-}
-
-extension View {
-    /// The live line under a screen that covers the app (the composer, the
-    /// story camera, the code scanner), in a row of its own: it covers nothing.
-    func carriesLiveLine(_ live: LiveModel, _ theme: Theme) -> some View {
-        safeAreaInset(edge: .bottom, spacing: 0) {
-            if !live.live.isEmpty {
-                LiveLine(live: live, scribe: Scribe(sheet: theme))
-                    .padding(.horizontal, 20)
-                    .frame(height: 44)
-                    .background(theme.palette.void)
-            }
-        }
     }
 }

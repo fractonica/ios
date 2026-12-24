@@ -30,16 +30,15 @@ final class AlarmTests: XCTestCase {
             // Each is where the core says that Helion's point is.
             let points = try clock.points(.helion, index: node.helion)
             XCTAssertEqual(node.instant, node.kind == .start ? points.start : points.node, node.id)
-            // It rings three Flavons before, as the core steps back, and films the later half of them.
-            XCTAssertEqual(node.rings, try clock.instant(byStepping: .flavon, by: -3, from: node.instant))
-            XCTAssertEqual(node.films.microseconds, node.instant.microseconds - (node.instant.microseconds - node.rings.microseconds) / 2)
+            // It rings a Flavon before, as the core steps back.
+            XCTAssertEqual(node.rings, try clock.instant(byStepping: .flavon, by: -1, from: node.instant))
             XCTAssertLessThan(node.rings, node.instant)
-            XCTAssertEqual(try clock.span(from: node.rings, to: node.instant).text(), "3λ")
+            XCTAssertEqual(try clock.span(from: node.rings, to: node.instant).text(), "1λ")
         }
         XCTAssertEqual(nodes.map(\.instant), nodes.map(\.instant).sorted())
         XCTAssertEqual(Set(nodes.map(\.id)).count, 40)
-        XCTAssertEqual(NodeAlarms.leadFlavons, 3)
-        XCTAssertEqual(NodeAlarms.lead(clock, at: a), "3λ")
+        XCTAssertEqual(NodeAlarms.leadFlavons, 1)
+        XCTAssertEqual(NodeAlarms.lead(clock, at: a), "1λ")
     }
 
     func testTheWordsOfANodeAreTheCores() throws {
@@ -47,12 +46,12 @@ final class AlarmTests: XCTestCase {
         let start = nodes[0], node = nodes[1]
         XCTAssertEqual(start.id, "node.\(start.helion).start")
         XCTAssertEqual(start.title, "35η David")
-        XCTAssertEqual(start.subtitle, "Begins in 3λ")
+        XCTAssertEqual(start.subtitle, "Begins in 1λ")
         XCTAssertEqual(start.stamp, "δ#2 ε#7 35η 0ι")
         XCTAssertEqual(start.what, "Begins")
         XCTAssertEqual(node.id, "node.\(start.helion).node")
         XCTAssertEqual(node.title, "35η David")
-        XCTAssertEqual(node.subtitle, "Node in 3λ")
+        XCTAssertEqual(node.subtitle, "Node in 1λ")
         XCTAssertEqual(node.stamp, "δ#2 ε#7 35η 18ι")
         XCTAssertEqual(node.what, Quarter.node.name)
         XCTAssertEqual(nodes[2].title, "36η Nathan")
@@ -126,7 +125,7 @@ final class AlarmTests: XCTestCase {
         XCTAssertEqual(alarms.half, nodes[16].rings)
         XCTAssertEqual(queue.map(\.id), nodes.map(\.id))
         let first = queue[0]
-        XCTAssertEqual([first.title, first.subtitle, first.body], ["35η David", "Begins in 3λ", "δ#2 ε#7 35η 0ι"])
+        XCTAssertEqual([first.title, first.subtitle, first.body], ["35η David", "Begins in 1λ", "δ#2 ε#7 35η 0ι"])
         XCTAssertEqual(first.kind, "start")
         XCTAssertEqual(first.node, nodes[0].instant.microseconds)
         // The system counts seconds from now: the ring is that far off.
@@ -457,7 +456,7 @@ final class AlarmTests: XCTestCase {
         XCTAssertEqual(pure.state, "OFF")
         XCTAssertFalse(pure.isOn)
         XCTAssertEqual(pure.switchWord, "Switch on")
-        XCTAssertEqual(pure.what, "A ring 3λ before each Helion begins, and 3λ before its Node.")
+        XCTAssertEqual(pure.what, "A ring 1λ before each Helion begins, and 1λ before its Node.")
         XCTAssertNil(pure.next)
         XCTAssertNil(pure.ringsIn)
         XCTAssertNil(pure.test)
@@ -467,7 +466,7 @@ final class AlarmTests: XCTestCase {
         XCTAssertTrue(pure.rings)
         XCTAssertEqual(pure.switchWord, "Switch off")
         XCTAssertEqual(pure.next, "35η David, Begins")
-        XCTAssertEqual(pure.ringsIn, "6ι 13λ")
+        XCTAssertEqual(pure.ringsIn, "6ι 15λ")
         XCTAssertEqual(pure.ringsIn, try clock.span(from: a, to: try XCTUnwrap(alarms.next).rings).text(maxParts: 2))
         XCTAssertEqual(pure.queued, 32)
         XCTAssertEqual(pure.test, "A test rings in 1λ.")

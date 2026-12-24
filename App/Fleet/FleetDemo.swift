@@ -13,6 +13,8 @@ enum FleetDemo {
     static let thisDevice = "pocket", thisDeviceID = "02d0000000ff"
     /// The board and the instrument whose pages a launch opens without naming any.
     static let firstBoard = "turntable", firstBoardID = "02d000000002", firstInstrument = "motor"
+    /// The one with a camera.
+    static let cameraBoardID = "02d000000006"
 
     static let catalog: Catalog = {
         let json = Bundle.main.url(forResource: "demo-catalog", withExtension: "json")
@@ -25,7 +27,7 @@ enum FleetDemo {
         "fr.led": ["set", "toggle", "blink", "stop"], "fr.analog_in": ["read"], "fr.scale": ["tare", "read"],
         "fr.battery": ["read"], "fr.haptic": ["pulse", "stop", "tap"], "fr.buzzer": ["tone", "beep", "stop", "set_volume"],
         "fr.stepper": ["move_to", "move_by", "jog", "stop", "halt", "hold", "release", "zero", "configure"],
-        "fr.display": ["clear", "text", "set_brightness", "refresh"], "fr.node": ["identify"],
+        "fr.display": ["clear", "text", "set_brightness", "refresh"], "fr.node": ["identify"], "fr.camera": ["set"], "fr.audio_in": ["level_get"],
     ]
 
     static func fleet(at now: Double) -> Fleet {
@@ -66,6 +68,20 @@ enum FleetDemo {
             Board(
                 id: "02d000000004", alias: "attic-pad", presence: .offline, profile: "c6-pad", kind: "esp32c6",
                 instruments: [button, light(2, colour: false)], values: ["status": ["on": false]], lastSeen: now - 290_000),
+            Board(
+                id: cameraBoardID, alias: "garden-cam", profile: "e32a-cam", kind: "esp32",
+                instruments: [
+                    Instrument(name: "cam", capability: "fr.camera", port: 1, traits: ["max_frame_size": "uxga"]),
+                    Instrument(name: "cell", capability: "fr.battery", port: 2, traits: [:]),
+                ],
+                values: [
+                    "cam": ["frames": 1_204, "fps_x10": 98, "last_bytes": 38_400, "streaming": true, "sd": "none", "sd_free_mb": 0, "access": "open", "less": "none"],
+                    "cell": ["mv": 3890, "percent": 71, "charger": "unplugged", "level": "ok"],
+                ]),
+            Board(
+                id: "02d000000007", alias: "porch-mic", profile: "s3-mic", kind: "esp32s3",
+                instruments: [Instrument(name: "mic", capability: "fr.audio_in", port: 1, traits: ["bits": 24])],
+                values: ["mic": ["level": -480, "streaming": false, "monitoring": false, "access": "open"]]),
             Board(id: "02d000000005", alias: "spare-one", presence: .unknown, profile: "c6-pad"),
         ], catalog: catalog, open: open)
     }

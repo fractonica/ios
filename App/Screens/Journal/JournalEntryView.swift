@@ -2,7 +2,8 @@ import SwiftUI
 import FractonicaRecords
 
 /// One entry opened: its moment written out, all of its text, its files at
-/// their full width, and the two things that can be done to it.
+/// their full width, and the two things that can be done to it. What a board
+/// sent says who sent it and what it measured, and is the hub's to change.
 struct JournalEntryView: View {
     let reading: EntryReading
     let scribe: Scribe
@@ -37,6 +38,10 @@ struct JournalEntryView: View {
                         if let earth = reading.earth { scribe.earth(Ink.earth(earth), 9) }
                     }
                     Rectangle().fill(palette.etch2).frame(height: 1)
+                    if let source = reading.source {
+                        scribe.engraved(source, 6.8, palette.ash)
+                            .accessibilityIdentifier("entry.source")
+                    }
                     if reading.emoji != nil || reading.title != nil {
                         HStack(alignment: .firstTextBaseline, spacing: scribe.length(8)) {
                             if let emoji = reading.emoji { Text(emoji).font(scribe.font(24)) }
@@ -51,6 +56,16 @@ struct JournalEntryView: View {
                             .textSelection(.enabled)
                             .accessibilityIdentifier("entry.text")
                     }
+                    if let feed = reading.words.feed {
+                        if let measure = feed.measure { MeasureView(measure: measure, span: feed.span, large: true, scribe: scribe) }
+                        if feed.measure == nil, feed.levels.isEmpty, feed.pictures != nil || feed.span != nil {
+                            // What a film is made of, and how long the filming was.
+                            HStack(alignment: .firstTextBaseline, spacing: scribe.length(8)) {
+                                if let pictures = feed.pictures { scribe.engraved(pictures, 6.8, palette.ash) }
+                                if let span = feed.span { scribe.value(span, 12, digits: palette.ash, letters: palette.etch3) }
+                            }
+                        }
+                    }
                     ForEach(Array(reading.blobs.shown.enumerated()), id: \.offset) { _, file in
                         VStack(alignment: .leading, spacing: scribe.length(5)) {
                             if file.isVideo {
@@ -58,11 +73,13 @@ struct JournalEntryView: View {
                                 StoryTile(
                                     story: WatchedStory(
                                         blob: file.blob, poster: file.poster, emoji: reading.emoji, title: reading.title, caption: file.caption),
-                                    scribe: scribe)
+                                    word: reading.words.feed == nil ? "Story" : "Film", scribe: scribe)
                                     .aspectRatio(BlobTile.shape(file.blob), contentMode: .fit)
                                     .frame(maxHeight: scribe.length(520))
                             } else if file.isVoice {
-                                VoicePlayer(blob: file.blob, scribe: scribe)
+                                VoicePlayer(
+                                    blob: file.blob, word: reading.words.feed == nil ? "Voice" : "Recording",
+                                    levels: reading.words.feed?.levels ?? [], span: reading.words.feed?.span, scribe: scribe)
                             } else {
                                 BlobTile(blob: file.blob, large: true, scribe: scribe)
                                     .aspectRatio(BlobTile.shape(file.blob), contentMode: .fit)
@@ -83,12 +100,18 @@ struct JournalEntryView: View {
                             .textSelection(.enabled)
                             .accessibilityIdentifier("entry.transcript")
                     }
-                    HStack(spacing: scribe.length(10)) {
-                        EngravedButton(title: "Edit", scribe: scribe, identifier: "entry.edit", action: edit)
-                        EngravedButton(title: "Delete", scribe: scribe, identifier: "entry.delete") { asksDelete = true }
-                        Spacer(minLength: 0)
+                    if reading.canDelete {
+                        HStack(spacing: scribe.length(10)) {
+                            if reading.canEdit { EngravedButton(title: "Edit", scribe: scribe, identifier: "entry.edit", action: edit) }
+                            EngravedButton(title: "Delete", scribe: scribe, identifier: "entry.delete") { asksDelete = true }
+                            Spacer(minLength: 0)
+                        }
+                        .padding(.top, scribe.length(6))
+                    } else {
+                        scribe.letter("The hub wrote this entry: it is deleted there.", 11, palette.etch3)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("entry.hubs")
                     }
-                    .padding(.top, scribe.length(6))
                 }
                 .padding(.horizontal, scribe.length(20))
                 .padding(.bottom, scribe.length(24))

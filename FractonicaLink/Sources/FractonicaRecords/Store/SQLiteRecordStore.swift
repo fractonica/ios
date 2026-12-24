@@ -143,7 +143,15 @@ public actor SQLiteRecordStore: RecordStore {
     private func filter(_ query: RecordQuery) -> (sql: String, values: [SQLiteValue]) {
         var parts: [String] = [], values: [SQLiteValue] = []
         if !query.includeDeleted { parts.append("deleted = 0") }
-        if let kind = query.kind { parts.append("kind = ?"); values.append(.text(kind)) }
+        if !query.kinds.isEmpty {
+            parts.append("(" + query.kinds.map { kind in
+                // `feed.*`: whatever begins with `feed.` and goes on.
+                guard kind.hasSuffix(".*") else { values.append(.text(kind)); return "kind = ?" }
+                let family = String(kind.dropLast())
+                values += [.text(family), .text(family)]
+                return "(substr(kind, 1, length(?)) = ? AND length(kind) > \(family.unicodeScalars.count))"
+            }.joined(separator: " OR ") + ")")
+        }
         for term in SearchText.terms(query.search) { parts.append("instr(search, ?) > 0"); values.append(.text(term)) }
         return (parts.isEmpty ? "" : " WHERE " + parts.joined(separator: " AND "), values)
     }

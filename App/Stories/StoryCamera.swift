@@ -1,6 +1,8 @@
 #if os(iOS)
 import AVFoundation
 import CoreImage
+import UIKit
+import FractonicaInstruments
 
 /// The cameras and the microphone a story is filmed with. They only hand
 /// their frames to the ``StoryStage``, which shows and films them.
@@ -10,6 +12,11 @@ import CoreImage
 /// only a matter of which frames are taken: the film has no gap. Elsewhere
 /// one camera runs, both are not offered, and turning swaps it, with a
 /// short still in a story that runs.
+///
+/// An alarm, or a call that rings, takes the microphone, and the system
+/// then stops the cameras too. A story does not end for that (the owner,
+/// 2026-12-23): the sound is taken back, or the cameras run on without it
+/// until it is free again. Only leaving the app ends one.
 final class StoryCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, AVCaptureAudioDataOutputSampleBufferDelegate, @unchecked Sendable {
     enum State: Equatable, Sendable {
         case refused, none
@@ -25,9 +32,13 @@ final class StoryCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate,
     // The rest is touched on `queue` only.
     private var session: AVCaptureSession?
     private var offers: [StoryCameras] = []
+    /// Between a start and a stop: nothing else starts the cameras.
+    private var isWanted = false
     /// The one camera's input, where only one runs at a time.
     private var single: AVCaptureDeviceInput?
     private var watches: [any NSObjectProtocol] = []
+    /// The microphone was let go, and is to come back.
+    private var isDeaf = false
 
     init(stage: StoryStage) {
         self.stage = stage
@@ -44,6 +55,8 @@ final class StoryCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate,
                 if hears { SoundSession.shared.begin(.story) }
                 if self.session == nil { self.setUp(hears: hears, wants: cameras) }
                 guard let session = self.session else { return continuation.resume(returning: .none) }
+                self.isWanted = true
+                if hears { self.hearAgain() }
                 if !session.isRunning { session.startRunning() }
                 continuation.resume(returning: .ready(self.offers))
             }
@@ -56,6 +69,7 @@ final class StoryCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate,
         stage.stop()
         await withCheckedContinuation { done in
             queue.async {
+                self.isWanted = false
                 if self.session?.isRunning == true { self.session?.stopRunning() }
                 SoundSession.shared.end(.story)
                 self.stage.forget()
@@ -73,12 +87,12 @@ final class StoryCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate,
     // MARK: Setting up
 
     private func setUp(hears: Bool, wants: StoryCameras) {
-        if let session = makeBoth(hears: hears) {
+        for pair in StoryCamera.pairs {
+            guard let session = makeBoth(pair.back, pair.front, hears: hears) else { continue }
             offers = StoryCameras.allCases
-            begin(session)
-        } else if let session = makeSingle(hears: hears, wants: wants) {
-            begin(session)
+            return begin(session)
         }
+        if let session = makeSingle(hears: hears, wants: wants) { begin(session) }
     }
 
     private func begin(_ session: AVCaptureSession) {
@@ -88,33 +102,84 @@ final class StoryCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate,
         let clock = session.synchronizationClock
         let heard = session.outputs.contains { $0 is AVCaptureAudioDataOutput }
         stage.queue.async { self.stage.set(hears: heard, clock: clock) }
-        // A call, or another app that takes the camera, ends the story that
-        // runs: what was filmed is kept.
         let center = NotificationCenter.default
         watches = [
-            center.addObserver(forName: AVCaptureSession.wasInterruptedNotification, object: session, queue: nil) { [weak self] _ in
+            // The system gives no picture to an app that was left, and may end
+            // it: what was filmed is kept.
+            center.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: nil) { [weak self] _ in
                 self?.stage.stop()
+            },
+            center.addObserver(forName: AVCaptureSession.wasInterruptedNotification, object: session, queue: nil) { [weak self] note in
+                let reason = (note.userInfo?[AVCaptureSessionInterruptionReasonKey] as? Int).flatMap(AVCaptureSession.InterruptionReason.init)
+                guard let self else { return }
+                queue.async { self.interrupted(reason) }
+            },
+            center.addObserver(forName: AVCaptureSession.interruptionEndedNotification, object: session, queue: nil) { [weak self] _ in
+                guard let self else { return }
+                queue.async { self.restart() }
             },
             center.addObserver(forName: AVCaptureSession.runtimeErrorNotification, object: session, queue: nil) { [weak self] _ in
                 guard let self else { return }
-                stage.stop()
                 queue.async { self.restart() }
+            },
+            // Whoever had the sound has given it back.
+            center.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: nil) { [weak self] note in
+                guard let self, note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt == AVAudioSession.InterruptionType.ended.rawValue
+                else { return }
+                queue.async { self.hearAgain() }
             },
         ]
     }
 
     private func restart() {
-        if let session, !session.isRunning { session.startRunning() }
+        if let session, isWanted, !session.isRunning { session.startRunning() }
+    }
+
+    /// Another took the microphone, or the cameras. For the microphone the
+    /// whole session stands still: the sound is taken back, or let go.
+    private func interrupted(_ reason: AVCaptureSession.InterruptionReason?) {
+        guard isWanted, reason == .audioDeviceInUseByAnotherClient, !isDeaf else { return }
+        guard SoundSession.shared.again() else { return goDeaf() }
+        queue.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+            guard let self, let session, isWanted, !isDeaf else { return }
+            if !session.isInterrupted { restart() }
+            if session.isInterrupted || !session.isRunning { goDeaf() }
+        }
+    }
+
+    /// The microphone leaves the session, and the cameras run on.
+    private func goDeaf() {
+        guard let session else { return }
+        session.beginConfiguration()
+        for output in session.outputs where output is AVCaptureAudioDataOutput { session.removeOutput(output) }
+        for case let input as AVCaptureDeviceInput in session.inputs where input.device.hasMediaType(.audio) { session.removeInput(input) }
+        session.commitConfiguration()
+        isDeaf = true
+        restart()
+    }
+
+    private func hearAgain() {
+        guard isDeaf, isWanted, let session, SoundSession.shared.again() else { return }
+        session.beginConfiguration()
+        addMicrophone(to: session, byHand: session is AVCaptureMultiCamSession)
+        session.commitConfiguration()
+        isDeaf = false
+        restart()
     }
 
     deinit { watches.forEach(NotificationCenter.default.removeObserver) }
 
-    private static func device(_ side: StorySide) -> AVCaptureDevice? { PhoneCamera.device(side == .front ? .front : .back) }
+    private static func device(_ side: StorySide) -> AVCaptureDevice? { PhoneCamera.forStories(side == .front ? .front : .back).first }
+
+    /// The pairs of a back and a front camera that can run at once, the best first.
+    private static var pairs: [(back: AVCaptureDevice, front: AVCaptureDevice)] {
+        guard let front = PhoneCamera.forStories(.front).first else { return [] }
+        return PhoneCamera.forStories(.back).filter { PhoneCamera.runTogether($0, front) }.map { ($0, front) }
+    }
 
     /// Both cameras in one session, each connected by hand to an output of
-    /// its own; `nil` where the device cannot run them together.
-    private func makeBoth(hears: Bool) -> AVCaptureSession? {
-        guard PhoneCamera.runsBoth, let back = StoryCamera.device(.back), let front = StoryCamera.device(.front) else { return nil }
+    /// its own; `nil` where they ask more than the device affords.
+    private func makeBoth(_ back: AVCaptureDevice, _ front: AVCaptureDevice, hears: Bool) -> AVCaptureSession? {
         let session = AVCaptureMultiCamSession()
         session.beginConfiguration()
         var inputs: [AVCaptureDeviceInput] = []
@@ -135,8 +200,8 @@ final class StoryCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate,
         if hears { addMicrophone(to: session, byHand: true) }
         session.commitConfiguration()
         guard inputs.count == 2 else { return nil }
-        // Whole 1080 for both if the device affords it; else less of the
-        // front one, then of both (each half of a picture of both is 960 tall).
+        // Whole 1080 for both if the device affords it, as each square is;
+        // else less of the front one, then of both.
         for heights in [(1080, 1080), (1080, 720), (720, 720)] {
             session.beginConfiguration()
             let set = PhoneCamera.set(inputs[0], height: heights.0, together: true) && PhoneCamera.set(inputs[1], height: heights.1, together: true)

@@ -6,18 +6,19 @@ moment: a journal entry, a sensor reading. The hub keeps every device's
 records and adds to each the Fractonica reading of its time.
 
 The package has no SwiftUI and no Fractonica arithmetic in it. It builds for
-iOS 17 and macOS 14, in Swift 6 with complete concurrency checking.
+iOS 15 and macOS 14, in Swift 6 with complete concurrency checking.
 
 The API it speaks is the hub's client API, version 1: records in
 `devices/docs/spec/12-records.md`, pairing and the client port in
 `devices/docs/spec/13-clients.md`.
 
-## Two modules
+## The modules
 
 | Module | What it is |
 |---|---|
 | `FractonicaRecords` | The record itself, its canonical JSON and content hash, the last-writer rule, the store on this device (SQLite), the files that belong to records, and the journal entry kind. No network. |
-| `FractonicaClient` | The link to a hub: addresses and pairing codes, the HTTP calls, where the token is kept, the engine that keeps a store and a hub the same, and finding hubs on the local network. Also the hub's boards: who is there, their values as they change, and commands to them. |
+| `FractonicaClient` | The link to a hub: addresses and pairing codes, the HTTP calls, where the token is kept, the engine that keeps a store and a hub the same, and finding hubs on the local network. Also the hub's boards: who is there, their values as they change, and commands to them. An app that keeps no records pairs with `HubLink.pair` and keeps the link itself. |
+| `FractonicaEarlier` | A few things Swift has only from iOS 16 or 18 on, written once for iOS 15: `Tick` and `Task.pause(seconds:)`, which measure time without the wall clock, and `Locked`, a value behind a lock. |
 
 ## The smallest use
 
@@ -81,6 +82,25 @@ let answer = await link.send("set", to: "status", of: board.id, arguments: ["on"
   slower, up to five. A client the hub revoked or that may not see boards is
   told so (`refused`) and not tried again until `start()`.
 - Being a device oneself is another package: `../FractonicaDevice`.
+
+## A board's camera or microphone, live
+
+```swift
+let link = StreamLink(device: board.id, instrument: "cam", api: { await engine.api() }) { event in
+    if case .picture(let picture) = event { show(picture.jpeg) }        // called in order, on no thread of yours
+}
+await link.start()                                   // stop() ends the subscription, and the device rests
+let film = try await api.take("video", of: board.id, from: "cam")       // the hub films
+_ = try await api.finish(film.id)                    // ends it and keeps it
+let done = try await api.wait(for: film.id)          // done.entry is the id of its record
+```
+
+- **It comes back by itself** after a break, a sleep or a restart of the hub,
+  and says each time why nothing comes (`waiting`, `lost`). What asking again
+  does not change (no right, no such instrument) is `refused`, and is final.
+- **The hub decides what an app gets**: the scope `devices`, and only cameras
+  (`fr.camera`) and microphones (`fr.audio_in`).
+- `run(_:of:)` runs a capture the owner named on the hub (`captures(of:)`).
 
 ## What to know
 

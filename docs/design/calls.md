@@ -2,7 +2,8 @@
 
 Status: **built on 2026-12-22**; the ring's time, the sound at the node and the quiet notifications (§2.2, §2.3) the
 same day, after the owner's first look. Tried in the simulator with a movie in the cameras' place and on
-private hubs. **No real camera, microphone, ringing alarm or phone has been tried** (§6).
+private hubs. **Since then it runs on the owner's phone**: it rang and filmed there, but at the wrong time and too
+short; what was wrong, and what is so since 2026-12-23, is in §2.2.
 
 The owner's words: "lets now work on entries migration from fractonica/clock and also on the alarm feature: automatic
 story capture with random emoji, just like it is done in old app". The model is the old app
@@ -13,13 +14,13 @@ import itself is the hub's (`fr records import`, the `devices` repository).
 
 ## 1. What there is
 
-A node of a Helion no longer only announces itself: it **calls**. Three Flavons before the node it rings, for five. An
+A node of a Helion no longer only announces itself: it **calls**. A Flavon before the node it rings, for four. An
 emoji is drawn at random as it rings, stands as the caller's picture, and is then the entry's.
 
 | What the person does | What happens | The entry |
 |---|---|---|
-| Slides to answer | It films by itself, a Flavon and a half before the node and as much after it, so that the node comes in the very middle (§2.2). The round button begins it at once, the square one ends it before. BACK, BOTH, FRONT turn the cameras at any time; a press on the picture keeps a photo beside the film. Then the story is made and the entry written, with nothing more asked | `Answered`, the emoji, the story `reel`, the photos |
-| Mute | The same with the screen dark | `Muted`, the emoji, the story |
+| Slides to answer | It films from then on, until the square button is pressed, however long that is (§2.2). BACK, BOTH, FRONT turn the cameras at any time; a press on the picture keeps a photo beside the film. Then the story is made and the entry written, with nothing more asked | `Answered`, the emoji, the story `reel`, the photos |
+| Mute | The same with the screen dark; it ends by itself a Flavon after the node, for nobody looks at it | `Muted`, the emoji, the story |
 | Decline | A photo from each camera | `Declined`, the emoji, `front` and `back` |
 | Nothing | It rings out | `Missed`, 🔴, no files |
 
@@ -71,32 +72,43 @@ is lit.
 plays none of 30 s or more), so it goes round in the app. An app built without them rings with its own four in turn
 (`Tools/make-ringtones.swift`).
 
-### 2.2 The node in the middle, and its sound
+### 2.2 When it rings, how long it films, and the sound at the node
 
-The owner, 2026-12-22:
+The owner, 2026-12-22, and again the next day:
 
 > ring timing is wrong - it should call BEFORE the event is such a way that the story middle happens exactly during the
 > event. And you forgot the sound during rollover, like it was done in old app
 
-What was wrong: the old app's counts of Flavons were taken over as they stood (two before, eleven of ringing), and a
-Flavon was 7.8 seconds there. Since SPEC 3.0.0 it is 20. So a node rang for three minutes, most of it after the node,
-and the film began when it was picked up and ended when it was hung up, wherever the node fell.
+> the call still happens at wrong time. remove auto terminating of the story, let me film as much as I want (like in the
+> old app).
 
-Now, in Flavons from the node:
+In Flavons from the node, a Flavon being 20 seconds:
 
-| When | What |
-|---|---|
-| −3 | It rings |
-| −1½ | It films. Picked up before, the page shows the picture and says how far off the filming is (`FILMS in 49ν`); the round button begins it at once |
-| 0 | The node: the middle of the film |
-| +1½ | The film ends by itself: three Flavons, a story's length |
-| +2 | Nobody took it: it has rung out |
+| | Rings | Films | Ends by itself | Rung out |
+|---|---|---|---|---|
+| the old app (its Flavon was 7.8 s) | 15.5 s before | from the pick-up | never | 70 s after |
+| first | −2 | from the pick-up | after a Preon | +9 |
+| 2026-12-22 | −3, a minute | from −1½ | at +1½ | +2 |
+| **since 2026-12-23** | **−1** | **from the pick-up** | **never** | **+3** |
 
-The end is reckoned from the moment of the film's **first frame**: as long after the node as it began before it. So a
-call picked up late, or begun early by hand, still has its node in the middle; it lasts a Flavon at the least. One
-picked up after the node (the system may ring an alarm late on a locked phone) has no node in it: it films until it is
-hung up, a story's length at the most. An alarm's Answer is taken up to a Preon after the node. Hanging up early keeps
-what was filmed.
+**The middle.** A film picked up as it rings has some 15 seconds before the node. The ring round the square button is
+half full at the node and full once as much is filmed after it as before: hung up then, the story has the node in its
+very middle. Nothing ends there by itself; it is a mark, and the film runs on for as long as one likes.
+
+Three things do end a film: the button, leaving the app (the system gives no picture to an app that is not in front),
+and a disk that is nearly full (half a gigabyte is left to the phone). A muted call ends a Flavon after the node.
+An alarm's Answer is taken up to a Preon after the node; that film has no node in it.
+
+**What was wrong on the phone.** Its calls of 2026-12-22 were filmed for 15 seconds and written 12 seconds *before*
+their nodes, all three of them. The filming began when it was meant to (30 s before) and stopped at 15.4 s before: the
+moment at which **the old app rings**, whose Moments were still on beside the new app. Its alarm took the sound, the
+system stopped our cameras for it, and our film took that for its end. (Read from the entries' times; not seen on the
+phone.) Two things follow:
+
+- **Moments have to be switched off in the old app.** Else two apps ring for every node, 5 seconds apart now.
+- **An alarm no longer ends a film** (`StoryCamera`). The sound is taken back; if that is refused, the cameras run on
+  without the microphone, and the microphone returns when it is free. Where nothing is seen or heard meanwhile, the last
+  picture stands and there is silence, so that what follows stays at its own moment (`StoryRecorder`).
 
 RING ONCE rings a Flavon after it is pressed.
 
@@ -122,7 +134,7 @@ The words are the clock's: ascent is where a period begins, descent is its Node.
 (`35η David`), and under that the stamp.
 
 A longer period's point always falls on the same point of every shorter one, so **one notification is sent, named after
-the longest**. Where a longer period begins or has its Node the Helion's own node rings too, three Flavons before; the
+the longest**. Where a longer period begins or has its Node the Helion's own node rings too, a Flavon before; the
 notification comes at the moment.
 
 They wait only while the alarms are on, none in the quiet hours, and ALARMS has a switch of their own for them (TOLD,
@@ -140,20 +152,23 @@ iOS keeps 64 waiting notifications for an app: 32 nodes, 30 events and one test 
   twice; then the plain film is kept. An entry that cannot be kept asks: AGAIN or DROP IT.
 - **C3. One device writes what was missed**: the iPhone, up to 15 Helions back, and only for nodes that no entry
   captures. It lets the hub answer first, so a call taken on another device is not written as missed.
-- **C4. A call's film ends by itself** (§2.2). It was a Preon at the longest until the owner's word.
+- **C4. Only the person ends a call's film** (§2.2), but for a muted one. It ended by itself, first after a Preon, then
+  as long after the node as it began before it, until the owner's word of 2026-12-23.
 - **C5. Slide to answer**, so that a pocket does not. The old app's screen did the same.
 - **C6. Pure mode holds.** How far the node is stands in Flavons and Blinks (`in 1λ 20ν`, then `0λ 12ν ago`); no Earth
-  seconds, no counter of the filming; nothing blinks.
+  seconds; nothing blinks.
 - **C7. A trial call** (RING ONCE) goes the whole way, but its entry has no `capture`: it is no node's.
-- **C8. The picture fills the screen** (the owner, 2026-12-22): what is filmed stands over the whole display, with the
-  band over its top and the buttons over its foot. How it is filmed for that: `tabs-alarms-stories.md`, §8.5.
+- **C8. The picture is the story's** (the owner, 2026-12-22 and 23): a black strip with the mirrored Earth and the moment,
+  under it the two cameras' squares, as large as the display takes it, with the buttons over its foot:
+  `tabs-alarms-stories.md`, §8.6.
+- **C9. The back camera is the widest lens the phone has** (0.5×; the owner, 2026-12-23), for photos too.
 
 Left out of what the old app has: real incoming calls pushed from a server (its "Calls" mode), the "Missed call"
 notification and badge, the notice before an epic node, calls at the Peak and the Valley of longer periods (they are told of, §2.3), the torch,
-the lens.
+the choice of a lens.
 
-**While the old app is still installed with its Moments on, both ring and both write what was missed.** Switch
-Moments off there.
+**While the old app is still installed with its Moments on, both ring and both write what was missed**, and its alarm
+broke off our films (§2.2). Switch Moments off there.
 
 ## 4. Where it is
 
@@ -177,7 +192,7 @@ Checked with a **made-up** journal of the old one's shape and numbers on a priva
 | Voices (`audio/mp4`) | **Were only a frame that said VOICE. Now they play** (`entry.voice`), with their `transcript` under them |
 | Timelapses, one film per camera | Shown one under the other, each with its caption (`front`, `back`) |
 | Correcting an old entry | `capture`, `timelapse`, `transcript`, the emoji, the files, times, tags and zone stay as they were, on the hub too |
-| `journal.date`, `dispatch.*`, `worker.status` | Kept, not shown, not touched |
+| `dispatch.*`, `worker.status` | Kept, not shown, not touched. `journal.date` was among them until [the Feed came](feed.md) (2026-12-23): it is shown now |
 | Entries without a title | Shown by their text, or by what they hold |
 | What was captured there | Known: none of those nodes is written again as missed |
 
@@ -196,10 +211,11 @@ for the cameras): ringing, answered to the entry, declined, muted, JOURNAL with 
   notification service did not answer at all. So Answer and the stop on a locked phone were only tried in tests, with
   the presses made up.
 - **How punctual the system's alarm is on a locked phone.** Developers report alarms that come 20 seconds to some
-  minutes late there (developer.apple.com/forums, threads 825427 and 846063). One that comes more than a Flavon and a
-  half late cannot have its node in the middle. With the app in front the app rings itself, to the moment.
-- Any real camera, microphone, sound or vibration; both cameras at once; a call at night or in a Focus; a real
-  telephone call in the middle.
+  minutes late there (developer.apple.com/forums, threads 825427 and 846063). One that comes more than a Flavon late
+  cannot have its node in the film. On the owner's phone one came in time (declined 54 s before its node, as it should
+  then have been). With the app in front the app rings itself, to the moment.
+- On a phone, since 2026-12-23: another app's alarm in the middle of a film, the wide lens, a film of many minutes (the
+  phone's warmth, how long the writing takes), a real telephone call in the middle.
 - The real import, and 9 GB of real files.
 
 ## 7. The owner's choice

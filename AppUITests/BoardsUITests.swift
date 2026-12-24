@@ -26,7 +26,7 @@ final class BoardsUITests: XCTestCase {
     func testBoardsAreReadSetAndCommanded() {
         let state = element("boards.state")
         XCTAssertTrue(state.waitForExistence(timeout: 15))
-        XCTAssertEqual(spoken(state), "4 here")
+        XCTAssertEqual(spoken(state), "6 here")
         XCTAssertTrue(element("sigil.boards").isSelected)
         XCTAssertEqual(spoken(element("board.pocket")), "Here, This device")
         XCTAssertEqual(spoken(element("board.attic-pad")), "Away 15η")

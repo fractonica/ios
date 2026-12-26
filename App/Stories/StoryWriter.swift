@@ -166,7 +166,8 @@ enum StoryWriter {
                     soundDone = true
                 }
             }
-            if !moved { try await Task.sleep(for: .milliseconds(2)) }
+            // Cancelled, it does not throw: what was begun is cleared away below.
+            if !moved { try? await Task.sleep(for: .milliseconds(2)) }
             // A writer or a reader that has failed takes and gives no more.
             if Task.isCancelled || writer.status != .writing || reader.status == .failed { break }
         }

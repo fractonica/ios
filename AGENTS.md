@@ -187,6 +187,11 @@ you where everything is and what you must not break. Read it before the code.
   front and back cameras' squares under it. The back camera is the 0.5× lens.
   What the lines above say of three Flavons, of the node in the very middle
   and of the screen's own shape is how it was until then.
+- **2026-12-26: a story lasts a Preon at the longest**, a call's film too
+  (`docs/design/tabs-alarms-stories.md`, §8.7), and while it is written
+  HOLD TO DISCARD (`HoldButton`, held for a second) lets go of it. The
+  system's frame reader was seen to hang once: nothing may wait for
+  `StoryWriter` to end after a cancellation.
 - **2026-12-23: a board's camera and microphone, live** (WATCH-1,
   `docs/design/watch-w1.md`; `App/Watch/`). An instrument's page shows the
   picture or lets the sound be heard, and takes a photo, a film or a

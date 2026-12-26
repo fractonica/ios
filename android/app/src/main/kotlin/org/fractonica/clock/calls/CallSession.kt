@@ -7,7 +7,9 @@ import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import org.fractonica.clock.alarms.HelionNode
@@ -44,8 +46,7 @@ interface CallCameras {
     fun turn(to: StoryCameras)
 
     /**
-     * Films until [stopFilming]; where there is a `lasts`, for as many seconds as it says at the longest, told the moment of the
-     * first frame. Both are called on a thread of the cameras'.
+     * Films until [stopFilming], for as many seconds as `lasts` says at the longest, told the moment of the first frame. Both are called on a thread of the cameras'.
      */
     suspend fun film(lasts: ((Instant) -> Double)?, began: (Instant) -> Unit): StoryStage.Film?
 
@@ -101,7 +102,8 @@ class CallHands(
  * One call: a node that rings, and what comes of it, as the first Fractonica app did it (docs/design/calls.md).
  *
  * - **Answered**: nothing more is asked. The cameras run from the first ring, and film from the pick-up until it is hung up,
- *   however long that is (the owner, 2026-12-23). Then the story is made and the entry written.
+ *   for a Preon at the longest (the owner, 2026-12-26). Then the story is made and the entry written; until it is, the call can
+ *   be let go ([discard]).
  * - **Muted**: the same with the screen dark; nobody looks at it, so its film ends by itself a Flavon after the node.
  * - **Declined**: a photo from each camera.
  * - **Rung out**: an entry that says it was missed.
@@ -174,6 +176,9 @@ class CallSession(
     private var footage: File? = null
     private var entry: CallEntry? = null
 
+    /** The entry is being written: it is too late to let the call go. */
+    private var isKeeping = false
+
     /** What it does next, when what it does now is done. */
     private fun next(body: suspend () -> Unit) {
         val before = work
@@ -244,7 +249,7 @@ class CallSession(
                 // The first frame's moment is the device's; the call's own clock may be pinned.
                 val shift = hands.now().microseconds(since = Instant.now)
                 film = cameras.film(
-                    lasts = if (muted) { start -> mutedLength(start.advanced(shift)) } else null,
+                    lasts = { start -> start.advanced(shift).let { if (muted) mutedLength(it) else StoryFilming.longest(clock, from = it) } },
                     began = { start -> scope.launch { filmingBegan(start.advanced(shift)) } },
                 )
             }
@@ -356,7 +361,14 @@ class CallSession(
             photos = emptyList()
         }
         this.entry = entry
-        if (!hands.keep(entry)) {
+        currentCoroutineContext().ensureActive()
+        isKeeping = true
+        val isKept = try {
+            hands.keep(entry)
+        } finally {
+            isKeeping = false
+        }
+        if (!isKept) {
             phase = Phase.Failed
             return
         }
@@ -364,6 +376,24 @@ class CallSession(
         forget()
         phase = Phase.Ended(entry.outcome)
         onOver(entry.outcome)
+    }
+
+    /**
+     * Lets go of the call while its story is written: the film, the photos and the entry to be. It does not wait for the writing
+     * to end.
+     */
+    fun discard() {
+        val outcome = entry?.outcome
+        if (phase != Phase.Writing || isKeeping || outcome == null) return
+        work?.cancel()
+        forget()
+        film = null
+        entry = null
+        photos = emptyList()
+        phase = Phase.Ended(outcome)
+        // It may have been on its way to the disk just then.
+        next { hands.unshelve(node) }
+        onOver(null)
     }
 
     /** Keeps it after all, from its failed page. */

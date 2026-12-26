@@ -84,6 +84,7 @@ import org.fractonica.clock.stories.StoryCameras
 import org.fractonica.clock.stories.StorySide
 import org.fractonica.instruments.Awake
 import org.fractonica.look.EngravedButton
+import org.fractonica.look.HoldButton
 import org.fractonica.look.Line
 import org.fractonica.look.LocalReduceMotion
 import org.fractonica.look.LocalTheme
@@ -268,6 +269,7 @@ private fun Words(call: CallSession, scribe: Scribe, modifier: Modifier) {
                 drawRect(palette.etch2)
                 drawRect(palette.lumen, size = Size(size.width * call.written.toFloat(), size.height))
             }
+            HoldButton("Hold to discard", scribe, identifier = "call.discard", action = call::discard)
         }
     }
 }
@@ -316,7 +318,11 @@ private fun Dark(call: CallSession, scribe: Scribe) {
         Modifier.fillMaxSize().clearOfEdges().padding(bottom = 40.dp), Arrangement.spacedBy(16.dp, Alignment.Bottom), Alignment.CenterHorizontally,
     ) {
         Line(scribe.engraved("Muted", 8f, palette.etch3))
-        HangUp(palette.etch2, palette.etch1, films, Modifier.alpha(if (films) 1f else 0f), action = call::hangUp)
+        if (films) {
+            HangUp(palette.etch2, palette.etch1, films, Modifier, action = call::hangUp)
+        } else {
+            HoldButton("Hold to discard", scribe, Modifier.height(68.dp), identifier = "call.discard", action = call::discard)
+        }
     }
 }
 

@@ -535,3 +535,21 @@ which is more than an hour.
 
 **The lens.** At the back the widest one the phone has (0.5×, `builtInUltraWideCamera`), if it can run beside the front
 one; else the usual one. The hub's camera (`docs/design/phone-p1-stage-a.md`) stays at 1×.
+
+### 8.7 At most a Preon, and a way out of the writing (2026-12-26)
+
+> I left story recording for too long, now it is stuck on processing. [...] when story is being written - let me be able to
+> cancel it after long hold. After canceling it - just delete the draft. Limit story max length to 1 Preon
+
+**A Preon at the longest (changes §8.6).** A story, and a call's film, ends by itself a Preon after its first frame, by the
+core (`StoryFilming.longest`, some eight minutes), and is then written as if the button had been pressed.
+
+**HOLD TO DISCARD.** Under the line that fills while a story is written stands a button that is held for a second
+(`HoldButton`); a touch does nothing. It lets go of the film, the photos and the entry to be, and for a call also of what lay
+on the shelf for the next launch. CLOSE, which did the same at a touch, is gone while a story is written. The screen does not
+wait for the writer to end.
+
+**The hang.** Seen once on a Mac in the tests, under a heavy load: `AVAssetReaderOutput.copyNextSampleBuffer` never came back
+in `StoryWriter`. A cancelled task cannot wake it, and the thread is lost until the app ends. That it is what happened on the
+phone is likely and not proven; its cause is not found. A call whose writing hangs is tried again at each launch, until it is
+written or let go.

@@ -22,6 +22,7 @@ extension AppModel {
             },
             keepFilm: { [weak self] film in await self?.journal.addFilm(film.url, name: "reel") },
             keepPhotos: { [weak self] photos in await self?.journal.keep(photos) ?? [] },
+            drop: { [weak self] in self?.journal.forgetFiles($0) },
             keep: { [weak self] entry in
                 guard let self else { return false }
                 return await journal.keep(entry, at: callNow, zone: timeZone)

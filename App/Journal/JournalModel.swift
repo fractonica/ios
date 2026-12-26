@@ -468,11 +468,15 @@ final class JournalModel {
     /// and its still. Only for a draft that was never saved: a file an
     /// entry names stays, whatever becomes of the entry.
     func forgetStory(in blobs: [BlobRef]) {
-        let story = blobs.filter { $0.role == "video" || $0.role == "poster" }
-        guard !story.isEmpty else { return }
+        forgetFiles(blobs.filter { $0.role == "video" || $0.role == "poster" })
+    }
+
+    /// Drops files that no entry names.
+    func forgetFiles(_ blobs: [BlobRef]) {
+        guard !blobs.isEmpty else { return }
         let files = files
         Task.detached(priority: .utility) {
-            for blob in story { files.removeOwn(blob) }
+            for blob in blobs { files.removeOwn(blob) }
         }
     }
 

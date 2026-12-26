@@ -199,7 +199,7 @@ final class CallTests: XCTestCase {
         XCTAssertEqual(world.entries[0].blobs.map(\.name), ["reel", nil, "back", "front"])
     }
 
-    /// It films from the pick-up on, and until it is hung up (the owner, 2026-12-23).
+    /// It films from the pick-up on, and until it is hung up, for a Preon at the longest (the owner, 2026-12-26).
     func testAnAnsweredCallFilmsAtOnceAndEndsOnlyWhenItIsHungUp() async throws {
         let node = nodes(1)[0]
         let world = MadeWorld(now: node.rings)
@@ -207,14 +207,16 @@ final class CallTests: XCTestCase {
         XCTAssertNil(call.balance(at: node.instant), "nothing is filmed yet")
         call.open(.answered)
         try await eventually { call.isFilming }
-        XCTAssertNil(world.cameras.lasts, "nothing says how long it may run")
+        let longest = try XCTUnwrap(world.cameras.lasts)(.now)
+        XCTAssertEqual(longest, StoryFilming.longest(clock, from: node.rings), accuracy: 2)
+        XCTAssertGreaterThan(longest, 24 * StoryFilming.flavon(clock, from: node.rings))
         // The ring round the button: half full at the node, full once the node is in the middle.
         let began = try XCTUnwrap(call.began)
         XCTAssertEqual(Double(began.microseconds(since: node.rings)) / 1_000_000, 0, accuracy: 2)
         XCTAssertEqual(try XCTUnwrap(call.balance(at: began)), 0)
         XCTAssertEqual(try XCTUnwrap(call.balance(at: node.instant)), 0.5, accuracy: 1e-6)
         XCTAssertEqual(try XCTUnwrap(call.balance(at: moved(node.instant, 21))), 1)
-        // Long after that it still films.
+        // While its cameras film, so does it.
         world.now = moved(node.instant, 3_600)
         try await Task.sleep(for: .milliseconds(50))
         XCTAssertEqual(call.phase, .filming)
@@ -243,7 +245,7 @@ final class CallTests: XCTestCase {
         let call = try XCTUnwrap(calls.session)
         XCTAssertEqual(call.phase, .filming)
         try await eventually { call.isFilming }
-        XCTAssertNil((call.cameras as? MadeCameras)?.lasts)
+        XCTAssertNotNil((call.cameras as? MadeCameras)?.lasts)
         call.hangUp()
         try await eventually { world.entries.map(\.outcome) == [.answered] && calls.session == nil }
         // Later than a Preon after the node it does not.
@@ -360,6 +362,35 @@ final class CallTests: XCTestCase {
         try await eventually { world.entries.count == 1 }
         XCTAssertEqual(world.tries, 2, "it is tried once more first")
         XCTAssertEqual(world.entries[0].blobs.map(\.type), ["video/quicktime"])
+    }
+
+    /// Held while its story is written, a call is let go at once, though the
+    /// writing hangs: no entry, no film, nothing for the next launch.
+    func testACallIsLetGoWhileItsStoryIsWritten() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("fx-shelf-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let world = MadeWorld(now: nodes(1)[0].rings)
+        (world.shelf, world.isStuck) = (CallShelf(folder: folder), true)
+        let call = world.session(nodes(1)[0])
+        call.open(.answered)
+        try await eventually { call.isFilming }
+        await call.takePhoto(.back)
+        call.discard()
+        XCTAssertEqual(call.phase, .filming, "only a story that is written is let go")
+        call.hangUp()
+        try await eventually { world.tries == 1 }
+        XCTAssertEqual(world.shelf.waiting(clock).count, 1)
+        call.discard()
+        XCTAssertEqual(world.over, [nil])
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: folder.path), [])
+        call.discard()
+        XCTAssertEqual(world.over.count, 1)
+        // The writing comes to its end after all: what it made is dropped.
+        world.isStuck = false
+        try await eventually { world.dropped == ["1", "2"] }
+        XCTAssertEqual(world.tries, 1)
+        XCTAssertTrue(world.entries.isEmpty)
+        XCTAssertEqual(world.over.count, 1)
     }
 
     func testAnEntryThatCouldNotBeKeptIsTriedAgainOrDropped() async throws {
@@ -809,6 +840,8 @@ private final class MadeWorld {
     var shelf = CallShelf(folder: nil)
     private(set) var tries = 0
     private(set) var entries: [CallEntry] = []
+    /// The files of calls that were let go.
+    private(set) var dropped: [String] = []
     private(set) var taken: [CallOutcome] = []
     private(set) var over: [CallOutcome?] = []
     private(set) var shown = 0
@@ -837,6 +870,7 @@ private final class MadeWorld {
             keepPhotos: { photos in
                 photos.map { BlobRef(hash: UUID().uuidString, type: "image/heic", size: 1, role: "photo", name: $0.side == .front ? "front" : "back") }
             },
+            drop: { self.dropped += $0.map(\.hash) },
             keep: { entry in
                 if self.keeps { self.entries.append(entry) }
                 return self.keeps

@@ -92,3 +92,41 @@ struct EngravedButton: View {
         .accessibilityIdentifier(identifier ?? title)
     }
 }
+
+/// A button that acts only when it is held for a second, for what cannot be
+/// taken back: it fills while it is pressed, and empties when it is let go.
+struct HoldButton: View {
+    let title: String
+    let scribe: Scribe
+    var identifier: String?
+    let action: () -> Void
+    @State private var isHeld = false
+
+    /// Seconds.
+    static let hold = 1.0
+
+    var body: some View {
+        let palette = scribe.palette
+        scribe.engraved(title, 7.5, palette.bone)
+            .padding(.horizontal, scribe.length(16))
+            .frame(minHeight: max(scribe.length(34), 34))
+            .background {
+                ZStack {
+                    palette.void.opacity(0.5)
+                    palette.now.opacity(0.7).scaleEffect(x: isHeld ? 1 : 0, anchor: .leading)
+                }
+                .clipShape(Capsule())
+            }
+            .overlay(Capsule().stroke(palette.etch3, lineWidth: 1))
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+            .onLongPressGesture(minimumDuration: HoldButton.hold, maximumDistance: 60, perform: action) { pressing in
+                withAnimation(pressing ? .linear(duration: HoldButton.hold) : .easeOut(duration: 0.2)) { isHeld = pressing }
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(title.capitalized)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { action() }
+            .accessibilityIdentifier(identifier ?? title)
+    }
+}

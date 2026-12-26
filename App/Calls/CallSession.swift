@@ -15,8 +15,8 @@ protocol CallCameras: AnyObject {
     /// What this device can show, once it runs.
     var offers: [StoryCameras] { get }
     func turn(to cameras: StoryCameras)
-    /// Films until ``stopFilming()``; where there is a `lasts`, for as many
-    /// seconds as it says at the longest, told the moment of the first frame.
+    /// Films until ``stopFilming()``, for as many seconds as `lasts` says at
+    /// the longest, told the moment of the first frame.
     func film(lasts: (@Sendable (Instant) -> Double)?, began: @escaping @Sendable (Instant) -> Void) async -> StoryStage.Film?
     func stopFilming()
     /// What a camera sees now.
@@ -61,6 +61,8 @@ struct CallHands {
     /// The same film kept as it is, when no story could be made of it.
     var keepFilm: @MainActor (StoryStage.Film) async -> [BlobRef]?
     var keepPhotos: @MainActor ([CallPhoto]) async -> [BlobRef]
+    /// Drops the files of a story whose call was let go.
+    var drop: @MainActor ([BlobRef]) -> Void = { _ in }
     /// Writes the entry; whether it was kept.
     var keep: @MainActor (CallEntry) async -> Bool
     /// Keeps the call on disk until its entry is written; answers where its film is then.
@@ -74,9 +76,9 @@ struct CallHands {
 /// Fractonica app did it (docs/design/calls.md).
 ///
 /// - **Answered**: nothing more is asked. The cameras run from the first
-///   ring, and film from the pick-up until it is hung up, however long that
-///   is (the owner, 2026-12-23). Then the story is made and the entry
-///   written.
+///   ring, and film from the pick-up until it is hung up, for a Preon at the
+///   longest (the owner, 2026-12-26). Then the story is made and the entry
+///   written; until it is, the call can be let go (``discard()``).
 /// - **Muted**: the same with the screen dark; nobody looks at it, so its
 ///   film ends by itself a Flavon after the node, as the first app's did.
 /// - **Declined**: a photo from each camera.
@@ -134,6 +136,8 @@ final class CallSession: Identifiable {
     /// The film a story was made of, until the entry is kept.
     @ObservationIgnored private var footage: URL?
     @ObservationIgnored private var entry: CallEntry?
+    /// The entry is being written: it is too late to let the call go.
+    @ObservationIgnored private var isKeeping = false
 
     init(node: HelionNode, emoji: String, cameras: any CallCameras, clock: Catalogue, hands: CallHands, settle: Double = 1) {
         (self.node, self.emoji, self.cameras, self.clock, self.hands, self.settle) = (node, emoji, cameras, clock, hands, settle)
@@ -200,11 +204,11 @@ final class CallSession: Identifiable {
             await pause.value
             if !isHungUp {
                 // The first frame's moment is the device's; the call's own clock may be pinned.
-                let shift = hands.now().microseconds - Instant.now.microseconds, length = mutedLength
+                let shift = hands.now().microseconds - Instant.now.microseconds, length = muted ? mutedLength : longestLength
                 let onClock: @Sendable (Instant) -> Instant = { Instant(microseconds: $0.microseconds + shift) }
                 let ends: @Sendable (Instant) -> Double = { length(onClock($0)) }
                 film = await cameras.film(
-                    lasts: muted ? ends : nil,
+                    lasts: ends,
                     began: { [weak self] start in Task { @MainActor in self?.filmingBegan(at: onClock(start)) } })
             }
         } else {
@@ -231,6 +235,11 @@ final class CallSession: Identifiable {
             let from = max(start, node.instant)
             return Double(from.microseconds - start.microseconds) / 1_000_000 + StoryFilming.flavon(clock, from: from)
         }
+    }
+
+    /// How many seconds any other call's film may last that begins at a moment.
+    private var longestLength: @Sendable (Instant) -> Double {
+        { [clock] start in StoryFilming.longest(clock, from: start) }
     }
 
     /// How far the film is towards having its node in the very middle: 1
@@ -326,27 +335,42 @@ final class CallSession: Identifiable {
             await hands.untilActive()
             let tell: @Sendable (Double) -> Void = { [weak self] part in Task { @MainActor in self?.written = part } }
             var made = await hands.write(film, entry.node, tell)
-            if made == nil {
+            if made == nil, !Task.isCancelled {
                 // The app may have left the front in the middle of it: once more, whole.
                 await hands.untilActive()
                 written = 0
                 made = await hands.write(film, entry.node, tell)
             }
-            if made == nil { made = await hands.keepFilm(film) }
+            if made == nil, !Task.isCancelled { made = await hands.keepFilm(film) }
+            guard !Task.isCancelled else { return hands.drop(made ?? []) }
             guard let made else { return phase = .failed }
             entry.blobs = made
             (self.film, footage) = (nil, film.url)
         }
         if !photos.isEmpty {
             entry.blobs += await hands.keepPhotos(photos)
+            guard !Task.isCancelled else { return hands.drop(entry.blobs) }
             photos = []
         }
         self.entry = entry
+        isKeeping = true
+        defer { isKeeping = false }
         guard await hands.keep(entry) else { return phase = .failed }
         self.entry = nil
         forget()
         phase = .ended(entry.outcome)
         onOver?(entry.outcome)
+    }
+
+    /// Lets go of the call while its story is written: the film, the photos
+    /// and the entry to be. It does not wait for the writing to end.
+    func discard() {
+        guard phase == .writing, !isKeeping, let outcome = entry?.outcome else { return }
+        work?.cancel()
+        forget()
+        (film, entry, photos) = (nil, nil, [])
+        phase = .ended(outcome)
+        onOver?(nil)
     }
 
     /// Keeps it after all, from its failed page.

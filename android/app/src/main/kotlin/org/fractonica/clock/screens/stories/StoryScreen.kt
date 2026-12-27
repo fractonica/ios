@@ -69,16 +69,19 @@ import org.fractonica.instruments.Permissions
 import org.fractonica.kit.Instant
 import org.fractonica.link.records.BlobRef
 import org.fractonica.look.EngravedButton
+import org.fractonica.look.HoldButton
 import org.fractonica.look.Line
 import org.fractonica.look.LocalTheme
 import org.fractonica.look.Scribe
 import org.fractonica.look.pressed
 import org.fractonica.look.spoken
+import java.io.File
 
 /**
  * The story camera: the picture as it will be in the file, a black strip with the mirrored Earth, the Helion's name and the
  * moment, and under it the two cameras' squares; over its foot one button that films and stops
- * (docs/design/tabs-alarms-stories.md, D22 to D28, §8.6). A story runs until that button is pressed again.
+ * (docs/design/tabs-alarms-stories.md, D22 to D28, §8.6, §8.7). A story runs until that button is pressed
+ * again, and for a Preon at the longest. While it is written, a button that is held lets go of it.
  *
  * Three words choose what is seen: the back camera, both at once (the front one's picture above the back one's), or the front
  * one. They work while the story runs too, and so does a double press on the picture, which turns the camera (the owner,
@@ -139,6 +142,10 @@ private class StoryFilm(
     private var camera: StoryCamera? = null
     private var standIn: StoryStandIn? = null
     private var opening: Job? = null
+    private var filming: Job? = null
+
+    /** The clean footage, while a story is made of it. */
+    private var footage: File? = null
     var phase by mutableStateOf(StoryPhase.Asking)
         private set
 
@@ -237,22 +244,31 @@ private class StoryFilm(
 
     fun press() {
         when (phase) {
-            StoryPhase.Ready -> scope.launch { film() }
+            StoryPhase.Ready -> filming = scope.launch { film() }
             StoryPhase.Filming -> stage.stop()
             else -> Unit
         }
     }
 
+    /** Lets go of the story that is being written: nothing of it is kept. The screen does not wait for the writing to end. */
+    fun discard() {
+        if (phase != StoryPhase.Writing) return
+        filming?.cancel()
+        footage?.delete()
+        close()
+    }
+
     private suspend fun film() {
         phase = StoryPhase.Filming
         flavon = StoryFilming.flavon(model.clock, from = now())
-        val film = stage.film { start -> scope.launch { began = start } }
+        val film = stage.film(lasts = { StoryFilming.longest(model.clock, from = pinned ?: it) }) { start -> scope.launch { began = start } }
         if (film == null) {
             phase = StoryPhase.Failed
             return
         }
         try {
             // The cameras rest while the story is written.
+            footage = film.url
             phase = StoryPhase.Writing
             rest()
             val start = pinned ?: film.start
@@ -298,6 +314,7 @@ private fun Words(film: StoryFilm, scribe: Scribe, modifier: Modifier) {
                 drawRect(palette.etch2)
                 drawRect(palette.lumen, size = Size(size.width * film.written, size.height))
             }
+            HoldButton("Hold to discard", scribe, identifier = "story.discard", action = film::discard)
         }
         if (film.phase == StoryPhase.Refused) {
             EngravedButton("Open Settings", scribe, lit = true, identifier = "story.settings") {
@@ -328,7 +345,10 @@ private fun BoxScope.Foot(film: StoryFilm, scribe: Scribe, close: () -> Unit) {
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f), Alignment.Center) {
-                EngravedButton("Close", scribe, overPicture = true, identifier = "story.close", action = close)
+                // A story being written is let go by holding, not by a touch.
+                if (film.phase != StoryPhase.Writing) {
+                    EngravedButton("Close", scribe, overPicture = true, identifier = "story.close", action = close)
+                }
             }
             RecordButton(film, Modifier.alpha(shown))
             // The button stands in the middle.
@@ -373,7 +393,7 @@ private fun Note(film: StoryFilm, scribe: Scribe) {
     val note = when (film.phase) {
         StoryPhase.Filming -> "Filming"
         StoryPhase.Writing -> "Writing"
-        else -> "Films until you stop it"
+        else -> "Films for a Preon at most"
     }
     val began = film.began.takeIf { film.phase == StoryPhase.Filming }
     val ran by produceState("", began) {

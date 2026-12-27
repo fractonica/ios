@@ -12,7 +12,8 @@ import FractonicaKit
 ///     --focus <level>        0...13 (level, not depth: the Helion is 6)
 ///     --rung <level>         0...62: the rung the lens inspects and the ladder is turned to
 ///     --figure flower|earth  what NUCLIDE's figure shows: the flower, or the Earth's path in the Moon's frame
-///     --theme astrolabe|basalt
+///     --visual astrolabe|classic|terminal  how the app is built on screen (default for a pinned launch: astrolabe)
+///     --theme astrolabe|basalt  the token table, whatever the visual
 ///     --layout phone|desktop forces the arrangement (otherwise chosen from the view's size)
 ///     --zone <identifier>    Earth-mode time zone, e.g. UTC or Europe/Paris (default: the device's)
 ///     --snapshot <directory> renders every screen to PNG files there and exits (App/Snapshot)
@@ -56,6 +57,7 @@ struct LaunchArguments: Equatable, Sendable {
     var rung: Level?
     /// NUCLIDE's figure.
     var figure: NuclideFigure?
+    var visual: Visual?
     var themeName: String?
     var layout: LayoutClass?
     var timeZone: TimeZone?
@@ -120,6 +122,8 @@ struct LaunchArguments: Equatable, Sendable {
                 rung = Int(value).flatMap(Level.init)
             case "--figure":
                 figure = NuclideFigure(rawValue: value.lowercased())
+            case "--visual":
+                visual = Visual(rawValue: value.lowercased())
             case "--theme":
                 themeName = value.lowercased()
             case "--layout":

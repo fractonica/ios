@@ -121,6 +121,8 @@ final class StoryTests: XCTestCase {
 
     /// Nothing says how long a story may run; how long it runs is said by the core.
     func testHowLongAStoryRunsIsTheCores() throws {
+        let preon = try clock.instant(byStepping: .preon, by: 1, from: a)
+        XCTAssertEqual(StoryFilming.longest(clock, from: a), Double(preon.microseconds(since: a)) / 1_000_000, accuracy: 1e-6, "the longest there is")
         let end = try clock.instant(byStepping: .flavon, by: 1, from: a)
         XCTAssertEqual(StoryFilming.flavon(clock, from: a), Double(end.microseconds(since: a)) / 1_000_000, accuracy: 0.000_001)
         for seconds in [0.9, 45, 3_600] {
@@ -480,6 +482,32 @@ final class StoryTests: XCTestCase {
             XCTAssertGreaterThan(frame.brightest(in: CGRect(x: 170, y: 15, width: 200, height: 90)), 150, "\(seconds)")
             XCTAssertEqual(frame.light(x: 270, y: 700), Movie.light, accuracy: 14, "\(seconds)")
         }
+    }
+
+    /// Let go in the middle, the writing stops and leaves no file.
+    func testAWritingThatIsCancelledLeavesNothing() async throws {
+        let stage = StoryStage(width: 270, height: 480)
+        let back = try Frame.of(width: 270, height: 480, red: 200, green: 20, blue: 20)
+        async let filmed = stage.film { _ in }
+        try await Task.sleep(for: .milliseconds(50))
+        for number in 0 ..< 60 {
+            let pair = Pair(back: back, front: back, sound: nil)
+            stage.queue.sync { stage.frame(pair.back, from: .back, at: CMTime(value: CMTimeValue(number), timescale: 30)) }
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        stage.stop()
+        let made = await filmed
+        let film = try XCTUnwrap(made), url = folder.appendingPathComponent("let-go.mp4"), clock = clock, a = a
+        defer { try? FileManager.default.removeItem(at: film.url) }
+        let work = Task {
+            // Cancelled as its first frame is written.
+            try await StoryWriter.write(
+                plain: film.url, to: url, start: a, clock: clock, band: { _, _, _ in nil },
+                progress: { _ in withUnsafeCurrentTask { $0?.cancel() } })
+        }
+        let result = await work.result
+        XCTAssertThrowsError(try result.get())
+        XCTAssertFalse(FileManager.default.fileExists(atPath: url.path))
     }
 
     func testAMovieWithoutSoundOrWithoutPicture() async throws {

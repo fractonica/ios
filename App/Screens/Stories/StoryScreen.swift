@@ -8,8 +8,9 @@ import FractonicaRecords
 /// The story camera: the picture as it will be in the file, a black strip
 /// with the mirrored Earth, the Helion's name and the moment, and under it
 /// the two cameras' squares; over its foot one button that films and stops
-/// (docs/design/tabs-alarms-stories.md, D22 to D28, §8.6). A story runs
-/// until that button is pressed again.
+/// (docs/design/tabs-alarms-stories.md, D22 to D28, §8.6, §8.7). A story
+/// runs until that button is pressed again, and for a Preon at the longest.
+/// While it is written, a button that is held lets go of it.
 ///
 /// Three words choose what is seen: the back camera, both at once (the
 /// front one's picture above the back one's), or the front one. They work
@@ -40,6 +41,8 @@ struct StoryScreen: View {
     @State private var flavon = 20.0
     @State private var written = 0.0
     @State private var work: Task<Void, Never>?
+    /// The clean footage, while a story is made of it.
+    @State private var footage: URL?
 
     enum Phase: Equatable {
         case asking, ready, filming, writing, refused, none, failed
@@ -113,6 +116,7 @@ struct StoryScreen: View {
                 }
                 .frame(width: 160, height: 2)
                 .accessibilityHidden(true)
+                HoldButton(title: "Hold to discard", scribe: scribe, identifier: "story.discard") { discard() }
             }
             if phase == .refused {
                 EngravedButton(title: "Open Settings", scribe: scribe, lit: true, identifier: "story.settings") {
@@ -155,6 +159,9 @@ struct StoryScreen: View {
             }
             HStack(spacing: 0) {
                 EngravedButton(title: "Close", scribe: scribe, overPicture: true, identifier: "story.close") { dismiss() }
+                    // A story being written is let go by holding, not by a touch.
+                    .disabled(phase == .writing)
+                    .opacity(phase == .writing ? 0 : 1)
                     .frame(maxWidth: .infinity)
                 record(palette)
                 // The button stands in the middle.
@@ -211,7 +218,7 @@ struct StoryScreen: View {
         switch phase {
         case .filming: return "Filming"
         case .writing: return "Writing"
-        default: return "Films until you stop it"
+        default: return "Films for a Preon at most"
         }
     }
 
@@ -296,6 +303,15 @@ struct StoryScreen: View {
         }
     }
 
+    /// Lets go of the story that is being written: nothing of it is kept.
+    /// The screen does not wait for the writing to end.
+    private func discard() {
+        guard phase == .writing else { return }
+        work?.cancel()
+        if let footage { try? FileManager.default.removeItem(at: footage) }
+        dismiss()
+    }
+
     private func film() {
         phase = .filming
         let stage = stage, clock = model.clock, theme = theme
@@ -303,12 +319,14 @@ struct StoryScreen: View {
         let pinned = model.isTimeFrozen ? model.now : nil
         work = Task {
             flavon = StoryFilming.flavon(clock, from: pinned ?? .now)
-            let film = await stage.film { start in Task { @MainActor in began = start } }
+            let film = await stage.film(lasts: { StoryFilming.longest(clock, from: pinned ?? $0) }) { start in
+                Task { @MainActor in began = start }
+            }
             guard let film else { return phase = .failed }
             defer { try? FileManager.default.removeItem(at: film.url) }
             guard !Task.isCancelled else { return }
             // The cameras rest while the story is written.
-            phase = .writing
+            (phase, footage) = (.writing, film.url)
             await rest()
             let start = pinned ?? film.start
             var blobs: [BlobRef]?
@@ -321,8 +339,9 @@ struct StoryScreen: View {
                     Task { @MainActor in written = part }
                 }
             }
-            guard !Task.isCancelled else { return }
-            if blobs == nil { blobs = await model.journal.addFilm(film.url, name: "reel") }
+            if blobs == nil, !Task.isCancelled { blobs = await model.journal.addFilm(film.url, name: "reel") }
+            // Let go just as it was done: its files go too.
+            guard !Task.isCancelled else { return model.journal.forgetStory(in: blobs ?? []) }
             guard let blobs else { return phase = .failed }
             made(blobs, start)
             dismiss()

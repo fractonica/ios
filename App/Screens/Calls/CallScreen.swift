@@ -172,6 +172,7 @@ struct CallScreen: View {
                 }
                 .frame(width: 160, height: 2)
                 .accessibilityHidden(true)
+                HoldButton(title: "Hold to discard", scribe: scribe, identifier: "call.discard") { call.discard() }
             }
         }
         .padding(28)
@@ -234,9 +235,12 @@ struct CallScreen: View {
         return VStack(spacing: 16) {
             Spacer()
             scribe.engraved("Muted", 8, palette.etch3)
-            HangUp(color: palette.etch2, ring: palette.etch1) { call.hangUp() }
-                .disabled(!films)
-                .opacity(films ? 1 : 0)
+            if films {
+                HangUp(color: palette.etch2, ring: palette.etch1) { call.hangUp() }
+            } else {
+                HoldButton(title: "Hold to discard", scribe: scribe, identifier: "call.discard") { call.discard() }
+                    .frame(height: 68)
+            }
         }
         .padding(.bottom, 40)
     }

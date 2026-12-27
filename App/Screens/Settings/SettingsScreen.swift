@@ -2,13 +2,38 @@ import SwiftUI
 import FractonicaInstruments
 import FractonicaKit
 
+/// One thing SETTINGS holds and how it stands, for every visual's page of them.
+struct SettingsLine: Equatable {
+    let screen: Screen
+    /// `IN SYNC`, `ON`, `OFF` …
+    let state: String
+    let lit: Bool
+
+    @MainActor
+    static func read(_ model: AppModel) -> [SettingsLine] {
+        let journal = model.journal
+        let hub = HubReading.read(journal.status, entries: journal.entries, clock: model.clock, now: model.instant, mode: model.mode, zone: model.timeZone)
+        let alarms = AlarmsReading.read(
+            settings: model.alarms.settings, permission: model.alarms.permission, next: model.alarms.next,
+            queued: model.alarms.queued, testLead: nil, clock: model.clock, now: model.now, mode: model.mode)
+        let device = DeviceReading.read(model.live, isLent: model.fleet.standing?.mayBeDevice == true)
+        return [
+            SettingsLine(screen: .hub, state: hub.state, lit: !hub.isTrouble),
+            SettingsLine(screen: .alarms, state: alarms.state, lit: alarms.rings),
+            SettingsLine(screen: .device, state: device.state, lit: device.isLit),
+        ]
+    }
+}
+
 /// SETTINGS: the small fourth tab (the owner, 2026-12-21). A page that lists
 /// what it holds, each line with how that thing stands; a press opens it.
 ///
 /// It holds HUB, the link to the hub that keeps the records, ALARMS, the
 /// ring before each node of a Helion (docs/design/tabs-alarms-stories.md,
 /// stage B), and DEVICE, what this phone or Mac lends its hub
-/// (docs/design/phone-p1-stage-a.md).
+/// (docs/design/phone-p1-stage-a.md). Under them stand the visuals, the ways
+/// the whole app can be built on screen (docs/design/visuals.md): a press on
+/// one changes to it.
 struct SettingsScreen: View {
     @Environment(AppModel.self) private var model
     @Environment(\.designSpace) private var space
@@ -17,25 +42,34 @@ struct SettingsScreen: View {
     var body: some View {
         let places = SettingsPlaces(layout: space.layout)
         let scribe = Scribe(theme, space)
-        let journal = model.journal
-        let hub = HubReading.read(journal.status, entries: journal.entries, clock: model.clock, now: model.instant, mode: model.mode, zone: model.timeZone)
-        let alarms = AlarmsReading.read(
-            settings: model.alarms.settings, permission: model.alarms.permission, next: model.alarms.next,
-            queued: model.alarms.queued, testLead: nil, clock: model.clock, now: model.now, mode: model.mode)
-        let device = DeviceReading.read(model.live, isLent: model.fleet.standing?.mayBeDevice == true)
         ZStack {
             PlateView(center: places.plate, firstRadius: 150)
             DesignCanvas { ink in
                 ink.text(Screen.settings.word, at: CGPoint(x: places.left, y: 85), ink.theme.engraved(8.5, ink.palette.ash))
             }
             VStack(alignment: .leading, spacing: 0) {
-                line(.hub, state: hub.state, lit: !hub.isTrouble, scribe)
-                line(.alarms, state: alarms.state, lit: alarms.rings, scribe)
-                line(.device, state: device.state, lit: device.isLit, scribe)
+                ForEach(SettingsLine.read(model), id: \.screen) { line($0.screen, state: $0.state, lit: $0.lit, scribe) }
+                visuals(scribe)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .padding(.horizontal, scribe.length(20))
             .designFrame(places.content)
+        }
+    }
+
+    /// The ways the app can be built on screen, the one in force lit.
+    private func visuals(_ scribe: Scribe) -> some View {
+        let palette = scribe.palette
+        return VStack(alignment: .leading, spacing: scribe.length(4)) {
+            scribe.engraved("Visual", 6.8, palette.ash).padding(.top, scribe.length(24))
+            FlowLayout(spacing: scribe.length(8)) {
+                ForEach(Visual.allCases, id: \.self) { visual in
+                    EngravedButton(title: visual.word, scribe: scribe, lit: visual == model.visual, identifier: "visual.\(visual.rawValue)") {
+                        model.setVisual(visual)
+                    }
+                    .accessibilityAddTraits(visual == model.visual ? .isSelected : [])
+                }
+            }
         }
     }
 

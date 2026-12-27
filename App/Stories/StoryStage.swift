@@ -245,7 +245,7 @@ final class StoryStage: @unchecked Sendable {
     private var seen: (back: CVPixelBuffer?, front: CVPixelBuffer?)
     private var show: (@Sendable (CVPixelBuffer) -> Void)?
     private var recorder: StoryRecorder?
-    /// How many seconds the film that runs lasts: for ever, but for a muted call's.
+    /// How many seconds the film that runs lasts at the longest.
     private var longest = Double.infinity
     private var lasts: (@Sendable (Instant) -> Double)?
     /// The bytes the disk has left, asked for every few seconds of a film.
@@ -330,10 +330,10 @@ final class StoryStage: @unchecked Sendable {
 
     // MARK: Filming
 
-    /// Films until ``stop()``, however long that is (the owner, 2026-12-23).
-    /// Only a disk that is nearly full ends it before.
+    /// Films until ``stop()``, or as long as `lasts` says. Only a disk that
+    /// is nearly full ends it before.
     /// - Parameters:
-    ///   - lasts: for a film nobody stops: how many seconds it runs, told
+    ///   - lasts: how many seconds it runs if nobody stops it, told
     ///     the moment of the first frame.
     ///   - began: told the moment of the first frame, as it is filmed.
     /// - Returns: the plain movie; `nil` when nothing was filmed.
@@ -346,8 +346,8 @@ final class StoryStage: @unchecked Sendable {
                 (self.start, self.longest, self.lasts, self.looked) = (nil, .infinity, lasts, .negativeInfinity)
                 guard let lasts else { return }
                 // Were the cameras to fall silent, it still ends.
-                self.queue.asyncAfter(deadline: .now() + lasts(.now) + 1) {
-                    if self.recorder === recorder { self.finish() }
+                self.queue.asyncAfter(deadline: .now() + lasts(.now) + 1) { [weak recorder] in
+                    if let recorder, self.recorder === recorder { self.finish() }
                 }
             }
         }

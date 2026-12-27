@@ -66,6 +66,9 @@ struct DesignSpace: Equatable, Sendable {
     let scale: CGFloat
     /// Where the design's (0, 0) falls in the view.
     let origin: CGPoint
+    /// The view's safe-area insets: where a visual that lays out bars of its
+    /// own (`App/Visuals`) keeps them. Zero in a snapshot.
+    let safeArea: EdgeInsets
 
     /// The design's own size (393 × 852 or 1280 × 800).
     var designSize: CGSize { layout.designSize }
@@ -106,6 +109,7 @@ struct DesignSpace: Equatable, Sendable {
         if !scale.isFinite || scale <= 0 { scale = 1 }
         self.layout = layout
         self.viewSize = viewSize
+        self.safeArea = safeArea
         self.scale = scale
         let x = (viewSize.width - design.width * scale) / 2
         if design.height * scale <= viewSize.height + 0.5 {

@@ -26,8 +26,84 @@ struct JournalComposer: View {
     }
 
     var body: some View {
+        page
+        // The system's status bar shows an Earth clock: hidden here as on
+        // every screen (AGENTS.md, rule 3).
+        #if os(iOS)
+        .leavesBySwipe(allows: {
+            // A swipe is easily made: what was written is asked about first.
+            let drops = draft.id == nil ? !draft.isEmpty : draft != opened
+            if drops { asksToDrop = true }
+            return !drops
+        }, go: cancel)
+        // An alert and no sheet of choices: an iPad shows that one without its way back.
+        .alert(draft.id == nil ? "Drop this entry?" : "Drop what you changed?", isPresented: $asksToDrop) {
+            Button("Drop", role: .destructive) { cancel() }
+            Button("Keep writing", role: .cancel) {}
+        }
+        .statusBarHidden(true)
+        #endif
+        #if os(macOS)
+        .presentationBackground(theme.palette.void)
+        .frame(minWidth: 460, minHeight: 440)
+        #endif
+        .onAppear {
+            if opened == nil { opened = draft }
+            focus = draft.id == nil ? .text : nil
+        }
+        .onChange(of: picked) { _, items in take(items) }
+    }
+
+    @ViewBuilder private var page: some View {
+        if model.visual == .vanilla { form } else { engraved }
+    }
+
+    /// The vanilla visual's: the system's form in a stack of its own.
+    private var form: some View {
+        NavigationStack {
+            Form {
+                if let node = draft.capture {
+                    Section { VanillaFact(label: node.what, value: node.title, identifier: "composer.node") }
+                }
+                Section {
+                    TextField("Emoji", text: $draft.emoji)
+                        .focused($focus, equals: .emoji)
+                        .accessibilityIdentifier("composer.emoji")
+                        .onChange(of: draft.emoji) { _, typed in keepLast(typed) }
+                    TextField("Title", text: $draft.title)
+                        .focused($focus, equals: .title)
+                        .submitLabel(.next)
+                        .onSubmit { focus = .text }
+                        .accessibilityIdentifier("composer.title")
+                    TextField("Text", text: $draft.text, axis: .vertical)
+                        .lineLimit(6...)
+                        .focused($focus, equals: .text)
+                        .accessibilityIdentifier("composer.text")
+                } footer: { Text(moment).monospacedDigit().accessibilityIdentifier("composer.moment") }
+                Section("Photos") { photos(Scribe(sheet: theme)) }
+            }
+            .formStyle(.grouped)
+            .navigationTitle(draft.id == nil ? "New Entry" : "Edit Entry")
+            .vanillaInlineTitle()
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { cancel() }.accessibilityIdentifier("composer.cancel") }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") { save() }
+                        .disabled(draft.isEmpty || isSaving || isTaking)
+                        .accessibilityIdentifier("composer.save")
+                }
+            }
+        }
+    }
+
+    /// One sign: the last one typed stays.
+    private func keepLast(_ typed: String) {
+        if let last = typed.last, typed.count > 1 { draft.emoji = String(last) }
+    }
+
+    private var engraved: some View {
         let scribe = Scribe(sheet: theme), palette = theme.palette
-        VStack(alignment: .leading, spacing: 14) {
+        return VStack(alignment: .leading, spacing: 14) {
             HStack {
                 EngravedButton(title: "Cancel", scribe: scribe, identifier: "composer.cancel") { cancel() }
                 Spacer()
@@ -61,10 +137,7 @@ struct JournalComposer: View {
                         .focused($focus, equals: .emoji)
                         .accessibilityLabel("Emoji")
                         .accessibilityIdentifier("composer.emoji")
-                        // One sign: the last one typed stays.
-                        .onChange(of: draft.emoji) { _, typed in
-                            if let last = typed.last, typed.count > 1 { draft.emoji = String(last) }
-                        }
+                        .onChange(of: draft.emoji) { _, typed in keepLast(typed) }
                 }
                 .frame(width: 52)
                 line("Title") {
@@ -95,34 +168,6 @@ struct JournalComposer: View {
         .padding(20)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(palette.void)
-        #if os(iOS)
-        .leavesBySwipe(allows: {
-            // A swipe is easily made: what was written is asked about first.
-            let drops = draft.id == nil ? !draft.isEmpty : draft != opened
-            if drops { asksToDrop = true }
-            return !drops
-        }, go: cancel)
-        // An alert and no sheet of choices: an iPad shows that one without its way back.
-        .alert(draft.id == nil ? "Drop this entry?" : "Drop what you changed?", isPresented: $asksToDrop) {
-            Button("Drop", role: .destructive) { cancel() }
-            Button("Keep writing", role: .cancel) {}
-        }
-        #else
-        .presentationBackground(palette.void)
-        #endif
-        // The system's status bar shows an Earth clock: hidden here as on
-        // every screen (AGENTS.md, rule 3).
-        #if os(iOS)
-        .statusBarHidden(true)
-        #endif
-        #if os(macOS)
-        .frame(minWidth: 460, minHeight: 440)
-        #endif
-        .onAppear {
-            if opened == nil { opened = draft }
-            focus = draft.id == nil ? .text : nil
-        }
-        .onChange(of: picked) { _, items in take(items) }
     }
 
     /// The moment the entry bears: its own when it is corrected, now when it is new.

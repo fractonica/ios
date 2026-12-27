@@ -1,8 +1,12 @@
 package org.fractonica.look
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -19,12 +23,17 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
@@ -40,6 +49,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** A press with no ripple: the design's marks change their light, nothing spreads. `identifier` is the test tag. */
 fun Modifier.pressed(label: String?, enabled: Boolean = true, identifier: String? = null, role: Role = Role.Button, action: () -> Unit): Modifier =
@@ -101,6 +111,50 @@ fun EngravedButton(
                 .border(1.dp, frame, CircleShape).padding(horizontal = scribe.length(12f)),
             Alignment.Center,
         ) { Line(scribe.engraved(title, 7.5f, color), Modifier.clearAndSetSemantics {}) }
+    }
+}
+
+/** How long a [HoldButton] is held, in milliseconds. */
+const val HOLD: Long = 1000
+
+/**
+ * A button that acts only when it is held for a second, for what cannot be taken back: it fills while it is pressed, and empties
+ * when it is let go.
+ */
+@Composable
+fun HoldButton(title: String, scribe: Scribe, modifier: Modifier = Modifier, identifier: String? = null, action: () -> Unit) {
+    val palette = scribe.palette
+    val act by rememberUpdatedState(action)
+    var isHeld by remember { mutableStateOf(false) }
+    val full by animateFloatAsState(if (isHeld) 1f else 0f, tween(if (isHeld) HOLD.toInt() else 200, easing = LinearEasing), label = "hold")
+    Box(
+        modifier.testTag(identifier ?: title)
+            .pointerInput(Unit) {
+                detectTapGestures(onPress = {
+                    isHeld = true
+                    // Let go, or slid off, before the time is over, it does nothing.
+                    val isDone = withTimeoutOrNull(HOLD) { tryAwaitRelease() } == null
+                    isHeld = false
+                    if (isDone) act()
+                })
+            }
+            .semantics(mergeDescendants = true) {
+                role = Role.Button
+                contentDescription = title.lowercase().replaceFirstChar(Char::uppercase)
+                onClick {
+                    act()
+                    true
+                }
+            }
+            .heightIn(min = 48.dp),
+        Alignment.Center,
+    ) {
+        Box(
+            Modifier.heightIn(min = scribe.length(34f).coerceAtLeast(34.dp)).clip(CircleShape).background(palette.void.copy(alpha = 0.5f))
+                .drawBehind { drawRect(palette.now.copy(alpha = 0.7f), size = Size(size.width * full, size.height)) }
+                .border(1.dp, palette.etch3, CircleShape).padding(horizontal = scribe.length(16f)),
+            Alignment.Center,
+        ) { Line(scribe.engraved(title, 7.5f, palette.bone), Modifier.clearAndSetSemantics {}) }
     }
 }
 

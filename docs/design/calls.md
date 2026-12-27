@@ -91,6 +91,9 @@ In Flavons from the node, a Flavon being 20 seconds:
 | 2026-12-22 | −3, a minute | from −1½ | at +1½ | +2 |
 | **since 2026-12-23** | **−1** | **from the pick-up** | **never** | **+3** |
 
+Since 2026-12-26 a film ends by itself a Preon after its first frame, and a call can be let go while its story is written
+([tabs-alarms-stories.md](tabs-alarms-stories.md), §8.7).
+
 **The middle.** A film picked up as it rings has some 15 seconds before the node. The ring round the square button is
 half full at the node and full once as much is filmed after it as before: hung up then, the story has the node in its
 very middle. Nothing ends there by itself; it is a mark, and the film runs on for as long as one likes.

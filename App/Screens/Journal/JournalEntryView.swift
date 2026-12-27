@@ -66,31 +66,7 @@ struct JournalEntryView: View {
                             }
                         }
                     }
-                    ForEach(Array(reading.blobs.shown.enumerated()), id: \.offset) { _, file in
-                        VStack(alignment: .leading, spacing: scribe.length(5)) {
-                            if file.isVideo {
-                                // A story plays over the whole screen.
-                                StoryTile(
-                                    story: WatchedStory(
-                                        blob: file.blob, poster: file.poster, emoji: reading.emoji, title: reading.title, caption: file.caption),
-                                    word: reading.words.feed == nil ? "Story" : "Film", scribe: scribe)
-                                    .aspectRatio(BlobTile.shape(file.blob), contentMode: .fit)
-                                    .frame(maxHeight: scribe.length(520))
-                            } else if file.isVoice {
-                                VoicePlayer(
-                                    blob: file.blob, word: reading.words.feed == nil ? "Voice" : "Recording",
-                                    levels: reading.words.feed?.levels ?? [], span: reading.words.feed?.span, scribe: scribe)
-                            } else {
-                                BlobTile(blob: file.blob, large: true, scribe: scribe)
-                                    .aspectRatio(BlobTile.shape(file.blob), contentMode: .fit)
-                            }
-                            // Which camera's it is, where the entry says so.
-                            if let caption = file.caption {
-                                scribe.engraved(caption, 6.5, palette.etch3)
-                                    .accessibilityIdentifier("entry.caption")
-                            }
-                        }
-                    }
+                    EntryFiles(reading: reading, scribe: scribe)
                     if let transcript = reading.transcript {
                         // What was said in the voice, as a client wrote it down.
                         Text(transcript)
@@ -125,6 +101,41 @@ struct JournalEntryView: View {
             Button("Keep", role: .cancel) {}
         } message: {
             Text("It is deleted on the hub and on every device too.")
+        }
+    }
+}
+
+/// The files of an opened entry at their full width: stories and films that
+/// play over the whole screen, voices, pictures.
+struct EntryFiles: View {
+    let reading: EntryReading
+    let scribe: Scribe
+
+    var body: some View {
+        ForEach(Array(reading.blobs.shown.enumerated()), id: \.offset) { _, file in
+            VStack(alignment: .leading, spacing: scribe.length(5)) {
+                if file.isVideo {
+                    // A story plays over the whole screen.
+                    StoryTile(
+                        story: WatchedStory(
+                            blob: file.blob, poster: file.poster, emoji: reading.emoji, title: reading.title, caption: file.caption),
+                        word: reading.words.feed == nil ? "Story" : "Film", scribe: scribe)
+                        .aspectRatio(BlobTile.shape(file.blob), contentMode: .fit)
+                        .frame(maxHeight: scribe.length(520))
+                } else if file.isVoice {
+                    VoicePlayer(
+                        blob: file.blob, word: reading.words.feed == nil ? "Voice" : "Recording",
+                        levels: reading.words.feed?.levels ?? [], span: reading.words.feed?.span, scribe: scribe)
+                } else {
+                    BlobTile(blob: file.blob, large: true, scribe: scribe)
+                        .aspectRatio(BlobTile.shape(file.blob), contentMode: .fit)
+                }
+                // Which camera's it is, where the entry says so.
+                if let caption = file.caption {
+                    scribe.engraved(caption, 6.5, scribe.palette.etch3)
+                        .accessibilityIdentifier("entry.caption")
+                }
+            }
         }
     }
 }

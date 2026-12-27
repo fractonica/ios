@@ -46,7 +46,7 @@ struct HubScreen: View {
                 .designFrame(CGRect(x: places.left, y: places.mark.y - 16, width: 240, height: 32))
             // HUB is one of the things SETTINGS holds, and leaves to it.
             Button { model.screen = .settings } label: {
-                scribe.engraved("‹  Settings", 7.5, palette.ash)
+                scribe.engraved("‹  Settings", 7.5, palette.ash).instrumentsWayBack()
                     .padding(.top, scribe.length(10))
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
                     .contentShape(Rectangle())
@@ -220,7 +220,7 @@ struct HubScreen: View {
     }
 
     /// How a link is made, in one sentence: with the camera where there is one to hold up.
-    private static var howToPair: String {
+    static var howToPair: String {
         #if os(iOS)
         "On the hub's DEVICES page press PAIR. Scan the code it shows, or type the address and the code. On its machine  fr records pair  does the same, and prints a link to paste here."
         #else

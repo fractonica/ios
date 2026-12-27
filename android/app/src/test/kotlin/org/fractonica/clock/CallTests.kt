@@ -58,6 +58,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
+import java.nio.file.Files
 import java.time.ZoneId
 import java.util.UUID
 import kotlin.io.path.createTempDirectory
@@ -268,7 +269,7 @@ class CallTests {
         assertEquals(listOf("reel", null, "back", "front"), world.entries[0].blobs.map { it.name })
     }
 
-    /** It films from the pick-up on, and until it is hung up (the owner, 2026-12-23). */
+    /** It films from the pick-up on, and until it is hung up, for a Preon at the longest (the owner, 2026-12-26). */
     @Test
     fun anAnsweredCallFilmsAtOnceAndEndsOnlyWhenItIsHungUp() = calls {
         val node = nodes(1)[0]
@@ -277,14 +278,16 @@ class CallTests {
         assertNull("nothing is filmed yet", call.balance(at = node.instant))
         call.open(CallSession.Start.Answered)
         eventually { call.isFilming }
-        assertNull("nothing says how long it may run", world.cameras.lasts)
+        val longest = world.cameras.lasts!!(Instant.now)
+        assertEquals(StoryFilming.longest(clock, from = node.rings), longest, 2.0)
+        assertTrue(longest > 24 * StoryFilming.flavon(clock, from = node.rings))
         // The ring round the button: half full at the node, full once the node is in the middle.
         val began = call.began!!
         assertEquals(0.0, seconds(node.rings, began), 2.0)
         assertEquals(0.0, call.balance(at = began)!!, 0.0)
         assertEquals(0.5, call.balance(at = node.instant)!!, 1e-6)
         assertEquals(1.0, call.balance(at = moved(node.instant, 21.0))!!, 0.0)
-        // Long after that it still films.
+        // While its cameras film, so does it.
         world.now = moved(node.instant, 3_600.0)
         delay(50)
         assertEquals(CallSession.Phase.Filming, call.phase)
@@ -314,7 +317,7 @@ class CallTests {
         val call = calls.session!!
         assertEquals(CallSession.Phase.Filming, call.phase)
         eventually { call.isFilming }
-        assertNull((call.cameras as MadeCameras).lasts)
+        assertNotNull((call.cameras as MadeCameras).lasts)
         call.hangUp()
         eventually { world.entries.map { it.outcome } == listOf(CallOutcome.Answered) && calls.session == null }
         // Later than a Preon after the node it does not: the journal says what became of it.
@@ -441,6 +444,34 @@ class CallTests {
         eventually { world.entries.size == 1 }
         assertEquals("it is tried once more first", 2, world.tries)
         assertEquals(listOf("plain"), world.entries[0].blobs.map { it.name })
+    }
+
+    /** Held while its story is written, a call is let go at once: no entry, no film, nothing for the next launch. */
+    @Test
+    fun aCallIsLetGoWhileItsStoryIsWritten() = calls {
+        val folder = Files.createTempDirectory("fx-shelf").toFile()
+        val world = MadeWorld(this, now = nodes(1)[0].rings)
+        world.shelf = CallShelf(folder)
+        world.isStuck = true
+        val call = world.session(nodes(1)[0])
+        call.open(CallSession.Start.Answered)
+        eventually { call.isFilming }
+        call.takePhoto(StorySide.Back)
+        call.discard()
+        assertEquals("only a story that is written is let go", CallSession.Phase.Filming, call.phase)
+        call.hangUp()
+        eventually { world.tries == 1 }
+        assertEquals(1, world.shelf.waiting(clock).size)
+        call.discard()
+        assertEquals(listOf<CallOutcome?>(null), world.over)
+        call.discard()
+        world.isStuck = false
+        delay(100)
+        assertEquals(1, world.over.size)
+        assertEquals(1, world.tries)
+        assertTrue(world.entries.isEmpty())
+        assertEquals(emptyList<String>(), folder.list()!!.toList())
+        folder.deleteRecursively()
     }
 
     @Test

@@ -1,4 +1,6 @@
+import AVFoundation
 import SwiftUI
+import FractonicaInstruments
 import FractonicaKit
 
 /// A press that opens the story camera.
@@ -8,7 +10,8 @@ struct StoryStart: Identifiable {
 
 /// What the journal needs to know of filming, on every platform; the camera
 /// itself is the phone's and the tablet's (`StoryCamera`, `StoryScreen`). A
-/// story runs until the person stops it (the owner, 2026-12-23).
+/// story runs until the person stops it, and for a Preon at the longest (the
+/// owner, 2026-12-26).
 enum StoryFilming {
     /// Whether a story can be filmed here: there is a camera, or a movie
     /// stands in for one (`--story-film`).
@@ -23,10 +26,36 @@ enum StoryFilming {
         #endif
     }
 
+    /// Whether an event can film itself here (standby). A Mac films nothing
+    /// else, and may be given a camera at any moment.
+    static func standsBy(film: URL?) -> Bool {
+        #if os(iOS)
+        return isOffered(film: film)
+        #else
+        return true
+        #endif
+    }
+
+    /// Asks the person for the camera and the microphone, where they were not
+    /// asked yet; whether there is a camera that may be used.
+    static func ask() async -> Bool {
+        guard StoryCamera.exists else { return true }
+        let sees = await CaptureAccess.allowed(.video)
+        _ = await CaptureAccess.allowed(.audio)
+        return sees
+    }
+
     /// How long the Flavon from `start` on is, in seconds, by the core. A
     /// third of a minute where the catalogue ends.
     static func flavon(_ clock: Catalogue, from start: Instant) -> Double {
         guard let end = try? clock.instant(byStepping: .flavon, by: 1, from: start), end.microseconds > start.microseconds else { return 20 }
+        return Double(end.microseconds - start.microseconds) / 1_000_000
+    }
+
+    /// How many seconds a story that begins at `start` may run: a Preon, by the
+    /// core (some eight minutes). A longer one took too long to write.
+    static func longest(_ clock: Catalogue, from start: Instant) -> Double {
+        guard let end = try? clock.instant(byStepping: .preon, by: 1, from: start), end.microseconds > start.microseconds else { return 500 }
         return Double(end.microseconds - start.microseconds) / 1_000_000
     }
 

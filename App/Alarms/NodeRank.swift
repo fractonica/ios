@@ -36,7 +36,7 @@ enum NodeRank: String, CaseIterable, Sendable, Codable {
     /// What the core has at `instant`: the longest period whose own point of
     /// that kind is this very moment.
     static func of(_ clock: Catalogue, _ kind: NodeKind, at instant: Instant) -> NodeRank {
-        of(clock, kind == .start ? .end : .node, at: instant)
+        of(clock, kind.quarter, at: instant)
     }
 
     /// The same for any of the four points; a period's End is where the next

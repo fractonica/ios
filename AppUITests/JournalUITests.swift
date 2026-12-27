@@ -253,7 +253,7 @@ final class JournalUITests: XCTestCase {
         // Over the picture: the moment of vector A in the core's words, to
         // the Blink; under the button: that nothing but the person ends it.
         XCTAssertEqual(spoken(element("story.moment")), "Jesse, δ#2 ε#7, 34η 29ι 8λ 8ν")
-        XCTAssertEqual(element("story.note").label.lowercased(), "films until you stop it")
+        XCTAssertEqual(element("story.note").label.lowercased(), "films for a preon at most")
         // Both cameras are seen at first; each of the three can be chosen,
         // before the filming and while it runs.
         XCTAssertTrue(element("story.both").isSelected)
@@ -327,6 +327,51 @@ final class JournalUITests: XCTestCase {
         #endif
     }
 
+    /// A story, and a call, that is being written is let go by holding a
+    /// button for a second; a touch does nothing. Nothing of it is kept.
+    func testWhatIsBeingWrittenIsLetGoByHolding() throws {
+        #if targetEnvironment(simulator)
+        let movie = try StandInMovie.make()
+        defer { try? FileManager.default.removeItem(at: movie) }
+        for what in ["story", "call"] {
+            app.terminate()
+            app.launchArguments = [
+                "--t", "1791460800", "--zone", "UTC", "--mode", "pure", "--screen", "journal", "--journal", "empty",
+                "--story-film", movie.path,
+            ] + (what == "call" ? ["--call", "ring"] : [])
+            app.launch()
+            let state = element("\(what).state")
+            if what == "story" {
+                XCTAssertTrue(element("journal.film").waitForExistence(timeout: 15))
+                element("journal.film").tap()
+                XCTAssertTrue(wait(15) { state.exists && self.spoken(state) == "Ready" })
+                element("story.record").tap()
+            } else {
+                XCTAssertTrue(state.waitForExistence(timeout: 15))
+                let slide = element("call.answer")
+                let knob = slide.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).withOffset(CGVector(dx: 34, dy: 0))
+                knob.press(forDuration: 0.05, thenDragTo: knob.withOffset(CGVector(dx: slide.frame.width - 60, dy: 0)))
+            }
+            XCTAssertTrue(wait(20) { self.spoken(state) == "Filming" }, spoken(state))
+            // Long enough that its writing is not over before the hold is.
+            Thread.sleep(forTimeInterval: 12)
+            element(what == "story" ? "story.record" : "call.hangup").tap()
+            let hold = element("\(what).discard")
+            XCTAssertTrue(hold.waitForExistence(timeout: 20))
+            hold.tap()
+            XCTAssertEqual(spoken(state), "Writing", "a touch lets nothing go")
+            attach("\(what)-writing")
+            hold.press(forDuration: 1.6)
+            XCTAssertTrue(wait(5) { !state.exists })
+            XCTAssertTrue(element("journal.compose").waitForExistence(timeout: 5))
+            XCTAssertFalse(element("composer.save").exists)
+            XCTAssertFalse(row(containing: "file").exists)
+        }
+        #else
+        throw XCTSkip("a device films with its own camera: nothing stands in for it there")
+        #endif
+    }
+
     /// A node that calls as the app opens (`--call ring`), with a movie for
     /// the cameras and no sound: answered, it films by itself; hung up, its
     /// entry is written with nothing more asked.
@@ -391,6 +436,73 @@ final class JournalUITests: XCTestCase {
         XCTAssertTrue(declined.waitForExistence(timeout: 30))
         XCTAssertTrue(declined.label.contains("2 files"), declined.label)
         attach("call-declined")
+        #else
+        throw XCTSkip("a device films with its own camera: nothing stands in for it there")
+        #endif
+    }
+
+    /// Standby (`--call count`): the Blinks to the film are counted, it films
+    /// by itself with the front camera, the screen saver comes, and the entry
+    /// bears the device's name. Nothing is pressed on the way.
+    func testStandbyFilmsByItselfAndGoesBackToTheScreenSaver() throws {
+        #if targetEnvironment(simulator)
+        let movie = try StandInMovie.make()
+        defer { try? FileManager.default.removeItem(at: movie) }
+        func launch(_ arguments: [String]) {
+            app.terminate()
+            app.launchArguments = ["--t", "1791460800", "--zone", "UTC", "--mode", "pure", "--journal", "empty", "--story-film", movie.path] + arguments
+            app.launch()
+        }
+        // The page: the saver is started by hand, and any touch ends it.
+        launch(["--screen", "standby", "--standby", "on"])
+        XCTAssertTrue(element("standby.saver").waitForExistence(timeout: 15))
+        XCTAssertEqual(spoken(element("standby.next")), "35η David, Ascent")
+        XCTAssertFalse(element("standby.event.peak").isSelected)
+        element("standby.event.peak").tap()
+        XCTAssertTrue(wait { self.element("standby.event.peak").isSelected })
+        attach("standby-page")
+        element("standby.saver").tap()
+        let saver = element("saver")
+        XCTAssertTrue(saver.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.statusBars.firstMatch.exists)
+        Thread.sleep(forTimeInterval: 4)
+        attach("standby-saver")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45)).tap()
+        XCTAssertTrue(wait(5) { !saver.exists })
+        XCTAssertTrue(element("standby.event.peak").isSelected, "the touch did nothing else")
+
+        // Counted down, one is let pass.
+        launch(["--screen", "now", "--call", "count"])
+        let state = element("call.state")
+        XCTAssertTrue(state.waitForExistence(timeout: 15))
+        XCTAssertEqual(spoken(state), "Counting")
+        XCTAssertEqual(spoken(element("call.node")), "35η David, Ascent")
+        let first = Int(spoken(element("call.count"))) ?? 0
+        XCTAssertTrue((1 ... 65).contains(first), "\(first)")
+        XCTAssertTrue(wait(5) { (Int(self.spoken(self.element("call.count"))) ?? 0) < first })
+        attach("standby-counting")
+        element("call.pass").tap()
+        XCTAssertTrue(wait(10) { !state.exists })
+        XCTAssertFalse(saver.exists)
+
+        // Left alone, it films, and the saver stands there afterwards.
+        launch(["--screen", "now", "--call", "count"])
+        XCTAssertTrue(wait(60) { self.spoken(state) == "Filming" }, spoken(state))
+        XCTAssertFalse(element("call.both").exists, "the front camera alone")
+        Thread.sleep(forTimeInterval: 3)
+        attach("standby-filming")
+        // A flavon to the event and one after it, and then the story is written.
+        XCTAssertTrue(saver.waitForExistence(timeout: 900), state.exists ? spoken(state) : "no call")
+        XCTAssertTrue(wait(10) { !state.exists })
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCTAssertTrue(wait(5) { !saver.exists })
+        element("sigil.journal").tap()
+        let row = row(containing: "pocket")
+        XCTAssertTrue(row.waitForExistence(timeout: 10))
+        XCTAssertTrue(row.label.contains("1 file") || row.label.contains("2 files"), row.label)
+        row.tap()
+        XCTAssertTrue(element("entry.story").waitForExistence(timeout: 5))
+        attach("standby-entry")
         #else
         throw XCTSkip("a device films with its own camera: nothing stands in for it there")
         #endif

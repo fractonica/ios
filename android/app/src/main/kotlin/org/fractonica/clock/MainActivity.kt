@@ -63,18 +63,22 @@ class MainActivity : ComponentActivity() {
         if (hasFocus) hideBars()
     }
 
+    /** A touch or a key, whatever becomes of it: the screen saver waits from here on. */
+    override fun onUserInteraction() = model.saver.touch()
+
     /** Before the views: an arrow would otherwise move the focus from one hit area to the next. */
     // The restriction is on the library's own class between; the method is the system's Activity's.
     @SuppressLint("RestrictedApi")
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         val isDown = event.action == KeyEvent.ACTION_DOWN
+        onUserInteraction()
         if (event.keyCode == KeyEvent.KEYCODE_ESCAPE) {
             // A step back, as the system's Back is: a cover, a field, the screen. Where Back would leave the app it does nothing.
             val back = onBackPressedDispatcher
             if (isDown && event.repeatCount == 0 && back.hasEnabledCallbacks()) back.onBackPressed()
             return true
         }
-        return isDown && Keys.press(model, event.keyCode, event.isCtrlPressed, event.isAltPressed) || super.dispatchKeyEvent(event)
+        return isDown && Keys.press(model, event.keyCode, event.isCtrlPressed, event.isAltPressed, event.isSystem) || super.dispatchKeyEvent(event)
     }
 
     companion object {

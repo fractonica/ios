@@ -7,7 +7,8 @@ import FractonicaKit
 ///
 /// It holds HUB, the link to the hub that keeps the records, ALARMS, the
 /// ring before each node of a Helion (docs/design/tabs-alarms-stories.md,
-/// stage B), and DEVICE, what this phone or Mac lends its hub
+/// stage B), STANDBY, the screen saver and the events that film themselves
+/// (docs/design/standby.md), and DEVICE, what this phone or Mac lends its hub
 /// (docs/design/phone-p1-stage-a.md).
 struct SettingsScreen: View {
     @Environment(AppModel.self) private var model
@@ -22,6 +23,7 @@ struct SettingsScreen: View {
         let alarms = AlarmsReading.read(
             settings: model.alarms.settings, permission: model.alarms.permission, next: model.alarms.next,
             queued: model.alarms.queued, testLead: nil, clock: model.clock, now: model.now, mode: model.mode)
+        let standby = StandbyReading.read(model.standby, name: "", clock: model.clock, now: model.now)
         let device = DeviceReading.read(model.live, isLent: model.fleet.standing?.mayBeDevice == true)
         ZStack {
             PlateView(center: places.plate, firstRadius: 150)
@@ -31,6 +33,7 @@ struct SettingsScreen: View {
             VStack(alignment: .leading, spacing: 0) {
                 line(.hub, state: hub.state, lit: !hub.isTrouble, scribe)
                 line(.alarms, state: alarms.state, lit: alarms.rings, scribe)
+                line(.standby, state: standby.state, lit: standby.isOn, scribe)
                 line(.device, state: device.state, lit: device.isLit, scribe)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

@@ -86,12 +86,18 @@ final class AppModel {
     let live: LiveModel
     /// The alarms at Helion nodes (ALARMS).
     let alarms: AlarmModel
+    /// Standby: the events that film themselves (STANDBY).
+    let standby: StandbyModel
+    /// The screen saver, a clock whose faces come and go (STANDBY).
+    let saver: SaverModel
     /// The nodes as calls: they ring, are answered and film themselves
     /// (docs/design/calls.md). Made when first asked for: it needs the whole model.
     @ObservationIgnored private(set) lazy var calls = makeCalls(keeps: keepsCalls, ringsItself: alarms.reachesSystem)
-    @ObservationIgnored private let keepsCalls: Bool
+    @ObservationIgnored let keepsCalls: Bool
     /// The node that rings at launch (`--call ring`); `nil` on every ordinary launch.
     let pinnedCall: HelionNode?
+    /// The capture a launch counts down to (`--call count`).
+    let pinnedShot: StandbyShot?
     @ObservationIgnored var hasOpenedPinnedCall = false
     /// When the app was started, by the device's clock.
     let launched = Instant.now
@@ -169,28 +175,86 @@ final class AppModel {
         #endif
         pinnedCall = arguments.call == nil ? nil : NodeAlarms.upcoming(
             clock, after: arguments.frozenInstant ?? .now, count: 1, quiet: QuietHours(isOn: false), zone: arguments.timeZone ?? .current).first
+        pinnedShot = arguments.call == "count" ? pinnedCall.flatMap { [clock] in StandbyShots.of(clock, $0) } : nil
+        // Standby films with the phone's or the tablet's own front camera, or
+        // with the one the Mac was given.
+        standby = StandbyModel(
+            clock: clock, isOffered: StoryFilming.standsBy(film: storyFilm) || arguments.standby != nil,
+            keeps: source == .system && !arguments.pinsState, shownOn: arguments.standby == "on")
+        saver = SaverModel(
+            idle: StoryFilming.flavon(clock, from: .now) * Double(SaverModel.idleFlavons), isUp: arguments.saver != nil,
+            only: arguments.saver.flatMap(SaverVariant.init(rawValue:)))
         alarms = AlarmModel(
             clock: clock, centre: source == .system ? SystemAlarmCentre() : MemoryAlarmCentre(), ringing: ringing,
             asCalls: StoryFilming.isOffered(film: storyFilm), keeps: source == .system && !arguments.pinsState,
             shownOn: source == .shownOn ? (arguments.cursor ?? arguments.frozenInstant ?? .now, arguments.timeZone ?? .current) : nil)
+        #if os(macOS)
+        // A launch that opens no camera looks for none.
+        if !keepsCalls { standby.found(LiveEquipment.demo.cameras) }
+        #endif
+        // Shown switched on, it says what comes next (`--standby on`).
+        if arguments.standby == "on" { standby.look(now: now, quiet: alarms.settings.quiet, zone: timeZone) }
         if source == .system {
             let receiver = AlarmReceiver(
-                ringsItself: { [weak self] in self?.calls.willRing ?? false },
-                isFilming: { [weak self] in self.map { $0.calls.session != nil || $0.live.isFilming } ?? false },
+                hushes: { [weak self] in self?.calls.hushes($0) ?? false },
+                isFilming: { [weak self] in self.map { $0.calls.session != nil || $0.live.isFilming || $0.standby.isOn } ?? false },
                 opened: { [weak self] node, kind in self?.open(alarmAt: node, kind) })
             UNUserNotificationCenter.current().delegate = receiver
             self.receiver = receiver
-            #if os(iOS)
-            if !arguments.pinsState {
-                // A call is answered without a question: what it films with is asked for with the alarms.
-                alarms.askToFilm = {
-                    guard StoryCamera.exists else { return }
-                    _ = await PhoneCamera.allowed(.video)
-                    _ = await PhoneCamera.allowed(.audio)
-                }
-            }
-            #endif
+            // A call is answered without a question: what it films with is
+            // asked for with the alarms. On a Mac standby alone asks.
+            if !arguments.pinsState, StoryFilming.isOffered(film: nil) { alarms.askToFilm = { _ = await StoryFilming.ask() } }
         }
+    }
+
+    /// What the saver does not cover by itself: something is filmed, called,
+    /// written, played or watched, or the hub has the screen.
+    private var isInUse: Bool {
+        isInterrupted || !live.takers.isEmpty || isTyping || watched != nil || watch.isFull || watch.state.phase == .live
+    }
+
+    /// The screen saver comes back by itself while standby is on and the app is on screen.
+    func followStandby(isShown: Bool) {
+        saver.mayStart = { [weak self] in self?.isInUse == false }
+        saver.comesBack(isShown && standby.isOn && !isTimeFrozen)
+        Awake.shared.set(.standby, isShown && standby.isOn && !isTimeFrozen)
+    }
+
+    #if os(macOS)
+    /// A Mac is in front as long as its window can be seen, behind other apps
+    /// too: the events film themselves. Closed, hidden or in the Dock, the
+    /// system rings as ALARMS says.
+    func attend(_ isShown: Bool) {
+        followStandby(isShown: isShown)
+        if isShown { calls.activate() } else { calls.rest() }
+        Task {
+            await refillAlarms()
+            // macOS takes a new build for another app, and has forgotten what
+            // the person allowed: asked now, and not when nobody is there.
+            if isShown, standby.isOn, keepsCalls { _ = await StoryFilming.ask() }
+        }
+    }
+
+    /// Which cameras are connected: looked for when STANDBY is shown or
+    /// switched on, never on a launch that opens none.
+    func lookForCameras() async {
+        guard keepsCalls else { return }
+        standby.found(await Task.detached { MacCameras.connected }.value)
+    }
+    #endif
+
+    /// Switches standby. The person is asked for the camera now: later nobody
+    /// may be there to be asked.
+    func setStandby(_ on: Bool) async {
+        var mayFilm = true
+        if on, keepsCalls {
+            #if os(macOS)
+            await lookForCameras()
+            #endif
+            mayFilm = await StoryFilming.ask()
+        }
+        standby.setOn(on)
+        if !mayFilm { standby.refused() }
     }
 
     /// Something stands over whatever is shown and has the sound to itself: a
@@ -342,12 +406,12 @@ final class AppModel {
     }
 
     /// The screen a step back leads to; `nil` on the tabs, which have
-    /// nothing behind them. HUB, ALARMS and DEVICE are things SETTINGS holds, the
+    /// nothing behind them. HUB, ALARMS, STANDBY and DEVICE are things SETTINGS holds, the
     /// lens leaves to where it was opened from, the others of CLOCK's five
     /// to its page.
     var screenBehind: Screen? {
         switch screen {
-        case .hub, .alarms, .device: return .settings
+        case .hub, .alarms, .standby, .device: return .settings
         case .lens: return lensOrigin
         case .ladder, .wave, .sequence, .nuclide: return .clock
         case .board: return .boards
@@ -376,7 +440,7 @@ final class AppModel {
         case .now, .wave: stepFocus(by: steps)
         case .sequence: stepSequence(by: steps)
         case .nuclide: stepNuclidePeriod(by: steps)
-        case .journal, .hub, .clock, .settings, .alarms, .device, .boards, .board, .instrument: break
+        case .journal, .hub, .clock, .settings, .alarms, .standby, .device, .boards, .board, .instrument: break
         }
     }
 

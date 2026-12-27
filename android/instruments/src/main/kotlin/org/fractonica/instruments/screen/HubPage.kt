@@ -9,6 +9,7 @@ import android.content.Intent
 import android.content.MutableContextWrapper
 import android.graphics.Color
 import android.net.Uri
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.util.Base64
@@ -194,7 +195,7 @@ internal class HubPage(private val keeps: Boolean, private val scope: CoroutineS
         view.overScrollMode = View.OVER_SCROLL_NEVER
         view.isVerticalScrollBarEnabled = false
         view.isHorizontalScrollBarEnabled = false
-        view.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
+        if (Build.VERSION.SDK_INT >= 26) view.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
         // Nothing to copy, save, drag or open under a long press; a text, and a field for one, are the page's.
         view.setOnLongClickListener { view.hitTestResult.type !in listOf(WebView.HitTestResult.UNKNOWN_TYPE, WebView.HitTestResult.EDIT_TEXT_TYPE) }
         view.webViewClient = Client()

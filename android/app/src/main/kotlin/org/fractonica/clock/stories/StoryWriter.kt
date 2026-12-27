@@ -142,7 +142,9 @@ object StoryWriter {
         return try {
             reader.setDataSource(movie.path)
             val length = reader.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: return null
-            length / 1000.0 to attempt { reader.getFrameAtTime(0, MediaMetadataRetriever.OPTION_CLOSEST_SYNC) }
+            val first = attempt { reader.getFrameAtTime(0, MediaMetadataRetriever.OPTION_CLOSEST_SYNC) }
+            // Android 7 calls any file a movie, of no length.
+            if (length == 0L && first == null) null else length / 1000.0 to first
         } catch (_: RuntimeException) {
             null
         } finally {

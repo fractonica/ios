@@ -75,6 +75,8 @@ import org.fractonica.clock.screens.now.NowScreen
 import org.fractonica.clock.screens.nuclide.NuclideScreen
 import org.fractonica.clock.screens.sequence.SequenceScreen
 import org.fractonica.clock.screens.settings.SettingsScreen
+import org.fractonica.clock.screens.standby.SaverView
+import org.fractonica.clock.screens.standby.StandbyScreen
 import org.fractonica.clock.screens.wave.WaveScreen
 import org.fractonica.instruments.LiveModel
 import org.fractonica.instruments.ScreenModel
@@ -115,7 +117,7 @@ fun Display(model: AppModel, content: @Composable BoxWithConstraintsScope.(Desig
  * The root of the app: shows the current screen in the [Display], and lays the shared chrome over it.
  *
  * Screens are cross-faded over 240 ms (DESIGN.md §10). What the iPhone shows in windows of its own are layers here, in the
- * same order: the screens and their chrome, the covers, the hub's page, a node's call.
+ * same order: the screens and their chrome, the covers, the screen saver, the hub's page, a node's call.
  */
 @Composable
 fun RootView(model: AppModel) = Display(model) { space ->
@@ -126,13 +128,15 @@ fun RootView(model: AppModel) = Display(model) { space ->
     val call = model.calls.session
     val page = model.fleet.device.screen?.takeIf { it.isNeeded }
     val isPageUp = page?.isUp == true
+    val isSaverUp = model.saver.isUp
     // Opaque while the hub's page lies under it.
     Box(
-        Modifier.fillMaxSize().hidden(call != null || isPageUp || !covers.isEmpty)
+        Modifier.fillMaxSize().hidden(call != null || isPageUp || isSaverUp || !covers.isEmpty)
             .then(if (page != null) Modifier.background(model.theme.palette.void) else Modifier),
     ) { Screens(model, width) }
-    Box(Modifier.fillMaxSize().hidden(call != null || isPageUp)) { covers.Shown() }
+    Box(Modifier.fillMaxSize().hidden(call != null || isPageUp || isSaverUp)) { covers.Shown() }
     AppCovers(model)
+    SaverLayer(model, isHidden = call != null || isPageUp)
     if (page != null) HubPageLayer(page, model.live, isHidden = call != null)
     if (call != null) key(call.id) {
         // Nothing is left by accident while a node calls: the call's own screen says what Back does.
@@ -143,7 +147,7 @@ fun RootView(model: AppModel) = Display(model) { space ->
     }
     // What is being typed waits: the keyboard would stand over the call, or the page.
     val focus = LocalFocusManager.current
-    LaunchedEffect(call?.id, isPageUp) { if (call != null || isPageUp) focus.clearFocus() }
+    LaunchedEffect(call?.id, isPageUp, isSaverUp) { if (call != null || isPageUp || isSaverUp) focus.clearFocus() }
 }
 
 /** The screen in front, the one behind it while a swipe goes back, and the chrome over them. */
@@ -213,6 +217,19 @@ private fun AppCovers(model: AppModel) {
     }
 }
 
+/** The screen saver (docs/design/standby.md, S2): over every screen and whatever covers one, and under the hub's page and a node's call. */
+@Composable
+private fun SaverLayer(model: AppModel, isHidden: Boolean) {
+    val isUp = model.saver.isUp
+    val opacity by animateFloatAsState(if (isUp) 1f else 0f, Motion.Screen.spec(LocalReduceMotion.current), label = "saver")
+    if (!isUp && opacity == 0f) return
+    if (isUp && !isHidden) BackHandler { model.saver.end() }
+    // The hub's page fades away over it, not under.
+    Box(Modifier.fillMaxSize().zIndex(1f).graphicsLayer { alpha = opacity }.hidden(isHidden || !isUp)) {
+        ShowsIdentity { CarriesLiveLine { SaverView() } }
+    }
+}
+
 /**
  * The hub's page as the screen (docs/design/screen-s1.md, S2 and S4): over every screen and whatever covers one, and under a
  * node's call. It is there before it is seen, under the app: a page in no window plays nothing, and what cannot be shown should
@@ -245,6 +262,7 @@ private fun ScreenContent(shown: Screen) = when (shown) {
     Screen.Journal -> JournalScreen()
     Screen.Hub -> HubScreen()
     Screen.Alarms -> AlarmsScreen()
+    Screen.Standby -> StandbyScreen()
     Screen.Device -> DeviceScreen()
     Screen.Clock -> ClockScreen()
     Screen.Settings -> SettingsScreen()
@@ -301,6 +319,9 @@ private suspend fun AppModel.followScreen() = coroutineScope {
     on({ fleet.device.screen to mode }) { (page, mode) -> page?.isEarth = mode == DisplayMode.Earth }
     // Another had the cameras when a node rang: it rings now.
     on({ live.isFilming }, atFirst = false) { if (!it) calls.look() }
+    // Standby, which brings the screen saver back.
+    on({ standby.isOn }) { followStandby(isShown = true) }
+    on({ standby.settings }, atFirst = false) { calls.standbyChanged() }
     // Unpaired, or no longer allowed: there is nothing left to show there.
     on({ fleet.showsTab }, atFirst = false) { if (!it && screen.tab == Screen.Boards) screen = Screen.Settings }
 }

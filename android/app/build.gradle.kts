@@ -9,7 +9,7 @@ android {
     // Of :native: it strips what goes into the app.
     ndkVersion = "27.2.12479018"
     defaultConfig {
-        minSdk = 28
+        minSdk = 24
         applicationId = "org.fractonica.clock"
         targetSdk = 36
         versionCode = 1
@@ -17,7 +17,11 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildFeatures { compose = true; buildConfig = true }
-    compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+        isCoreLibraryDesugaringEnabled = true
+    }
     lint { warningsAsErrors = false; abortOnError = true; checkDependencies = false }
     testOptions { unitTests.isReturnDefaultValues = true }
     // The private hub of the tests, shared with the modules that need one too.
@@ -47,6 +51,7 @@ configurations.matching { it.name.endsWith("UnitTestRuntimeClasspath") }.configu
 }
 
 dependencies {
+    coreLibraryDesugaring(libs.desugar)
     implementation(project(":kit"))
     implementation(project(":look"))
     implementation(libs.lifecycle.process)

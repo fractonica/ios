@@ -199,7 +199,7 @@ final class CallTests: XCTestCase {
         XCTAssertEqual(world.entries[0].blobs.map(\.name), ["reel", nil, "back", "front"])
     }
 
-    /// It films from the pick-up on, and until it is hung up (the owner, 2026-12-23).
+    /// It films from the pick-up on, and until it is hung up, for a Preon at the longest (the owner, 2026-12-26).
     func testAnAnsweredCallFilmsAtOnceAndEndsOnlyWhenItIsHungUp() async throws {
         let node = nodes(1)[0]
         let world = MadeWorld(now: node.rings)
@@ -207,14 +207,16 @@ final class CallTests: XCTestCase {
         XCTAssertNil(call.balance(at: node.instant), "nothing is filmed yet")
         call.open(.answered)
         try await eventually { call.isFilming }
-        XCTAssertNil(world.cameras.lasts, "nothing says how long it may run")
+        let longest = try XCTUnwrap(world.cameras.lasts)(.now)
+        XCTAssertEqual(longest, StoryFilming.longest(clock, from: node.rings), accuracy: 2)
+        XCTAssertGreaterThan(longest, 24 * StoryFilming.flavon(clock, from: node.rings))
         // The ring round the button: half full at the node, full once the node is in the middle.
         let began = try XCTUnwrap(call.began)
         XCTAssertEqual(Double(began.microseconds(since: node.rings)) / 1_000_000, 0, accuracy: 2)
         XCTAssertEqual(try XCTUnwrap(call.balance(at: began)), 0)
         XCTAssertEqual(try XCTUnwrap(call.balance(at: node.instant)), 0.5, accuracy: 1e-6)
         XCTAssertEqual(try XCTUnwrap(call.balance(at: moved(node.instant, 21))), 1)
-        // Long after that it still films.
+        // While its cameras film, so does it.
         world.now = moved(node.instant, 3_600)
         try await Task.sleep(for: .milliseconds(50))
         XCTAssertEqual(call.phase, .filming)
@@ -243,7 +245,7 @@ final class CallTests: XCTestCase {
         let call = try XCTUnwrap(calls.session)
         XCTAssertEqual(call.phase, .filming)
         try await eventually { call.isFilming }
-        XCTAssertNil((call.cameras as? MadeCameras)?.lasts)
+        XCTAssertNotNil((call.cameras as? MadeCameras)?.lasts)
         call.hangUp()
         try await eventually { world.entries.map(\.outcome) == [.answered] && calls.session == nil }
         // Later than a Preon after the node it does not.
@@ -362,6 +364,35 @@ final class CallTests: XCTestCase {
         XCTAssertEqual(world.entries[0].blobs.map(\.type), ["video/quicktime"])
     }
 
+    /// Held while its story is written, a call is let go at once, though the
+    /// writing hangs: no entry, no film, nothing for the next launch.
+    func testACallIsLetGoWhileItsStoryIsWritten() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("fx-shelf-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let world = MadeWorld(now: nodes(1)[0].rings)
+        (world.shelf, world.isStuck) = (CallShelf(folder: folder), true)
+        let call = world.session(nodes(1)[0])
+        call.open(.answered)
+        try await eventually { call.isFilming }
+        await call.takePhoto(.back)
+        call.discard()
+        XCTAssertEqual(call.phase, .filming, "only a story that is written is let go")
+        call.hangUp()
+        try await eventually { world.tries == 1 }
+        XCTAssertEqual(world.shelf.waiting(clock).count, 1)
+        call.discard()
+        XCTAssertEqual(world.over, [nil])
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: folder.path), [])
+        call.discard()
+        XCTAssertEqual(world.over.count, 1)
+        // The writing comes to its end after all: what it made is dropped.
+        world.isStuck = false
+        try await eventually { world.dropped == ["1", "2"] }
+        XCTAssertEqual(world.tries, 1)
+        XCTAssertTrue(world.entries.isEmpty)
+        XCTAssertEqual(world.over.count, 1)
+    }
+
     func testAnEntryThatCouldNotBeKeptIsTriedAgainOrDropped() async throws {
         let world = MadeWorld(now: nodes(1)[0].rings)
         world.keeps = false
@@ -396,7 +427,7 @@ final class CallTests: XCTestCase {
         let calls = await world.model(clock, zone: utc)
         calls.activate()
         try await eventually { world.alarms?.next == node }
-        XCTAssertTrue(calls.willRing)
+        XCTAssertTrue(calls.hushes(node.id), "the app rings it, and not its notification")
         XCTAssertNil(calls.session)
         world.now = node.rings
         calls.look()
@@ -419,7 +450,7 @@ final class CallTests: XCTestCase {
         try await Task.sleep(for: .milliseconds(50))
         XCTAssertEqual(world.entries.map(\.outcome), [.answered])
         calls.rest()
-        XCTAssertFalse(calls.willRing)
+        XCTAssertFalse(calls.hushes(node.id))
     }
 
     func testACallWaitsForAStoryThatIsFilmed() async throws {
@@ -695,7 +726,7 @@ final class CallTests: XCTestCase {
             XCTAssertTrue(kept)
         }
         journal.activate()
-        try await eventually { journal.entries.count == 4 }
+        try await eventually { journal.entries.count == CallOutcome.allCases.count }
         for stored in journal.entries {
             let record = stored.record
             let capture = try XCTUnwrap(record.data["capture"]?.object), outcome = try XCTUnwrap(capture["outcome"]?.string)
@@ -712,13 +743,13 @@ final class CallTests: XCTestCase {
             XCTAssertEqual(capture["rarity"]?.string, outcome == "missed" ? "common" : "epic")
         }
         let captured = await journal.captured(since: a)
-        XCTAssertEqual(captured, Array(repeating: node.instant, count: 4))
+        XCTAssertEqual(captured, Array(repeating: node.instant, count: CallOutcome.allCases.count))
         let later = await journal.captured(since: moved(node.instant, 1))
         XCTAssertTrue(later.isEmpty)
         // One rung to try it is written, and says nothing of a node.
         let test = try XCTUnwrap(NodeAlarms.madeUp(clock, ringing: a))
         _ = await journal.keep(CallEntry(node: test, outcome: .answered, emoji: "🦑"), at: now, zone: utc)
-        try await eventually { journal.entries.count == 5 }
+        try await eventually { journal.entries.count == CallOutcome.allCases.count + 1 }
         XCTAssertNil(journal.entries.first { $0.time == RecordTime.seconds(test.instant) }?.record.data["capture"])
         journal.rest()
     }
@@ -728,7 +759,7 @@ final class CallTests: XCTestCase {
         XCTAssertEqual(model.pinnedCall, nodes(1)[0])
         XCTAssertGreaterThanOrEqual(model.callNow, nodes(1)[0].rings)
         XCTAssertLessThan(model.callNow, nodes(1)[0].instant)
-        XCTAssertFalse(model.calls.willRing)
+        XCTAssertFalse(model.calls.hushes(nodes(1)[0].id))
         XCTAssertFalse(model.alarms.reachesSystem)
         XCTAssertNil(LaunchArguments(["--call", "loud"]).call)
         // Without it a frozen moment stands still for the calls too.
@@ -748,7 +779,7 @@ final class CallTests: XCTestCase {
 
 /// Cameras that film nothing: they answer as a test tells them to.
 @MainActor
-private final class MadeCameras: CallCameras {
+final class MadeCameras: CallCameras {
     let stage = StoryStage()
     let offers = StoryCameras.allCases
     var picture = CallPicture.ready
@@ -794,7 +825,15 @@ private final class MadeCameras: CallCameras {
 
 /// What a call asks of the app, as a test has it.
 @MainActor
-private final class MadeWorld {
+final class MadeWorld {
+    /// Standby, switched off until a test switches it on.
+    let standby = StandbyModel(clock: .saros141, isOffered: true, keeps: false)
+    /// The countdowns that clicked, `nil` for each end of one.
+    private(set) var counted: [StandbyShot?] = []
+    /// The cameras each call asked for.
+    private(set) var wanted: [StoryCameras?] = []
+    private(set) var made: [MadeCameras] = []
+    private(set) var savers = 0
     var now: Instant
     let settle: Double
     var cameras = MadeCameras()
@@ -809,6 +848,8 @@ private final class MadeWorld {
     var shelf = CallShelf(folder: nil)
     private(set) var tries = 0
     private(set) var entries: [CallEntry] = []
+    /// The files of calls that were let go.
+    private(set) var dropped: [String] = []
     private(set) var taken: [CallOutcome] = []
     private(set) var over: [CallOutcome?] = []
     private(set) var shown = 0
@@ -822,7 +863,7 @@ private final class MadeWorld {
 
     var hands: CallHands {
         CallHands(
-            now: { self.now }, ring: { self.isRinging = $0 != nil },
+            now: { self.now }, ring: { self.isRinging = $0 != nil }, count: { self.counted.append($0) },
             write: { film, _, _ in
                 self.tries += 1
                 self.films.append((try? Data(contentsOf: film.url)).map { String(decoding: $0, as: UTF8.self) })
@@ -837,6 +878,7 @@ private final class MadeWorld {
             keepPhotos: { photos in
                 photos.map { BlobRef(hash: UUID().uuidString, type: "image/heic", size: 1, role: "photo", name: $0.side == .front ? "front" : "back") }
             },
+            drop: { self.dropped += $0.map(\.hash) },
             keep: { entry in
                 if self.keeps { self.entries.append(entry) }
                 return self.keeps
@@ -852,18 +894,23 @@ private final class MadeWorld {
     }
 
     /// The calls with the alarms switched on, and no quiet hours.
-    func model(_ clock: Catalogue, zone: TimeZone) async -> CallModel {
-        let alarms = AlarmModel(clock: clock, centre: MemoryAlarmCentre(), asCalls: true, keeps: false)
+    /// - Parameter asCalls: whether a node rings as a call; on a Mac it is a notification.
+    func model(_ clock: Catalogue, zone: TimeZone, asCalls: Bool = true, centre: MemoryAlarmCentre = MemoryAlarmCentre()) async -> CallModel {
+        let alarms = AlarmModel(clock: clock, centre: centre, asCalls: asCalls, keeps: false)
         self.alarms = alarms
         await alarms.setQuiet(QuietHours(isOn: false), now: now, zone: zone)
         await alarms.setOn(true, now: now, zone: zone)
-        return CallModel(clock: clock, alarms: alarms, log: CallLog(keeps: false), ringsItself: true, world: .init(
-            now: { self.now }, zone: { zone }, hands: hands, makeCameras: { MadeCameras() }, isBusy: { self.isBusy },
-            captured: { _ in self.captured }, unwritten: { self.shelf.waiting(clock) }, writesMissed: writesMissed, showJournal: { self.shown += 1 }))
+        return CallModel(clock: clock, alarms: alarms, standby: standby, log: CallLog(keeps: false), ringsItself: true, world: .init(
+            now: { self.now }, zone: { zone }, hands: hands, makeCameras: { wanted in
+                self.wanted.append(wanted)
+                self.made.append(MadeCameras.like(self.cameras))
+                return self.made[self.made.count - 1]
+            }, isBusy: { self.isBusy },
+            captured: { _ in self.captured }, unwritten: { self.shelf.waiting(clock) }, writesMissed: writesMissed, showJournal: { self.shown += 1 }, showSaver: { self.savers += 1 }))
     }
 }
 
-private extension MadeCameras {
+extension MadeCameras {
     /// New ones that answer as `cameras` do.
     static func like(_ cameras: MadeCameras) -> MadeCameras {
         let made = MadeCameras()

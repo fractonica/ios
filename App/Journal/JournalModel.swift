@@ -310,7 +310,7 @@ final class JournalModel {
 
     /// What an entry's `capture` says of the node it was written at: when
     /// the node is, in Unix seconds as every record's time is, the longest
-    /// period that has it, which of the two nodes it is (`start`, `node`),
+    /// period that has it, which point it is (`start`, `peak`, `node`, `valley`),
     /// how rare such a node is, and how its call went. The names are the old
     /// journal's (`fractonica/clock`, hub/API.md).
     nonisolated static func capture(of node: HelionNode, _ outcome: CallOutcome? = nil) -> JSONObject {
@@ -323,10 +323,10 @@ final class JournalModel {
     }
 
     /// Writes the entry of a call: at its node, with its emoji and how it
-    /// went for a title. A call rung to try it is no node's: its entry has
-    /// no `capture`.
-    func keep(_ call: CallEntry, at now: Instant, zone: TimeZone) async -> Bool {
-        let entry = JournalEntry(emoji: call.emoji, title: call.outcome.title)
+    /// went for a title, or the one given. A call rung to try it is no
+    /// node's: its entry has no `capture`.
+    func keep(_ call: CallEntry, title: String? = nil, at now: Instant, zone: TimeZone) async -> Bool {
+        let entry = JournalEntry(emoji: call.emoji, title: title ?? call.outcome.title)
         var record = entry.record(
             time: RecordTime.seconds(call.node.instant), zone: zone.identifier, blobs: call.blobs, now: RecordTime.seconds(now))
         if !call.node.isTest { record.data["capture"] = .object(JournalModel.capture(of: call.node, call.outcome)) }
@@ -468,11 +468,15 @@ final class JournalModel {
     /// and its still. Only for a draft that was never saved: a file an
     /// entry names stays, whatever becomes of the entry.
     func forgetStory(in blobs: [BlobRef]) {
-        let story = blobs.filter { $0.role == "video" || $0.role == "poster" }
-        guard !story.isEmpty else { return }
+        forgetFiles(blobs.filter { $0.role == "video" || $0.role == "poster" })
+    }
+
+    /// Drops files that no entry names.
+    func forgetFiles(_ blobs: [BlobRef]) {
+        guard !blobs.isEmpty else { return }
         let files = files
         Task.detached(priority: .utility) {
-            for blob in story { files.removeOwn(blob) }
+            for blob in blobs { files.removeOwn(blob) }
         }
     }
 

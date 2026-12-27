@@ -7,12 +7,16 @@ import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import org.fractonica.clock.alarms.HelionNode
 import org.fractonica.clock.alarms.RingTone
 import org.fractonica.clock.journal.PhotoEncoder
+import org.fractonica.clock.standby.StandbyShot
+import org.fractonica.clock.standby.StandbyTrouble
 import org.fractonica.clock.stories.StoryCameras
 import org.fractonica.clock.stories.StoryFilming
 import org.fractonica.clock.stories.StorySide
@@ -44,8 +48,7 @@ interface CallCameras {
     fun turn(to: StoryCameras)
 
     /**
-     * Films until [stopFilming]; where there is a `lasts`, for as many seconds as it says at the longest, told the moment of the
-     * first frame. Both are called on a thread of the cameras'.
+     * Films until [stopFilming], for as many seconds as `lasts` says at the longest, told the moment of the first frame. Both are called on a thread of the cameras'.
      */
     suspend fun film(lasts: ((Instant) -> Double)?, began: (Instant) -> Unit): StoryStage.Film?
 
@@ -82,6 +85,8 @@ class CallHands(
     val now: () -> Instant,
     /** Rings with a sound; `null` ends the ringing. */
     val ring: (RingTone?) -> Unit = {},
+    /** Clicks softly at each Blink of a countdown from now on; `null` ends it. */
+    val count: (StandbyShot?) -> Unit = {},
     /**
      * Makes a story of what was filmed: the video and its still, as an entry lists them, with a sound at the node; `null` when it
      * could not be written. Told how far it is, 0 ... 1, on any thread.
@@ -101,10 +106,14 @@ class CallHands(
  * One call: a node that rings, and what comes of it, as the first Fractonica app did it (docs/design/calls.md).
  *
  * - **Answered**: nothing more is asked. The cameras run from the first ring, and film from the pick-up until it is hung up,
- *   however long that is (the owner, 2026-12-23). Then the story is made and the entry written.
+ *   for a Preon at the longest (the owner, 2026-12-26). Then the story is made and the entry written; until it is, the call can
+ *   be let go ([discard]).
  * - **Muted**: the same with the screen dark; nobody looks at it, so its film ends by itself a Flavon after the node.
  * - **Declined**: a photo from each camera.
  * - **Rung out**: an entry that says it was missed.
+ *
+ * In standby (docs/design/standby.md) nothing rings and nobody answers: the Blinks to the film are counted, the front camera films
+ * from a Flavon before the event to a Flavon after it, and the entry is written.
  *
  * @param emoji the caller's picture, and then the entry's.
  * @param scope the main thread's: what the call does goes on in it.
@@ -115,10 +124,20 @@ class CallSession(
     private val scope: CoroutineScope, private val settle: Duration = 1.seconds,
 ) {
     /** How the call comes to the app: still ringing, or taken on the alarm. */
-    enum class Start { Ringing, Answered, Declined }
+    sealed interface Start {
+        data object Ringing : Start
+        data object Answered : Start
+        data object Declined : Start
+
+        /** Nobody is asked: it counts down and films by itself. */
+        data class Standby(val shot: StandbyShot) : Start
+    }
 
     sealed interface Phase {
         data object Ringing : Phase
+
+        /** Standby: the Blinks to the film are counted. */
+        data object Counting : Phase
         data object Filming : Phase
         data object Writing : Phase
 
@@ -135,6 +154,15 @@ class CallSession(
 
     /** Picked up by Mute: the screen stays dark. */
     var isMuted by mutableStateOf(false)
+        private set
+
+    /** The capture this is, in standby. */
+    var shot: StandbyShot? by mutableStateOf(null)
+        private set
+    val isStandby: Boolean get() = shot != null
+
+    /** Why nothing came of it, in standby. */
+    var trouble: StandbyTrouble? = null
         private set
     var picture by mutableStateOf(CallPicture.None)
         private set
@@ -174,6 +202,9 @@ class CallSession(
     private var footage: File? = null
     private var entry: CallEntry? = null
 
+    /** The entry is being written: it is too late to let the call go. */
+    private var isKeeping = false
+
     /** What it does next, when what it does now is done. */
     private fun next(body: suspend () -> Unit) {
         val before = work
@@ -211,6 +242,7 @@ class CallSession(
             }
             Start.Answered -> answer()
             Start.Declined -> decline()
+            is Start.Standby -> count(start.shot)
         }
     }
 
@@ -244,7 +276,7 @@ class CallSession(
                 // The first frame's moment is the device's; the call's own clock may be pinned.
                 val shift = hands.now().microseconds(since = Instant.now)
                 film = cameras.film(
-                    lasts = if (muted) { start -> mutedLength(start.advanced(shift)) } else null,
+                    lasts = { start -> start.advanced(shift).let { if (muted) mutedLength(it) else StoryFilming.longest(clock, from = it) } },
                     began = { start -> scope.launch { filmingBegan(start.advanced(shift)) } },
                 )
             }
@@ -285,6 +317,63 @@ class CallSession(
     fun hangUp() {
         if (phase != Phase.Filming || !hungUp.complete(Unit)) return
         cameras.stopFilming()
+    }
+
+    // Standby
+
+    /** Counts the Blinks to the film and films by itself (D3 to D5). Come too late for the whole of it, it begins where it stands (D13). */
+    private fun count(shot: StandbyShot) {
+        this.shot = shot
+        phase = Phase.Counting
+        hands.count(shot)
+        next { stand(shot) }
+    }
+
+    private suspend fun stand(shot: StandbyShot) {
+        // Nobody is there to be asked: that was done when it was switched on.
+        picture = cameras.start(asks = false)
+        isPictureKnown = true
+        if (picture != CallPicture.Ready) {
+            trouble = if (picture == CallPicture.None) StandbyTrouble.NoCamera else StandbyTrouble.Refused
+            return pass()
+        }
+        // The cameras changed the app's sound: it clicks on in the new one.
+        if (!hungUp.isCompleted) hands.count(shot)
+        while (!hungUp.isCompleted) {
+            val left = shot.films.microseconds(since = hands.now())
+            if (left <= 0) break
+            withTimeoutOrNull(left.microseconds) { hungUp.await() }
+        }
+        if (hungUp.isCompleted || shot.ends.microseconds(since = hands.now()) <= 1_000_000) return pass()
+        hands.count(null)
+        phase = Phase.Filming
+        onTaken(CallOutcome.Standby)
+        val shift = hands.now().microseconds(since = Instant.now)
+        film = cameras.film(
+            lasts = { start -> (shot.ends.microseconds(since = start.advanced(shift)) / 1_000_000.0).coerceAtLeast(1.0) },
+            began = { start -> scope.launch { filmingBegan(start.advanced(shift)) } },
+        )
+        isFilming = false
+        cameras.stop()
+        if (film == null) {
+            trouble = StandbyTrouble.NoCamera
+            onOver(null)
+            return
+        }
+        entry = CallEntry(node, CallOutcome.Standby, emoji)
+        finish()
+    }
+
+    /** This one is not filmed: pressed in the countdown, or the app was left in it. */
+    fun letPass() {
+        if (phase != Phase.Counting || !hungUp.complete(Unit)) return
+        hands.count(null)
+    }
+
+    private suspend fun pass() {
+        hands.count(null)
+        cameras.stop()
+        onOver(null)
     }
 
     // While it films
@@ -343,10 +432,7 @@ class CallSession(
             val tell: (Double) -> Unit = { part -> scope.launch { written = part } }
             // It may have failed for want of what another app had: once more, whole.
             val made = hands.write(film, node, tell) ?: hands.write(film, node, tell) ?: hands.keepFilm(film)
-            if (made == null) {
-                phase = Phase.Failed
-                return
-            }
+            if (made == null) return fail()
             entry = entry.copy(blobs = made)
             this.film = null
             footage = film.url
@@ -356,14 +442,47 @@ class CallSession(
             photos = emptyList()
         }
         this.entry = entry
-        if (!hands.keep(entry)) {
-            phase = Phase.Failed
-            return
+        currentCoroutineContext().ensureActive()
+        isKeeping = true
+        val isKept = try {
+            hands.keep(entry)
+        } finally {
+            isKeeping = false
         }
+        if (!isKept) return fail()
         this.entry = null
         forget()
         phase = Phase.Ended(entry.outcome)
         onOver(entry.outcome)
+    }
+
+    /**
+     * It could not be kept. The page says so and waits for the person; in standby nobody is there: it stays on the shelf, and is
+     * written at the next launch.
+     */
+    private fun fail() {
+        phase = Phase.Failed
+        if (!isStandby) return
+        trouble = StandbyTrouble.NotKept
+        onOver(null)
+    }
+
+    /**
+     * Lets go of the call while its story is written: the film, the photos and the entry to be. It does not wait for the writing
+     * to end.
+     */
+    fun discard() {
+        val outcome = entry?.outcome
+        if (phase != Phase.Writing || isKeeping || outcome == null) return
+        work?.cancel()
+        forget()
+        film = null
+        entry = null
+        photos = emptyList()
+        phase = Phase.Ended(outcome)
+        // It may have been on its way to the disk just then.
+        next { hands.unshelve(node) }
+        onOver(null)
     }
 
     /** Keeps it after all, from its failed page. */

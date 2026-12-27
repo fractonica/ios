@@ -382,6 +382,11 @@ class DeviceModel private constructor(
 
     private fun tap() {
         val vibrator = ThisDevice.context?.getSystemService(Vibrator::class.java) ?: return
+        if (Build.VERSION.SDK_INT < 26) {
+            @Suppress("DEPRECATION")
+            vibrator.vibrate(40)
+            return
+        }
         vibrator.vibrate(
             if (Build.VERSION.SDK_INT >= 29) VibrationEffect.createPredefined(VibrationEffect.EFFECT_HEAVY_CLICK)
             else VibrationEffect.createOneShot(40, VibrationEffect.DEFAULT_AMPLITUDE))

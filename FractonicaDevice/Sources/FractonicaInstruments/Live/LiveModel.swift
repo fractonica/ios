@@ -14,8 +14,8 @@ import FractonicaNode
 public final class LiveModel: Telling {
     /// Who needs a camera or the microphone for itself. The app comes before its hub.
     public enum Taker: Hashable, Sendable {
-        /// The story camera: both cameras and the microphone, and with the front camera the
-        /// light. The lamp would light the film, and the vibration would be heard in it.
+        /// The story camera: both cameras (a Mac's one, in standby) and the microphone, and with the
+        /// front camera the light. The lamp would light the film, and the vibration would be heard in it.
         case story
         /// The code scanner. It needs the back camera; iOS runs one plain
         /// session at a time, so the front one rests as well.
@@ -25,10 +25,9 @@ public final class LiveModel: Telling {
         /// A node calls, from its first ring on.
         case call
 
-        /// A Mac has neither, so its camera is not among them.
         var takes: Set<LiveInstrument> {
             switch self {
-            case .story: return [.back, .front, .mic, .light, .torch, .haptic, .screen]
+            case .story: return [.back, .front, .cam, .mic, .light, .torch, .haptic, .screen]
             case .scanner: return [.back, .front, .light, .torch, .screen]
             case .entry, .call: return [.screen]
             }

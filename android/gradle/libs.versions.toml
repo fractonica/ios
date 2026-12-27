@@ -13,6 +13,8 @@ zxing = "3.5.4"
 junit = "4.13.2"
 testRunner = "1.7.0"
 webkit = "1.14.0"
+# Android 7 has no java.time and no java.nio.file: the build brings them.
+desugar = "2.1.5"
 
 [libraries]
 compose-foundation = { module = "androidx.compose.foundation:foundation", version.ref = "compose" }
@@ -31,6 +33,7 @@ sqlite-bundled = { module = "androidx.sqlite:sqlite-bundled", version.ref = "sql
 zxing = { module = "com.google.zxing:core", version.ref = "zxing" }
 webkit = { module = "androidx.webkit:webkit", version.ref = "webkit" }
 junit = { module = "junit:junit", version.ref = "junit" }
+desugar = { module = "com.android.tools:desugar_jdk_libs_nio", version.ref = "desugar" }
 test-runner = { module = "androidx.test:runner", version.ref = "testRunner" }
 
 [plugins]

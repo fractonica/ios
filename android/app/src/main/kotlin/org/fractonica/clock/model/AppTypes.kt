@@ -4,12 +4,13 @@ package org.fractonica.clock.model
  * The screens: the four of design/README.md ruling 4, SEQUENCE (the names of the Helions) and NUCLIDE (the phase of a Nuclide on
  * its flower), the owner's additions, then JOURNAL (what was written down, each entry at its moment) and HUB (the link to the hub
  * that keeps the records, docs/design/unify-u1-stage2.md), and CLOCK and SETTINGS, the pages of the owner's three tabs and a small
- * fourth (docs/design/tabs-alarms-stories.md), DEVICE (what the phone lends its hub, docs/design/phone-p1-stage-a.md), and BOARDS
- * with the pages of a board and of one of its instruments (docs/design/unify-u1-stage3.md). [rawValue] is the word a launch
+ * fourth (docs/design/tabs-alarms-stories.md), STANDBY (the screen saver and the events that film themselves, docs/design/standby.md),
+ * DEVICE (what the phone lends its hub, docs/design/phone-p1-stage-a.md), and BOARDS with the pages of a board and of one of its
+ * instruments (docs/design/unify-u1-stage3.md). [rawValue] is the word a launch
  * argument and a picture's file name use; [word] is what is engraved.
  */
 enum class Screen {
-    Now, Ladder, Lens, Wave, Sequence, Nuclide, Journal, Hub, Clock, Settings, Alarms, Device, Boards, Board, Instrument;
+    Now, Ladder, Lens, Wave, Sequence, Nuclide, Journal, Hub, Clock, Settings, Alarms, Standby, Device, Boards, Board, Instrument;
 
     /** `now`, `ladder`, `lens` ... */
     val rawValue: String get() = name.lowercase()
@@ -18,15 +19,15 @@ enum class Screen {
     val word: String get() = name.uppercase()
 
     /**
-     * The tab a screen belongs to, whose sigil is lit while it is shown: the pentagon and its five are CLOCK's, HUB, ALARMS and
-     * DEVICE are SETTINGS's.
+     * The tab a screen belongs to, whose sigil is lit while it is shown: the pentagon and its five are CLOCK's, HUB, ALARMS,
+     * STANDBY and DEVICE are SETTINGS's.
      */
     val tab: Screen
         get() = when (this) {
             Now -> Now
             Journal -> Journal
             Clock, Ladder, Lens, Wave, Sequence, Nuclide -> Clock
-            Settings, Hub, Alarms, Device -> Settings
+            Settings, Hub, Alarms, Standby, Device -> Settings
             Boards, Board, Instrument -> Boards
         }
 
@@ -34,8 +35,8 @@ enum class Screen {
     val isOfPentagon: Boolean get() = this in pentagon
 
     /**
-     * The key that opens the screen on a keyboard, with Ctrl held; `null` for HUB, ALARMS and DEVICE, which are opened from
-     * SETTINGS, and for the pages BOARDS opens.
+     * The key that opens the screen on a keyboard, with Ctrl held; `null` for HUB, ALARMS, STANDBY and DEVICE, which are
+     * opened from SETTINGS, and for the pages BOARDS opens.
      */
     val key: Char?
         get() = when (this) {
@@ -49,7 +50,7 @@ enum class Screen {
             Nuclide -> '8'
             Boards -> '9'
             Settings -> ','
-            Hub, Alarms, Device, Board, Instrument -> null
+            Hub, Alarms, Standby, Device, Board, Instrument -> null
         }
 
     /** What the screen is, for assistive technology. Fractonica words only (it is said in pure mode too). */
@@ -64,8 +65,9 @@ enum class Screen {
             Journal -> "Journal: what was written down, each entry at its moment"
             Hub -> "Hub: the link to the hub that keeps the records"
             Clock -> "Clock: the ladder, the lens, the wave, the sequence and the Nuclide"
-            Settings -> "Settings: the hub, the alarms and what this device lends"
+            Settings -> "Settings: the hub, the alarms, standby and what this device lends"
             Alarms -> "Alarms: a ring before each node of a Helion"
+            Standby -> "Standby: the screen saver, and the events that film themselves"
             Device -> "Device: what this one lends its hub, each with its switch"
             Boards -> "Boards: the devices the hub keeps, and what each one has"
             Board -> "Board: one device and its instruments"

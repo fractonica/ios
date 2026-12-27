@@ -16,7 +16,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.fractonica.clock.calls.CallRinger
 import org.fractonica.clock.calls.EmojiCatalog
-import org.fractonica.kit.Quarter
 
 /**
  * Rings a node while the app is not in front, and holds the app awake while a call it was left in comes to its end.
@@ -73,7 +72,7 @@ class RingingService : Service() {
             val kind = NodeKind.of(alarm.kind) ?: NodeKind.Node
             if (alarm.node != 0L) {
                 Notices.missed(
-                    this@RingingService, alarm.title, if (kind == NodeKind.Start) "Begins" else Quarter.Node.name, alarm.body.lineSequence().first(),
+                    this@RingingService, alarm.title, kind.what, alarm.body.lineSequence().first(),
                     NodePress(alarm.node, kind, NodePress.Act.Open),
                 )
             }

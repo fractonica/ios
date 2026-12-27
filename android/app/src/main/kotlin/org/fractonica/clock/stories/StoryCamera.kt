@@ -14,6 +14,8 @@ import android.media.AudioRecord
 import android.media.AudioTimestamp
 import android.media.MediaRecorder
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.Process
 import android.os.SystemClock
 import androidx.lifecycle.DefaultLifecycleObserver
@@ -281,7 +283,8 @@ class StoryCamera(private val stage: StoryStage, private val hears: Boolean = tr
                 }
             }
             try {
-                manager.openCamera(lens.id, executor, told)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) manager.openCamera(lens.id, executor, told)
+                else manager.openCamera(lens.id, told, Handler(Looper.getMainLooper()))
             } catch (_: CameraAccessException) {
                 answer.resume(null)
             } catch (_: SecurityException) {
@@ -314,9 +317,14 @@ class StoryCamera(private val stage: StoryStage, private val hears: Boolean = tr
                 }
             }
             try {
-                part.device.createCaptureSession(
-                    SessionConfiguration(SessionConfiguration.SESSION_REGULAR, listOf(OutputConfiguration(eye.surface)), executor, told),
-                )
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    part.device.createCaptureSession(
+                        SessionConfiguration(SessionConfiguration.SESSION_REGULAR, listOf(OutputConfiguration(eye.surface)), executor, told),
+                    )
+                } else {
+                    @Suppress("DEPRECATION")
+                    part.device.createCaptureSession(listOf(eye.surface), told, Handler(Looper.getMainLooper()))
+                }
             } catch (_: CameraAccessException) {
                 answer.resume(null)
             } catch (_: IllegalStateException) {

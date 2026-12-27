@@ -11,10 +11,10 @@ import CoreGraphics
 /// and of one of its instruments (docs/design/unify-u1-stage3.md). The raw value is the word a launch
 /// argument and a snapshot file name use; ``word`` is what is engraved.
 enum Screen: String, CaseIterable, Sendable {
-    case now, ladder, lens, wave, sequence, nuclide, journal, hub, clock, settings, alarms, device, boards, board, instrument
+    case now, ladder, lens, wave, sequence, nuclide, journal, hub, clock, settings, alarms, standby, device, boards, board, instrument
 
     /// `NOW`, `LADDER`, `LENS`, `WAVE`, `SEQUENCE`, `NUCLIDE`, `JOURNAL`,
-    /// `HUB`, `CLOCK`, `SETTINGS`, `ALARMS`, `DEVICE`, `BOARDS`, `BOARD`, `INSTRUMENT`.
+    /// `HUB`, `CLOCK`, `SETTINGS`, `ALARMS`, `STANDBY`, `DEVICE`, `BOARDS`, `BOARD`, `INSTRUMENT`.
     var word: String { rawValue.uppercased() }
 
     /// The tabs, in the order of the row and the rail: the three the owner
@@ -30,13 +30,13 @@ enum Screen: String, CaseIterable, Sendable {
     static let pentagon: [Screen] = [.ladder, .lens, .wave, .sequence, .nuclide]
 
     /// The tab a screen belongs to, whose sigil is lit while it is shown:
-    /// the pentagon and its five are CLOCK's, HUB, ALARMS and DEVICE are SETTINGS's.
+    /// the pentagon and its five are CLOCK's, HUB, ALARMS, STANDBY and DEVICE are SETTINGS's.
     var tab: Screen {
         switch self {
         case .now: return .now
         case .journal: return .journal
         case .clock, .ladder, .lens, .wave, .sequence, .nuclide: return .clock
-        case .settings, .hub, .alarms, .device: return .settings
+        case .settings, .hub, .alarms, .standby, .device: return .settings
         case .boards, .board, .instrument: return .boards
         }
     }
@@ -45,7 +45,7 @@ enum Screen: String, CaseIterable, Sendable {
     var isOfPentagon: Bool { Screen.pentagon.contains(self) }
 
     /// The key that opens the screen on a Mac with ⌘ held; `nil` for HUB,
-    /// ALARMS and DEVICE, which are opened from SETTINGS, and for the pages BOARDS opens.
+    /// ALARMS, STANDBY and DEVICE, which are opened from SETTINGS, and for the pages BOARDS opens.
     var key: Character? {
         switch self {
         case .now: return "1"
@@ -58,7 +58,7 @@ enum Screen: String, CaseIterable, Sendable {
         case .nuclide: return "8"
         case .boards: return "9"
         case .settings: return ","
-        case .hub, .alarms, .device, .board, .instrument: return nil
+        case .hub, .alarms, .standby, .device, .board, .instrument: return nil
         }
     }
 
@@ -76,8 +76,9 @@ enum Screen: String, CaseIterable, Sendable {
         case .journal: what = "Journal: what was written down, each entry at its moment"
         case .hub: what = "Hub: the link to the hub that keeps the records"
         case .clock: what = "Clock: the ladder, the lens, the wave, the sequence and the Nuclide"
-        case .settings: what = "Settings: the hub, the alarms and what this device lends"
+        case .settings: what = "Settings: the hub, the alarms, standby and what this device lends"
         case .alarms: what = "Alarms: a ring before each node of a Helion"
+        case .standby: what = "Standby: the screen saver, and the events that film themselves"
         case .device: what = "Device: what this one lends its hub, each with its switch"
         case .boards: what = "Boards: the devices the hub keeps, and what each one has"
         case .board: what = "Board: one device and its instruments"

@@ -31,19 +31,6 @@ public enum PhoneCamera {
             .supportedMultiCamDeviceSets.contains { $0.contains(back) && $0.contains(front) }
     }()
 
-    /// Whether the person was asked for it, whatever they said.
-    public static func wasAsked(_ kind: AVMediaType) -> Bool { AVCaptureDevice.authorizationStatus(for: kind) != .notDetermined }
-
-    /// Whether the system lets the app use the cameras, or the microphone.
-    /// The person is asked where they were not asked yet.
-    public static func allowed(_ kind: AVMediaType) async -> Bool {
-        switch AVCaptureDevice.authorizationStatus(for: kind) {
-        case .authorized: return true
-        case .notDetermined: return await AVCaptureDevice.requestAccess(for: kind)
-        default: return false
-        }
-    }
-
     /// Thirty frames a second of 16 : 9, `height` lines, eight bits a colour.
     public static func set(_ input: AVCaptureDeviceInput, height: Int, together: Bool) -> Bool {
         let device = input.device, rate = CMTime(value: 1, timescale: 30)

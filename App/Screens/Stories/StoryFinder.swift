@@ -52,7 +52,6 @@ struct FullDisplay<Content: View>: View {
     }
 }
 
-#if os(iOS)
 /// What is filmed, under the phone's own camera and as large as it goes,
 /// with the strip over it as it is written into the file. The buttons are
 /// laid over it by the screen that shows it: the story camera, or a node's
@@ -125,4 +124,3 @@ struct StoryFinder: View {
         }
     }
 }
-#endif

@@ -174,10 +174,6 @@ struct JournalScreen: View {
         // bring the system's status bar back, and with it an Earth clock.
         #if os(iOS)
         .fullScreenCover(isPresented: composing) { composer }
-        // The hub puts nothing over an entry that is being written.
-        .onChange(of: draft != nil) { _, writes in
-            if writes { model.live.hold(.entry) } else { model.live.giveBack(.entry) }
-        }
         // The story camera takes the whole screen too. When it has made a
         // story it closes, and then the composer opens with the story in it.
         .fullScreenCover(item: $filming, onDismiss: afterFilming) { _ in
@@ -188,8 +184,13 @@ struct JournalScreen: View {
                 .showsIdentity(model, theme, space)
         }
         #else
-        .sheet(isPresented: composing) { composer }
+        .sheet(isPresented: composing) { composer.carriesCall(model) }
         #endif
+        // The hub puts nothing over an entry that is being written, and the
+        // screen saver does not come.
+        .onChange(of: draft != nil) { _, writes in
+            if writes { model.live.hold(.entry) } else { model.live.giveBack(.entry) }
+        }
     }
 }
 

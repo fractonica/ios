@@ -48,14 +48,18 @@ object NuclideRenderer {
     ) {
         drawTitle(reading, figure, sky, geometry, ink)
         if (reading.stops <= 0) return
-        val flower = flower.takeIf { it.petals == reading.stops && it.bins == reading.bins } ?: NuclideFlower(reading.stops, reading.bins)
-        ink.layer(1 - figure) {
-            drawFlower(reading, flower, geometry, ink = this)
-            drawStops(reading, flower, geometry, ink = this)
-        }
+        ink.layer(1 - figure) { drawFigure(reading, geometry, ink = this) }
         ink.layer(figure) { NuclideSkyRenderer.draw(sky, earth, geometry, ink = this) }
         drawReading(reading, period, geometry, ink)
         drawPhaseGlyph(reading, period, geometry, ink)
+    }
+
+    /** The flower and its stops alone (the screen saver shows nothing else). */
+    fun drawFigure(reading: NuclideReading, geometry: NuclideGeometry, ink: Ink) {
+        if (reading.stops <= 0) return
+        val flower = flower.takeIf { it.petals == reading.stops && it.bins == reading.bins } ?: NuclideFlower(reading.stops, reading.bins)
+        drawFlower(reading, flower, geometry, ink)
+        drawStops(reading, flower, geometry, ink)
     }
 
     /** `Nuclide`, and what the figure is: the Delta's Nuclides on the flower, or the Earth from the Moon and its cell. */

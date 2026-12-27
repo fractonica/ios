@@ -27,11 +27,13 @@ import org.fractonica.clock.screens.nuclide.NuclideGeometry
 import org.fractonica.clock.screens.nuclide.NuclideRenderer
 import org.fractonica.clock.screens.sequence.SequenceGeometry
 import org.fractonica.clock.screens.sequence.SequenceRenderer
+import org.fractonica.clock.screens.standby.SaverRenderer
 import org.fractonica.clock.screens.wave.WaveLayout
 import org.fractonica.clock.screens.wave.WaveListRenderer
 import org.fractonica.clock.screens.wave.WaveRenderer
 import org.fractonica.clock.screens.wave.WaveStampRenderer
 import org.fractonica.clock.screens.wave.WaveSunRenderer
+import org.fractonica.clock.standby.SaverVariant
 import org.fractonica.kit.Catalogue
 import org.fractonica.kit.Instant
 import org.fractonica.kit.Level
@@ -150,6 +152,29 @@ class ClockDrawingTests {
             assertTrue("$layout $level $earth", ladder > 1000)
             val reading = LensReading.read(clock, at = instant, level = level, zone = if (earth > 0) utc else null)
             assertTrue("$layout $level $earth", inked(layout) { LensRenderer.draw(reading, LensLayout.standard(layout), null, earth, ink = it) } > 1000)
+        }
+    }
+
+    /** Each face of the screen saver, in both shapes: something is drawn, and all of it within the box that places it. */
+    @Test
+    fun theFacesOfTheScreenSaverStayInTheirBoxes() {
+        val side = 1_600
+        for (variant in SaverVariant.entries) for (wide in listOf(false, true)) for (instant in listOf(a, outside)) {
+            val bitmap = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888)
+            val layout = SaverRenderer.layout(wide)
+            val canvas = Canvas(bitmap).apply { translate(side / 2f, side / 2f) }
+            val ink = Ink(canvas, Theme.astrolabe, layout, pixelsPerPoint = 1f, pixelOrigin = Offset(side / 2f, side / 2f))
+            SaverRenderer.draw(variant, clock, instant, utc, wide, globe = null, second = null, ink = ink)
+            val pixels = IntArray(side * side).also { bitmap.getPixels(it, 0, side, 0, 0, side, side) }
+            bitmap.recycle()
+            val touched = pixels.indices.filter { pixels[it] ushr 24 > 40 }
+            // The mirrored Earth is a picture handed in; outside the catalogue nothing stands between its discs.
+            if (variant != SaverVariant.Earths || instant != outside) assertTrue("$variant $wide", touched.size > 60)
+            if (touched.isEmpty()) continue
+            val size = SaverRenderer.size(variant, wide)
+            val across = touched.maxOf { abs(it % side - side / 2) }
+            val down = touched.maxOf { abs(it / side - side / 2) }
+            assertTrue("$variant $wide: $across, $down of $size", across <= size.width / 2 + 3 && down <= size.height / 2 + 3)
         }
     }
 

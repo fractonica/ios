@@ -14,20 +14,43 @@ import org.fractonica.link.records.jsonOf
 import java.time.ZoneId
 
 /**
- * Which of a Helion's two nodes: its start, where its wave rises through zero, or its Node (the core's [Quarter.Node]), where
- * it falls through zero. The raw value is what an entry's `capture.boundary` says.
+ * Which point of a Helion: its start, where its wave rises through zero, or its Node (the core's [Quarter.Node]), where it falls
+ * through zero. These two ring. Its Peak and its Valley, between them, are told of ([PeriodEvents]) and can be captured in standby
+ * (`StandbyShots`). The raw value is what an entry's `capture.boundary` says.
+ *
+ * @param quarter the core's: one Helion's End is where the next one starts.
  */
-enum class NodeKind {
-    Start, Node;
+enum class NodeKind(val quarter: Quarter) {
+    Start(Quarter.End), Peak(Quarter.Peak), Node(Quarter.Node), Valley(Quarter.Valley);
 
     val rawValue: String get() = name.lowercase()
 
+    /** Whether it rings, or is only told of. */
+    val rings: Boolean get() = this == Start || this == Node
+
+    /** `Begins`, or the core's word for the quarter. */
+    val what: String get() = if (this == Start) "Begins" else quarter.name
+
+    /** How STANDBY names them, by the way the wave goes there (the owner, 2026-12-25). */
+    val way: String
+        get() = when (this) {
+            Start -> "Ascent"
+            Peak -> "Peak"
+            Node -> "Descent"
+            Valley -> "Valley"
+        }
+
     companion object {
         fun of(rawValue: String?): NodeKind? = entries.find { it.rawValue == rawValue }
+
+        fun of(quarter: Quarter): NodeKind = entries.first { it.quarter == quarter }
     }
 }
 
-/** One node of a Helion that rings: when it is, when it rings, and what is said of it. Every Fractonica word in it is the core's. */
+/**
+ * One point of a Helion: when it is, when it rings (its start and its Node do), and what is said of it. Every Fractonica word in
+ * it is the core's.
+ */
 data class HelionNode(
     val kind: NodeKind,
     /** The node itself. */
@@ -59,15 +82,15 @@ data class HelionNode(
     /** What it rings with: the sound of its ζ. */
     val tone: RingTone get() = RingTone.of(group)
 
-    /** `Begins` or the core's `Node`: which of the two it is, as a word. */
-    val what: String get() = if (isTest) "A test" else if (kind == NodeKind.Start) "Begins" else Quarter.Node.name
+    /** `Begins`, or the core's `Node`, `Peak`, `Valley`: which it is, as a word. */
+    val what: String get() = if (isTest) "A test" else kind.what
 
     /** The same of the longest period here: `Delta begins`, `Nuclide Node`; `Begins`, `Node` where it is the Helion alone. */
     val whatOfRank: String
         get() = when {
             rank == NodeRank.Helion || isTest -> what
             kind == NodeKind.Start -> "${rank.unit.name} begins"
-            else -> "${rank.unit.name} ${Quarter.Node.name}"
+            else -> "${rank.unit.name} ${kind.what}"
         }
 
     /** Whether it rings at `at`. */
@@ -157,16 +180,13 @@ object NodeAlarms {
     fun upcoming(clock: Catalogue, after: Instant, count: Int, quiet: QuietHours, zone: ZoneId): List<HelionNode> =
         // No more thresholds are read than a queue of `count` can need with sixteen hours of every day quiet.
         clock.thresholds(after).take(maxOf(count, 1) * 12)
-            .mapNotNull { (quarter, instant) -> node(clock, quarter, instant) }
+            .mapNotNull { (quarter, instant) -> ringing(clock, quarter, instant) }
             .filter { it.rings > after && !quiet.holds(it.rings, zone) }
             .take(count).toList()
 
     /** A Helion's End is the next one's start; its Peak and Valley do not ring. */
-    private fun node(clock: Catalogue, quarter: Quarter, at: Instant): HelionNode? = when (quarter) {
-        Quarter.End -> node(clock, NodeKind.Start, at)
-        Quarter.Node -> node(clock, NodeKind.Node, at)
-        Quarter.Peak, Quarter.Valley -> null
-    }
+    private fun ringing(clock: Catalogue, quarter: Quarter, at: Instant): HelionNode? =
+        NodeKind.of(quarter).takeIf { it.rings }?.let { node(clock, it, at) }
 
     /** The node at `at`, read by the core; `null` where the catalogue has none. */
     fun node(clock: Catalogue, kind: NodeKind, at: Instant): HelionNode? = attempt {
@@ -178,7 +198,7 @@ object NodeAlarms {
             closes = clock.instant(byStepping = Unit.Preon, by = 1, from = at),
             rank = NodeRank.of(clock, kind, at), helion = clock.cycle(Level.helion, at).index, group = RingGroup.of(clock, at),
             title = date.helionTitle,
-            subtitle = "${if (kind == NodeKind.Start) "Begins" else Quarter.Node.name} in ${clock.span(rings, at).text()}",
+            subtitle = "${kind.what} in ${clock.span(rings, at).text()}",
             stamp = date.text(DateForm.ShortLetters, finest = Unit.Preon),
         )
     }
@@ -192,8 +212,8 @@ object NodeAlarms {
     /** The node that passes between two moments, if one does. */
     fun passing(clock: Catalogue, from: Instant, to: Instant): HelionNode? =
         clock.thresholds(from).takeWhile { (_, instant) -> instant < to }
-            .firstOrNull { (quarter, _) -> quarter == Quarter.End || quarter == Quarter.Node }
-            ?.let { (quarter, instant) -> node(clock, quarter, instant) }
+            .firstOrNull { (quarter, _) -> NodeKind.of(quarter).rings }
+            ?.let { (quarter, instant) -> ringing(clock, quarter, instant) }
 
     /** The nodes that have rung out between two moments, soonest first. */
     fun rungOut(clock: Catalogue, from: Instant, to: Instant, quiet: QuietHours, zone: ZoneId): List<HelionNode> =

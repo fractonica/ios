@@ -82,7 +82,11 @@ final class TestHub: @unchecked Sendable {
         clientPort = ports.client
         nodePorts = ports.node
         // Whatever else it prints is read and dropped, so it never waits on a full pipe.
-        output.fileHandleForReading.readabilityHandler = { handle in _ = handle.availableData }
+        // At its end the pipe stays readable for good: a handler left there would
+        // spin on a thread of its own for every hub a test had started.
+        output.fileHandleForReading.readabilityHandler = { handle in
+            if handle.availableData.isEmpty { handle.readabilityHandler = nil }
+        }
     }
 
     var address: HubAddress { HubAddress("http://127.0.0.1:\(clientPort)")! }

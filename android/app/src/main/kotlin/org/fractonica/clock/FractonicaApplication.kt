@@ -56,6 +56,7 @@ class FractonicaApplication : Application() {
         override fun onStart(owner: LifecycleOwner) {
             wasSeen = true
             activate()
+            model.followStandby(isShown = true)
             model.openPinnedCall()
         }
 
@@ -71,6 +72,7 @@ class FractonicaApplication : Application() {
             // The clock runs only while it can be seen, and so does the journal's link to its hub. The app is among the hub's
             // devices while it is on screen.
             model.stop()
+            model.followStandby(isShown = false)
             model.journal.rest()
             model.live.rest()
             model.watch.rest()

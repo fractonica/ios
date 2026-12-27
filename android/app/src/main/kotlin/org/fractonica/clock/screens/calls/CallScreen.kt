@@ -77,21 +77,27 @@ import org.fractonica.clock.calls.CallPicture
 import org.fractonica.clock.calls.CallReading
 import org.fractonica.clock.calls.CallSession
 import org.fractonica.clock.calls.callNow
+import org.fractonica.clock.calls.deviceName
 import org.fractonica.clock.model.LocalAppModel
 import org.fractonica.clock.screens.stories.StoryFinder
 import org.fractonica.clock.screens.stories.speaksForPicture
+import org.fractonica.clock.standby.StandbyShots
 import org.fractonica.clock.stories.StoryCameras
 import org.fractonica.clock.stories.StorySide
 import org.fractonica.instruments.Awake
 import org.fractonica.look.EngravedButton
+import org.fractonica.look.HoldButton
 import org.fractonica.look.Line
 import org.fractonica.look.LocalReduceMotion
 import org.fractonica.look.LocalTheme
 import org.fractonica.look.Scribe
+import org.fractonica.look.polar
 import org.fractonica.look.pressed
+import org.fractonica.look.radians
 import org.fractonica.look.spoken
 import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.microseconds
+import org.fractonica.kit.Unit as ClockUnit
 
 /**
  * A node that calls (docs/design/calls.md). It is laid over everything, on its own ground, by the root, or by the page that
@@ -100,6 +106,9 @@ import kotlin.time.Duration.Companion.microseconds
  * While it rings: the caller's picture (the emoji drawn for it), which node it is and how far off, and three answers: slide to
  * answer, Mute, Decline. Answered, the cameras' picture as the story will have it, and one button that hangs up. Nothing is
  * asked after that: the story and the entry are written, and the journal shows them.
+ *
+ * In standby (docs/design/standby.md) nothing rings: the Blinks to the film are counted over the darkened picture, which lights up
+ * as it begins.
  */
 @Composable
 fun CallScreen(call: CallSession) {
@@ -111,10 +120,12 @@ fun CallScreen(call: CallSession) {
         onDispose { Awake.shared.set(Awake.Reason.Call, false) }
     }
     if (isDark) Darkness()
-    if (call.phase == CallSession.Phase.Filming) NodeTap(call)
+    // Not in standby, where the phone stands on something and the film would shake.
+    if (call.phase == CallSession.Phase.Filming && !call.isStandby) NodeTap(call)
     Box(Modifier.fillMaxSize().background(scribe.palette.void)) {
         when (val phase = call.phase) {
             CallSession.Phase.Ringing -> Ringing(call, scribe)
+            CallSession.Phase.Counting -> Counting(call, scribe)
             CallSession.Phase.Filming, CallSession.Phase.Writing -> if (isDark) Dark(call, scribe) else Filming(call, scribe)
             is CallSession.Phase.Ended -> Over(call, phase.outcome, scribe)
             CallSession.Phase.Failed -> Failed(call, scribe)
@@ -125,6 +136,7 @@ fun CallScreen(call: CallSession) {
 
 private fun spoken(call: CallSession): String = when (val phase = call.phase) {
     CallSession.Phase.Ringing -> "Ringing"
+    CallSession.Phase.Counting -> "Counting"
     CallSession.Phase.Filming -> if (call.isMuted) "Muted" else if (call.isFilming) "Filming" else "Answered"
     CallSession.Phase.Writing -> "Writing"
     is CallSession.Phase.Ended -> phase.outcome.title
@@ -221,6 +233,63 @@ private fun Distance(call: CallSession, scribe: Scribe, size: Float) {
     Line(scribe.value(text, size), Modifier.testTag("call.distance"))
 }
 
+// Standby
+
+/** The Blinks to the film, one mark for each round the number, and the event they lead to. */
+@Composable
+private fun Counting(call: CallSession, scribe: Scribe) {
+    val model = LocalAppModel.current
+    val palette = scribe.palette
+    val node = call.node
+    fun read() = call.shot?.let { StandbyShots.blinks(model.clock, to = it.films, from = model.callNow) } ?: 0
+    val left by produceState(read(), call) {
+        while (true) {
+            delay(LOOK / 2)
+            value = read()
+        }
+    }
+    Box(Modifier.fillMaxSize()) {
+        StoryFinder(call.cameras.stage, isSeen = call.picture == CallPicture.Ready, hasBand = true, moment = { model.callNow }, isResting = true)
+        Column(Modifier.align(Alignment.Center).padding(horizontal = 24.dp), Arrangement.spacedBy(22.dp), Alignment.CenterHorizontally) {
+            Box(
+                Modifier.size(232.dp).testTag("call.count").clearAndSetSemantics { contentDescription = "Blinks to the film, $left" },
+                Alignment.Center,
+            ) {
+                CountRing(count = ClockUnit.Flavon.blinks.toInt(), left)
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Line(scribe.value("$left", 76f, weight = scribe.theme.type.readingWeight))
+                    Line(scribe.engraved(ClockUnit.Blink.name(plural = left != 1), 8f, palette.ash))
+                }
+            }
+            Column(
+                Modifier.testTag("call.node").clearAndSetSemantics { contentDescription = "Event, ${node.title}, ${node.kind.way}" },
+                Arrangement.spacedBy(9.dp), Alignment.CenterHorizontally,
+            ) {
+                Line(scribe.value(node.title, 24f))
+                Line(scribe.engraved(node.kind.way, 10f, palette.lumen))
+            }
+        }
+        EngravedButton(
+            "Not this one", scribe, Modifier.align(Alignment.BottomCenter).clearOfEdges().padding(bottom = 40.dp), overPicture = true,
+            identifier = "call.pass", action = call::letPass,
+        )
+    }
+}
+
+/** A mark for each Blink of the countdown, the first at the top and the others clockwise: those to come are lit, those gone engraved. */
+@Composable
+private fun CountRing(count: Int, left: Int) {
+    val palette = LocalTheme.current.palette
+    Canvas(Modifier.fillMaxSize()) {
+        val radius = size.minDimension / 2 - 2.dp.toPx()
+        for (mark in 0 until count) {
+            val angle = (-90 + 360 * (mark + 0.5f) / count).radians
+            val color = if (mark < count - left) palette.etch3 else palette.lumen
+            drawLine(color, center.polar(radius - 11.dp.toPx(), angle), center.polar(radius, angle), 2.dp.toPx(), StrokeCap.Round)
+        }
+    }
+}
+
 // Answered
 
 /**
@@ -232,9 +301,10 @@ private fun Filming(call: CallSession, scribe: Scribe) {
     val hasPicture = call.picture == CallPicture.Ready
     val isResting = call.phase == CallSession.Phase.Writing
     var chosen by remember { mutableStateOf<StoryCameras?>(null) }
-    val offers = if (hasPicture) call.cameras.offers else emptyList()
+    // Standby films with the front camera alone.
+    val offers = if (hasPicture && !call.isStandby) call.cameras.offers else emptyList()
     val wanted = chosen ?: model.storyCameras
-    val seen = if (wanted in offers) wanted else offers.firstOrNull() ?: StoryCameras.Back
+    val seen = if (call.isStandby) StoryCameras.Front else if (wanted in offers) wanted else offers.firstOrNull() ?: StoryCameras.Back
     fun keepPhoto(upper: Boolean) {
         val side = when (seen) {
             StoryCameras.Back -> StorySide.Back
@@ -268,6 +338,7 @@ private fun Words(call: CallSession, scribe: Scribe, modifier: Modifier) {
                 drawRect(palette.etch2)
                 drawRect(palette.lumen, size = Size(size.width * call.written.toFloat(), size.height))
             }
+            HoldButton("Hold to discard", scribe, identifier = "call.discard", action = call::discard)
         }
     }
 }
@@ -316,14 +387,18 @@ private fun Dark(call: CallSession, scribe: Scribe) {
         Modifier.fillMaxSize().clearOfEdges().padding(bottom = 40.dp), Arrangement.spacedBy(16.dp, Alignment.Bottom), Alignment.CenterHorizontally,
     ) {
         Line(scribe.engraved("Muted", 8f, palette.etch3))
-        HangUp(palette.etch2, palette.etch1, films, Modifier.alpha(if (films) 1f else 0f), action = call::hangUp)
+        if (films) {
+            HangUp(palette.etch2, palette.etch1, films, Modifier, action = call::hangUp)
+        } else {
+            HoldButton("Hold to discard", scribe, Modifier.height(68.dp), identifier = "call.discard", action = call::discard)
+        }
     }
 }
 
 @Composable
 private fun Over(call: CallSession, outcome: CallOutcome, scribe: Scribe) = Middle(20.dp, 34.dp) {
     Who(call, scribe)
-    Line(scribe.engraved(outcome.title, 12f, scribe.palette.ash))
+    Line(scribe.engraved(if (outcome == CallOutcome.Standby) LocalAppModel.current.deviceName else outcome.title, 12f, scribe.palette.ash))
 }
 
 @Composable

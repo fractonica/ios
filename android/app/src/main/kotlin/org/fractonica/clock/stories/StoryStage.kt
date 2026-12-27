@@ -7,6 +7,7 @@ import android.opengl.GLES20
 import android.os.Handler
 import android.os.HandlerThread
 import android.view.Surface
+import androidx.core.os.HandlerCompat
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -214,10 +215,10 @@ class StoryStage(
     // Filming
 
     /**
-     * Films until [stop], however long that is (the owner, 2026-12-23). Only a disk that is nearly full, and the four gigabytes
+     * Films until [stop], or as long as `lasts` says. Only a disk that is nearly full, and the four gigabytes
      * a file of the system's holds, end it before.
      *
-     * @param lasts for a film nobody stops: how many seconds it runs, told the moment of the first frame.
+     * @param lasts how many seconds it runs if nobody stops it, told the moment of the first frame.
      * @param began told the moment of the first frame, as it is filmed; on the stage's own thread.
      * @return the film; `null` when nothing was filmed. Whoever is cancelled while it runs ends it, and it is not kept.
      */
@@ -267,7 +268,7 @@ class StoryStage(
     /** Were the cameras to fall silent, a film that nobody stops still ends. */
     private fun endLater(than: Double) {
         queue.removeCallbacksAndMessages(this)
-        queue.postDelayed({ finish() }, this, ((than + 1) * 1000).toLong())
+        HandlerCompat.postDelayed(queue, { finish() }, this, ((than + 1) * 1000).toLong())
     }
 
     private fun finish(after: Double? = null) {

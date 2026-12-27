@@ -30,7 +30,7 @@ enum class NodeRank(val unit: Unit) {
 
     companion object {
         /** What the core has at `at`: the longest period whose own point of that kind is this very moment. */
-        fun of(clock: Catalogue, kind: NodeKind, at: Instant): NodeRank = of(clock, if (kind == NodeKind.Start) Quarter.End else Quarter.Node, at)
+        fun of(clock: Catalogue, kind: NodeKind, at: Instant): NodeRank = of(clock, kind.quarter, at)
 
         /** The same for any of the four points; a period's End is where the next one starts. */
         fun of(clock: Catalogue, quarter: Quarter, at: Instant): NodeRank = entries.asReversed().first { rank ->

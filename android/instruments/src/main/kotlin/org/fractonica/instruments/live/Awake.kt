@@ -11,7 +11,7 @@ import java.lang.ref.WeakReference
  * Android keeps a window's screen on, not an app's: each activity says [follow] when it is made.
  */
 class Awake internal constructor() {
-    enum class Reason { Story, Live, Call, Watch, Device, Screen }
+    enum class Reason { Story, Live, Call, Watch, Device, Screen, Saver, Standby }
 
     var reasons: Set<Reason> = emptySet()
         private set

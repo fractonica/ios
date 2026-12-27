@@ -28,17 +28,21 @@ enum NuclideRenderer {
     ) {
         drawTitle(reading, figure: figure, sky: sky, geometry: g, in: &ink)
         guard reading.stops > 0 else { return }
-        let flower = reading.stops == flower.petals && reading.bins == flower.bins
-            ? flower : NuclideFlower(petals: reading.stops, bins: reading.bins)
-        ink.layer(opacity: 1 - figure) { layer in
-            drawFlower(reading, flower: flower, geometry: g, in: &layer)
-            drawStops(reading, flower: flower, geometry: g, in: &layer)
-        }
+        ink.layer(opacity: 1 - figure) { layer in drawFigure(reading, geometry: g, in: &layer) }
         ink.layer(opacity: figure) { layer in
             NuclideSkyRenderer.draw(sky, earth: earth, geometry: g, in: &layer)
         }
         drawReading(reading, period: period, geometry: g, in: &ink)
         drawPhaseGlyph(reading, period: period, geometry: g, in: &ink)
+    }
+
+    /// The flower and its stops alone (the screen saver shows nothing else).
+    static func drawFigure(_ reading: NuclideReading, geometry g: NuclideGeometry, in ink: inout Ink) {
+        guard reading.stops > 0 else { return }
+        let flower = reading.stops == flower.petals && reading.bins == flower.bins
+            ? flower : NuclideFlower(petals: reading.stops, bins: reading.bins)
+        drawFlower(reading, flower: flower, geometry: g, in: &ink)
+        drawStops(reading, flower: flower, geometry: g, in: &ink)
     }
 
     /// `Nuclide`, and what the figure is: the Delta's Nuclides on the

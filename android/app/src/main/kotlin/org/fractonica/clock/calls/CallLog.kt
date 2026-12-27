@@ -10,11 +10,14 @@ import org.fractonica.link.records.jsonOf
 
 /** How a call went. The raw values are what an entry's `capture.outcome` says, as in the old journal (`fractonica/clock`, hub/API.md). */
 enum class CallOutcome {
-    Answered, Muted, Declined, Missed;
+    Answered, Muted, Declined, Missed,
+
+    /** Filmed by itself, with nobody asked (`StandbyModel`). */
+    Standby;
 
     val rawValue: String get() = name.lowercase()
 
-    /** The entry's title. */
+    /** The entry's title; one filmed in standby bears the device's name instead. */
     val title: String get() = name
 
     companion object {

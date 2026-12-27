@@ -8,7 +8,7 @@ import FractonicaKit
 ///     --cursor <unix seconds> a scrubbed cursor: the moment shown, away from now (clamped to the catalogue)
 ///     --mode pure|earth
 ///     --screen now|journal|clock|boards|settings, one of CLOCK's five (ladder|lens|wave|sequence|nuclide), hub, alarms,
-///                            device, board or instrument
+///                            standby, device, board or instrument
 ///     --focus <level>        0...13 (level, not depth: the Helion is 6)
 ///     --rung <level>         0...62: the rung the lens inspects and the ladder is turned to
 ///     --figure flower|earth  what NUCLIDE's figure shows: the flower, or the Earth's path in the Moon's frame
@@ -16,6 +16,7 @@ import FractonicaKit
 ///     --layout phone|desktop forces the arrangement (otherwise chosen from the view's size)
 ///     --zone <identifier>    Earth-mode time zone, e.g. UTC or Europe/Paris (default: the device's)
 ///     --snapshot <directory> renders every screen to PNG files there and exits (App/Snapshot)
+///     --snapshot-only <text> with --snapshot: only the pictures whose name has that in it
 ///     --icon <directory>     draws the app icon's master pictures there and exits (Tools/icon.sh)
 ///     --size <W>x<H>         a view size in points: the Mac window opens at it; with --snapshot the
 ///                            screens are rendered at that size (how the design fits another window)
@@ -40,6 +41,11 @@ import FractonicaKit
 ///                            is copied first and stays where it is
 ///     --call ring            the next node after the moment shown rings as the app opens, without a sound: the
 ///                            cameras are the movie of `--story-film`, or none
+///     --call count           the same, in standby: the countdown to its film begins as the app opens, the film
+///                            follows, and then the screen saver comes
+///     --standby on|off       STANDBY shown switched on or off, also where nothing can film; it captures nothing
+///     --saver <variant>      the screen saver stands there as the app opens: ring, reading, earths, flower, sky,
+///                            glyphs, one of them alone, or `on`, all in their turn
 ///     --journal-home <folder> keeps the journal (records, files, the hub's token) in that folder
 ///                            instead of the app's own: with it the journal is the live one
 ///
@@ -60,6 +66,8 @@ struct LaunchArguments: Equatable, Sendable {
     var layout: LayoutClass?
     var timeZone: TimeZone?
     var snapshotDirectory: String?
+    /// Only the pictures whose name has this in it.
+    var snapshotOnly: String?
     /// A view size of the caller's own, in points: the Mac window opens at
     /// it, and snapshot mode renders the screens at it instead of its set.
     var size: CGSize?
@@ -81,8 +89,12 @@ struct LaunchArguments: Equatable, Sendable {
     /// A movie that stands in for the camera when a story is filmed: for a
     /// simulator, which has none.
     var storyFilm: String?
-    /// The next node rings at launch: `ring`.
+    /// The next node rings at launch, `ring`, or is captured, `count`.
     var call: String?
+    /// How STANDBY is shown: `on` or `off`.
+    var standby: String?
+    /// The screen saver at launch: `on`, or one variant alone.
+    var saver: String?
 
     /// No pins: the live clock with the user's preferences.
     static let none = LaunchArguments()
@@ -128,6 +140,8 @@ struct LaunchArguments: Equatable, Sendable {
                 timeZone = TimeZone(identifier: value)
             case "--snapshot":
                 snapshotDirectory = value
+            case "--snapshot-only":
+                snapshotOnly = value
             case "--icon":
                 iconDirectory = value
             case "--journal":
@@ -139,7 +153,11 @@ struct LaunchArguments: Equatable, Sendable {
             case "--story-film":
                 storyFilm = value
             case "--call":
-                call = value.lowercased() == "ring" ? "ring" : nil
+                call = ["ring", "count"].contains(value.lowercased()) ? value.lowercased() : nil
+            case "--standby":
+                standby = ["on", "off"].contains(value.lowercased()) ? value.lowercased() : nil
+            case "--saver":
+                saver = value.lowercased() == "on" || SaverVariant(rawValue: value.lowercased()) != nil ? value.lowercased() : nil
             case "--boards":
                 boards = ["off", "demo"].contains(value.lowercased()) ? value.lowercased() : nil
             case "--live":

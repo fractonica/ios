@@ -45,7 +45,7 @@ build() {
         exit 1
     fi
     # Warnings in our own sources fail the build; the C core's are its own business.
-    if grep -E "warning:" "$log" | grep -E "/ios/(App|DeviceApp|AppTests|FractonicaKit|FractonicaLink|FractonicaDevice)/" | sort -u | grep . ; then
+    if grep -E "warning:" "$log" | grep -E "$ROOT/(App|DeviceApp|AppTests|FractonicaKit|FractonicaLink|FractonicaDevice)/" | sort -u | grep . ; then
         echo "== $label: warnings in our own code (full log: $log)"
         exit 1
     fi

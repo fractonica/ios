@@ -25,6 +25,7 @@ import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.PI
 import kotlin.math.max
 import kotlin.math.pow
+import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /**
@@ -122,7 +123,7 @@ class WatchDemo : WatchHub {
             paint.color = Color.rgb(237, 199, 128)
             canvas.drawCircle(part * 720 - 40, height - 250 - 130 * sin(part * PI.toFloat()), 40f, paint)
             for ((hill, shade) in listOf(230f to 0.13f, 150f to 0.08f)) {
-                paint.color = Color.rgb(shade, shade * 1.35f, shade * 1.2f)
+                paint.color = Color.rgb((shade * 255).roundToInt(), (shade * 1.35f * 255).roundToInt(), (shade * 1.2f * 255).roundToInt())
                 val path = Path()
                 path.moveTo(0f, height.toFloat())
                 for (x in 0..width step 20) path.lineTo(x.toFloat(), height - hill - 34 * sin(x / 90f + hill))

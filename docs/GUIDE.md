@@ -229,7 +229,7 @@ The Mac app, once built, is
   its corners; press one to open it. On each of the five a small pentagon
   stands before the title, the corner of that screen lit: press it (or
   CLOCK again) to come back. Coming from another tab, CLOCK opens the one
-  you last looked at. SETTINGS holds HUB and ALARMS. Paired with a hub that
+  you last looked at. SETTINGS holds HUB, ALARMS, STANDBY and DEVICE. Paired with a hub that
   lets the app see its boards, BOARDS stands after CLOCK (⌘9). On the Mac: ⌘1 NOW, ⌘2 JOURNAL,
   ⌘3 CLOCK, ⌘4 to ⌘8 the five, ⌘, SETTINGS; Esc leads back.
 - Tap the centre of the instrument to open the lens on the focused level.
@@ -362,6 +362,21 @@ The Mac app, once built, is
   leave the app before the entry is written, it is written when you come
   back. While you film a story or scan a code no call breaks in. On a Mac a
   node sends a notification, and a press on it opens the composer.
+- **STANDBY** (under SETTINGS) is for a phone that stands somewhere and is
+  looked at from afar. **SCREEN SAVER**: press START, and the clock shows
+  itself in six faces that fade in and out, each at another place, so that
+  nothing burns into the display; a touch ends it. **STANDBY**, switched on,
+  lets the events of each Helion film themselves: while Fractonica is in
+  front nothing rings, and the front camera films from a Flavon before the
+  event to a Flavon after it (about 40 seconds). In the Flavon before the
+  film the display counts 65 Blinks down, each with a soft click; NOT THIS
+  ONE lets the event pass. The story goes into the journal under the name of
+  the device, and the screen saver comes back. EVENTS says which are filmed:
+  ASCENT (the Helion begins), PEAK, DESCENT (its Node) and VALLEY. The screen
+  stays on meanwhile, so let the phone charge. Once you leave the app, the
+  nodes ring as ALARMS says; the quiet hours hold here too. On a Mac it
+  works as long as the window can be seen, also behind others. CAMERA says
+  which one films; Escape lets an event pass.
 - **HUB** is the link to a Fractonica hub (the `devices` repository): PAIR on
   the hub's DEVICES page shows a QR code, the address and a code. On the hub's
   machine `fr records pair` prints the same, and a link. On an iPhone or an
@@ -434,12 +449,13 @@ The Mac app, once built, is
 For tests and screenshots the app can be pinned from the command line:
 `--t <unix seconds>` (freezes time), `--cursor <unix seconds>` (starts
 scrubbed to that moment), `--mode pure|earth`,
-`--screen now|ladder|lens|wave|sequence|nuclide|journal|hub|clock|settings|alarms|device|boards|board|instrument`, `--focus <level 0…13>`, `--rung <level 0…62>`,
+`--screen now|ladder|lens|wave|sequence|nuclide|journal|hub|clock|settings|alarms|standby|device|boards|board|instrument`, `--focus <level 0…13>`, `--rung <level 0…62>`,
 `--theme astrolabe|basalt`, `--layout phone|desktop`, `--zone <identifier>`,
 `--size <W>x<H>` (the Mac window, or the snapshots), `--snapshot <directory>`,
 `--icon <directory>`, `--journal live|demo|empty`, `--journal-home <folder>`, `--alarms off|on|system`, `--boards off|demo`, `--live made|shown`,
-`--story-film <movie file>` (iOS: the movie stands in for the camera when a story is filmed; a simulator has no camera),
-`--call ring` (iOS: the next node calls as the app opens, without a sound).
+`--story-film <movie file>` (the movie stands in for the camera when a story is filmed; a simulator has no camera),
+`--call ring` (iOS: the next node calls as the app opens, without a sound), `--call count` (it is counted down to
+and films itself, as in standby), `--standby on|off`, `--saver on|ring|reading|earths|flower|sky|glyphs`.
 A launch pinned by any of these shows a made-up journal kept in memory, never
 the person's own. `AGENTS.md` §4 has the details.
 

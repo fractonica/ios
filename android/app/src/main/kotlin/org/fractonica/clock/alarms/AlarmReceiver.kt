@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import kotlinx.coroutines.launch
 import org.fractonica.clock.FractonicaApplication
+import org.fractonica.clock.calls.keepsQuiet
 
 /**
  * What the system wakes the app for: an alarm of the queue has come, or something changed that the queue hangs on (the phone was
@@ -22,7 +23,8 @@ class AlarmReceiver : BroadcastReceiver() {
         when (intent.action) {
             // In front the app rings it itself.
             CALL -> calls.takeDue(now).lastOrNull()?.takeUnless { model.calls.willRing }?.let { RingingService.ring(context, it) }
-            NOTICE -> notices.takeDue(now).forEach { Notices.tell(context, it.alarm) }
+            // Nothing comes over a call, a film or the screen saver.
+            NOTICE -> notices.takeDue(now).let { due -> if (!model.keepsQuiet) due.forEach { Notices.tell(context, it.alarm) } }
         }
         val pending = goAsync()
         model.scope.launch {

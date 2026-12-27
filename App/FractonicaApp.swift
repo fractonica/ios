@@ -43,6 +43,7 @@ struct FractonicaApp: App {
                     Task { await model.refillAlarms() }
                     model.openPinnedCall()
                     #if os(macOS)
+                    model.attend(true)
                     // `--size`: a remembered window frame outranks the default
                     // size, so a pinned size is set on the window itself.
                     if let size = LaunchArguments.current.size {
@@ -52,12 +53,16 @@ struct FractonicaApp: App {
                     }
                     #endif
                 }
+                #if os(macOS)
+                .onDisappear { attendWindows() }
+                #endif
                 .onChange(of: scenePhase) { _, phase in
                     // The clock runs only while it can be seen, and so does
                     // the journal's link to its hub. The app is among the
                     // hub's devices while it is on screen.
                     if phase == .background {
                         model.stop()
+                        model.followStandby(isShown: false)
                         model.journal.rest()
                         #if os(iOS)
                         model.live.rest()
@@ -68,13 +73,18 @@ struct FractonicaApp: App {
                         AlarmRefill.ask(model.alarms)
                     } else {
                         model.start()
+                        model.followStandby(isShown: true)
                         model.journal.activate()
                         model.live.activate()
                         model.fleet.activate()
                         model.watch.activate()
                     }
+                    #if os(iOS)
                     // In front the app rings a node's call itself.
                     if phase == .active { model.calls.activate() }
+                    #else
+                    attendWindows()
+                    #endif
                     // The alarms' queue is filled when the app comes to the
                     // front and when it leaves it.
                     if phase != .inactive { Task { await model.refillAlarms() } }
@@ -106,6 +116,19 @@ struct FractonicaApp: App {
         .backgroundTask(.appRefresh(AlarmModel.refillTask)) { await model.refillAlarms() }
         #endif
     }
+
+    #if os(macOS)
+    /// Says whether a window can be seen now, once what has just happened to
+    /// one is over. A closed one has no scene that would tell of it, and the
+    /// scene of one in the Dock is "inactive".
+    private func attendWindows() {
+        let model = model
+        Task {
+            try? await Task.sleep(for: .milliseconds(100))
+            model.attend(NSApp.windows.contains { $0.isVisible && $0.canBecomeMain })
+        }
+    }
+    #endif
 }
 
 /// The keyboard: ← → turn the limb, ⌘1 – ⌘9 and ⌘, choose a screen, ⌘E switches

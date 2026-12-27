@@ -17,7 +17,11 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildFeatures { compose = true; buildConfig = true }
-    compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+        isCoreLibraryDesugaringEnabled = true
+    }
     lint { warningsAsErrors = false; abortOnError = true; checkDependencies = false }
     testOptions { unitTests.isReturnDefaultValues = true }
     buildTypes {
@@ -37,6 +41,7 @@ android {
 kotlin { compilerOptions { allWarningsAsErrors = true } }
 
 dependencies {
+    coreLibraryDesugaring(libs.desugar)
     implementation(project(":look"))
     testImplementation(libs.junit)
 }

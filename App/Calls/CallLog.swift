@@ -5,8 +5,10 @@ import FractonicaKit
 /// says, as in the old journal (`fractonica/clock`, hub/API.md).
 enum CallOutcome: String, Sendable, Codable, CaseIterable {
     case answered, muted, declined, missed
+    /// Filmed by itself, with nobody asked (`StandbyModel`).
+    case standby
 
-    /// The entry's title.
+    /// The entry's title; one filmed in standby bears the device's name instead.
     var title: String { rawValue.capitalized }
 }
 

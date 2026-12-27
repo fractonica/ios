@@ -52,9 +52,9 @@ class TabsTests {
     @Test
     fun everyScreenButWhatSettingsAndBoardsHoldHasAKeyOfItsOwn() {
         val keys = Screen.entries.mapNotNull { it.key }
-        assertEquals(Screen.entries.size - 5, keys.size)
+        assertEquals(Screen.entries.size - 6, keys.size)
         assertEquals(keys.size, keys.toSet().size)
-        for (screen in listOf(Screen.Hub, Screen.Alarms, Screen.Device)) assertNull(screen.key)
+        for (screen in listOf(Screen.Hub, Screen.Alarms, Screen.Standby, Screen.Device)) assertNull(screen.key)
         assertEquals("12345678", (listOf(Screen.Now, Screen.Journal, Screen.Clock) + Screen.pentagon).joinToString("") { it.key.toString() })
         assertEquals(',', Screen.Settings.key)
         // Not the keys the instrument has taken: Ctrl+E the mode, Ctrl+0 back to now.

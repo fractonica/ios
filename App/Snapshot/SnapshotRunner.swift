@@ -15,6 +15,8 @@ import FractonicaKit
 ///     wave-<layout>-<mode>-focus<L>.png      the wave re-scaled to L = 3 6 9
 ///     wave-<layout>-<mode>-scrubbed.png      the cursor away from now: the offset on the NOW mark
 ///     <screen>-<layout>-<mode>-scrubbed.png  now, ladder and lens showing that same scrubbed moment
+///     saver-<variant>-<layout>-<mode>.png    the screen saver's faces
+///     standby-<layout>-counting.png          standby's countdown to a film, before a camera shows anything
 ///     nuclide-<layout>-<mode>-path.png       NUCLIDE's other figure: the Earth's path in the Moon's frame
 ///
 /// With `--size <W>x<H>` the set is instead every screen in both modes at
@@ -100,6 +102,26 @@ enum SnapshotRunner {
                 if !render(shot, to: folder.appendingPathComponent(name)) { failures += 1 }
             }
         }
+        for layout in LayoutClass.allCases {
+            for variant in SaverVariant.allCases {
+                // Of the faces only the reading has a line of the Earth's.
+                for mode in DisplayMode.allCases where mode == .pure || variant == .reading {
+                    var shot = pinned
+                    shot.layout = layout
+                    shot.mode = mode
+                    shot.saver = variant.rawValue
+                    let name = "saver-\(variant.rawValue)-\(layout.rawValue)-\(mode.rawValue).png"
+                    if !render(shot, to: folder.appendingPathComponent(name)) { failures += 1 }
+                }
+            }
+        }
+        for layout in LayoutClass.allCases {
+            var shot = pinned
+            shot.layout = layout
+            shot.mode = .pure
+            shot.call = "count"
+            if !render(shot, to: folder.appendingPathComponent("standby-\(layout.rawValue)-counting.png")) { failures += 1 }
+        }
         for level in focusSweep {
             var shot = pinned
             shot.layout = .phone
@@ -183,12 +205,14 @@ enum SnapshotRunner {
     /// Renders one pinned state to one PNG file.
     @discardableResult
     static func render(_ arguments: LaunchArguments, to url: URL) -> Bool {
+        if let only = arguments.snapshotOnly, !url.lastPathComponent.contains(only) { return true }
         // A size of the caller's own is fitted as a window of that size is;
         // otherwise the picture is the design's own size.
         let layout = arguments.layout ?? arguments.size.map(LayoutClass.fitting) ?? .phone
         let model = AppModel(arguments: arguments)
         model.layout = layout
         model.drawsStill = true
+        if arguments.call != nil { model.openPinnedCall() }
         let size = arguments.size ?? layout.designSize
         let scale = arguments.size == nil ? scale(of: layout) : 2
         let content = RootView()

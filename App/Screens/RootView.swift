@@ -50,6 +50,10 @@ struct RootView: View {
                     .zIndex(3)
                 IdentityMark()
                     .zIndex(4)
+                #if os(iOS)
+                TouchWatch { model.saver.touch() }
+                    .frame(width: 0, height: 0)
+                #endif
             }
             #if os(iOS)
             .fullScreenCover(item: watched) { story in
@@ -82,6 +86,13 @@ struct RootView: View {
                         .transition(.opacity)
                 }
             }
+            .overlay {
+                if model.saver.isUp {
+                    SaverView().transition(.opacity)
+                }
+            }
+            .animation(.easeInOut(duration: 0.24), value: model.saver.isUp)
+            .carriesCall(model, isUnderASheet: model.live.takers.contains(.entry))
             #endif
             .environment(\.designSpace, space)
             .animation(Motion.screen.animation(reduceMotion: reduceMotion), value: model.screen)
@@ -96,24 +107,30 @@ struct RootView: View {
             .onChange(of: model.watchable, initial: true) { _, target in model.watch.show(target) }
             // What another hub was taking is none of this one's.
             .onChange(of: model.fleet.standing?.client) { _, _ in model.watch.belongs() }
-            #if os(iOS)
-            // A call stands over whatever is shown, in a window of its own,
-            // and has the sound to itself.
+            // A call stands over whatever is shown (on iOS in a window of its
+            // own), and has the sound to itself.
             .onChange(of: model.calls.session?.id, initial: true) { _, call in
                 if call != nil { model.live.hold(.call) } else { model.live.giveBack(.call) }
+                #if os(iOS)
                 CallWindow.shared.show(model.calls.session, model)
+                #endif
             }
             .onChange(of: model.isInterrupted, initial: true) { _, now in model.watch.isHushed = now }
+            // Another had the cameras when a node rang: it rings now.
+            .onChange(of: model.live.isFilming) { _, filming in
+                if !filming { model.calls.look() }
+            }
+            #if os(iOS)
             // What the hub puts on the screen has a window of its own too, under a call's.
             .onChange(of: [model.fleet.device.screen?.isNeeded, model.fleet.device.screen?.isUp], initial: true) { _, _ in
                 if let screen = model.fleet.device.screen { ScreenWindow.shared.follow(screen, model) }
             }
             .onChange(of: model.mode, initial: true) { _, mode in model.fleet.device.screen?.isEarth = mode == .earth }
-            // Another had the cameras when a node rang: it rings now.
-            .onChange(of: model.live.isFilming) { _, filming in
-                if !filming { model.calls.look() }
-            }
             #endif
+            // The screen saver, and standby, which brings it back.
+            .onChange(of: model.saver.isUp, initial: true) { _, _ in SaverWindow.shared.follow(model) }
+            .onChange(of: model.standby.isOn, initial: true) { _, _ in model.followStandby(isShown: true) }
+            .onChange(of: model.standby.settings) { _, _ in model.calls.standbyChanged() }
             // Unpaired, or no longer allowed: there is nothing left to show there.
             .onChange(of: model.fleet.showsTab) { _, shows in
                 if !shows, model.screen.tab == .boards { model.screen = .settings }
@@ -183,7 +200,7 @@ struct RootView: View {
     }
 
     /// Something fills the screen over the app's own.
-    private var isCovered: Bool { model.watched != nil || model.watch.isFull }
+    private var isCovered: Bool { model.watched != nil || model.watch.isFull || model.saver.isUp || model.calls.session != nil }
 
     private func step(_ steps: Int) -> KeyPress.Result {
         guard !isCovered else { return .ignored }
@@ -213,6 +230,7 @@ struct RootView: View {
         case .journal: JournalScreen()
         case .hub: HubScreen()
         case .alarms: AlarmsScreen()
+        case .standby: StandbyScreen()
         case .device: DeviceScreen()
         case .clock: ClockScreen()
         case .settings: SettingsScreen()

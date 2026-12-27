@@ -1,15 +1,53 @@
 import Foundation
 import FractonicaKit
 
-/// Which of a Helion's two nodes: its start, where its wave rises through
-/// zero, or its Node (the core's `Quarter.node`), where it falls through
-/// zero. The raw value is what an entry's `capture.boundary` says.
-enum NodeKind: String, Sendable, Codable {
-    case start, node
+/// Which point of a Helion: its start, where its wave rises through zero, or
+/// its Node (the core's `Quarter.node`), where it falls through zero. These
+/// two ring. Its Peak and its Valley, between them, are told of
+/// (`PeriodEvents`) and can be captured in standby (`StandbyShots`). The raw
+/// value is what an entry's `capture.boundary` says.
+enum NodeKind: String, Sendable, Codable, CaseIterable {
+    case start, peak, node, valley
+
+    /// The core's quarter: one Helion's End is where the next one starts.
+    var quarter: Quarter {
+        switch self {
+        case .start: return .end
+        case .peak: return .peak
+        case .node: return .node
+        case .valley: return .valley
+        }
+    }
+
+    init(_ quarter: Quarter) {
+        switch quarter {
+        case .end: self = .start
+        case .peak: self = .peak
+        case .node: self = .node
+        case .valley: self = .valley
+        }
+    }
+
+    /// Whether it rings, or is only told of.
+    var rings: Bool { self == .start || self == .node }
+
+    /// `Begins`, or the core's word for the quarter.
+    var what: String { self == .start ? "Begins" : quarter.name }
+
+    /// How STANDBY names them, by the way the wave goes there (the owner, 2026-12-25).
+    var way: String {
+        switch self {
+        case .start: return "Ascent"
+        case .peak: return "Peak"
+        case .node: return "Descent"
+        case .valley: return "Valley"
+        }
+    }
 }
 
-/// One node of a Helion that rings: when it is, when it rings, and what the
-/// notification says. Every Fractonica word in it is the core's.
+/// One node of a Helion that rings, or a point of it that standby captures:
+/// when it is, when it rings, and what the notification says. Every
+/// Fractonica word in it is the core's.
 struct HelionNode: Hashable, Sendable {
     let kind: NodeKind
     /// The node itself.
@@ -118,13 +156,8 @@ enum NodeAlarms {
             guard let threshold = try? clock.nextThreshold(.helion, after: at), let instant = threshold.instant, instant > at else { break }
             at = instant
             // A Helion's End is the next one's start; its Peak and Valley do not ring.
-            let kind: NodeKind
-            switch threshold.quarter {
-            case .end: kind = .start
-            case .node: kind = .node
-            case .peak, .valley: continue
-            }
-            guard let node = node(clock, kind, at: instant), node.rings > now, !quiet.holds(node.rings, zone: zone) else { continue }
+            let kind = NodeKind(threshold.quarter)
+            guard kind.rings, let node = node(clock, kind, at: instant), node.rings > now, !quiet.holds(node.rings, zone: zone) else { continue }
             nodes.append(node)
         }
         return nodes
@@ -139,13 +172,12 @@ enum NodeAlarms {
               let lead = try? clock.span(from: rings, to: instant)
         else { return nil }
         let name = date.helionName ?? ""
-        let what = kind == .start ? "Begins" : Quarter.node.name
         return HelionNode(
             kind: kind, instant: instant, rings: rings, ends: ends, closes: closes, rank: NodeRank.of(clock, kind, at: instant),
             helion: helion.index,
             group: RingGroup.of(clock, at: instant),
             title: name.isEmpty ? date.term(.helion) : "\(date.term(.helion)) \(name)",
-            subtitle: "\(what) in \(lead.text())", stamp: date.text(.shortLetters, finest: .preon)
+            subtitle: "\(kind.what) in \(lead.text())", stamp: date.text(.shortLetters, finest: .preon)
         )
     }
 
@@ -203,13 +235,13 @@ extension HelionNode {
     /// What it rings with: the sound of its ζ.
     var tone: RingTone { RingTone.of(group: group) }
 
-    /// `Begins` or the core's `Node`: which of the two it is, as a word.
-    var what: String { isTest ? "A test" : kind == .start ? "Begins" : Quarter.node.name }
+    /// `Begins`, or the core's `Node`, `Peak`, `Valley`: which it is, as a word.
+    var what: String { isTest ? "A test" : kind.what }
 
     /// The same of the longest period here: `Delta begins`, `Nuclide Node`;
     /// `Begins`, `Node` where it is the Helion alone.
     var whatOfRank: String {
         guard rank != .helion, !isTest else { return what }
-        return kind == .start ? "\(rank.unit.name) begins" : "\(rank.unit.name) \(Quarter.node.name)"
+        return kind == .start ? "\(rank.unit.name) begins" : "\(rank.unit.name) \(kind.what)"
     }
 }

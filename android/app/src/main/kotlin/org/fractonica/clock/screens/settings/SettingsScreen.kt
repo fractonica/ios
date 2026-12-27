@@ -33,6 +33,7 @@ import org.fractonica.clock.model.LocalAppModel
 import org.fractonica.clock.model.Screen
 import org.fractonica.clock.model.readings.HubReading
 import org.fractonica.clock.screens.alarms.AlarmsReading
+import org.fractonica.clock.screens.standby.StandbyReading
 import org.fractonica.instruments.DeviceReading
 import org.fractonica.look.DesignCanvas
 import org.fractonica.look.DesignSpace
@@ -53,7 +54,8 @@ import org.fractonica.look.text
  * SETTINGS: the small fourth tab. A page that lists what it holds, each line with how that thing stands; a press opens it.
  *
  * It holds HUB, the link to the hub that keeps the records, ALARMS, the ring before each node of a Helion
- * (docs/design/tabs-alarms-stories.md, stage B), and DEVICE, what this phone lends its hub (docs/design/phone-p1-stage-a.md).
+ * (docs/design/tabs-alarms-stories.md, stage B), STANDBY, the screen saver and the events that film themselves
+ * (docs/design/standby.md), and DEVICE, what this phone lends its hub (docs/design/phone-p1-stage-a.md).
  */
 @Composable
 fun SettingsScreen() {
@@ -79,10 +81,12 @@ private fun AppModel.settingsLines(): List<SettingsLine> {
     val alarms = AlarmsReading.read(
         settings = alarms.settings, permission = alarms.permission, next = alarms.next, queued = alarms.queued, testLead = null, clock = clock,
         now = now, mode = mode)
+    val standing = StandbyReading.read(standby, name = "", clock = clock, now = now)
     val device = DeviceReading.read(live, isLent = fleet.standing?.mayBeDevice == true)
     return listOf(
         SettingsLine(Screen.Hub, hub.state, !hub.isTrouble),
         SettingsLine(Screen.Alarms, alarms.state, alarms.rings),
+        SettingsLine(Screen.Standby, standing.state, standing.isOn),
         SettingsLine(Screen.Device, device.state, device.isLit),
     )
 }

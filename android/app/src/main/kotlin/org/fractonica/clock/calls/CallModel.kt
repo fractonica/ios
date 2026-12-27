@@ -14,6 +14,9 @@ import org.fractonica.clock.alarms.NodeAlarms
 import org.fractonica.clock.alarms.NodeKind
 import org.fractonica.clock.alarms.NodePress
 import org.fractonica.clock.alarms.RingTone
+import org.fractonica.clock.standby.StandbyModel
+import org.fractonica.clock.standby.StandbyShot
+import org.fractonica.clock.stories.StoryCameras
 import org.fractonica.kit.Catalogue
 import org.fractonica.kit.Instant
 import org.fractonica.kit.attempt
@@ -29,18 +32,22 @@ import org.fractonica.kit.Unit as ClockUnit
  * In front the app rings a call itself, on whatever screen it shows. Elsewhere the system rings it ([AlarmModel]), and what is
  * pressed there leads here. A call that nobody took is written as missed the next time the app is in front.
  *
+ * In standby ([StandbyModel]) the app in front rings nothing: the chosen events are captured here as calls that nobody has to
+ * answer.
+ *
  * @param ringsItself whether a node rings by itself when its time comes (not on a pinned launch).
  */
 class CallModel(
-    private val clock: Catalogue, private val alarms: AlarmModel, val log: CallLog, private val ringsItself: Boolean, private val world: World,
-    private val scope: CoroutineScope,
+    private val clock: Catalogue, private val alarms: AlarmModel, private val standby: StandbyModel, val log: CallLog,
+    private val ringsItself: Boolean, private val world: World, private val scope: CoroutineScope,
 ) {
     /** What the model asks of the app round it. */
     class World(
         val now: () -> Instant,
         val zone: () -> ZoneId,
         val hands: CallHands,
-        val makeCameras: () -> CallCameras,
+        /** The cameras to film with; `null`: those the person chose last. */
+        val makeCameras: (StoryCameras?) -> CallCameras,
         /** The cameras are someone else's now (a story is filmed, a code is read): the call waits, and is not missed for it. */
         val isBusy: () -> Boolean,
         /** The nodes from a moment on that entries of any device already tell of, by the moment in their `capture`. */
@@ -53,6 +60,8 @@ class CallModel(
         val writesMissed: Boolean,
         /** A call is over and kept: the journal shows it. */
         val showJournal: () -> Unit,
+        /** A capture in standby is over: the screen saver stands there again. */
+        val showSaver: () -> Unit = {},
         /** A few seconds of a sound, to hear it. */
         val preview: (RingTone) -> Unit = {},
         /** The picture a node calls with. */
@@ -85,6 +94,7 @@ class CallModel(
     fun activate() {
         if (!ringsItself) return
         world.stays(null)
+        lookAhead()
         // Whether or not the alarms are still on.
         if (!isOffered) return writeUnwritten()
         alarms.isInFront = true
@@ -123,11 +133,22 @@ class CallModel(
     /** What rings next has changed: the wait for it begins again. */
     fun reschedule() = await()
 
+    /** Standby was switched, or its events were: what is due now, and the wait anew. */
+    fun standbyChanged() {
+        lookAhead()
+        look()
+        await()
+    }
+
+    private fun lookAhead() = standby.look(world.now(), alarms.settings.quiet, world.zone())
+
     /** The app left the front: the system rings from here on. */
     fun rest() {
         alarms.isInFront = false
         wake?.cancel()
         wake = null
+        // No film can begin behind another app: the system rings that node after all.
+        session?.letPass()
         session?.let(world.stays)
     }
 
@@ -137,20 +158,35 @@ class CallModel(
      */
     private fun untilNext(): Double {
         val now = world.now()
-        val after = listOfNotNull(alarms.next?.rings, alarms.tried?.rings, if (session == null) ringing()?.ends else null)
-            .map { it.microseconds(since = now) / 1_000_000.0 }
-        return minOf(((after + after.map { it - AlarmModel.HANDOVER }).filter { it > 0 }.minOrNull() ?: 900.0) + 0.01, 900.0)
+        fun seconds(instants: List<Instant?>) = instants.filterNotNull().map { it.microseconds(since = now) / 1_000_000.0 }
+        val after = seconds(listOf(alarms.next?.rings, alarms.tried?.rings, if (session == null) ringing()?.ends else null))
+        // A capture is begun late rather than not at all, where something was in its way.
+        val shot = standby.next.let { seconds(listOf(it?.counts, it?.films, it?.node?.instant)) }
+        return minOf(((after + after.map { it - AlarmModel.HANDOVER } + shot).filter { it > 0 }.minOrNull() ?: 900.0) + 0.01, 900.0)
     }
 
-    /** Rings what rings now and was not taken, and writes what was missed. */
+    /** Rings what rings now and was not taken, and writes what was missed. In standby it captures instead. */
     fun look() {
         if (!willRing) return
         sweepMissed()
+        if (standby.isOn && alarms.tried?.isRinging(world.now()) != true) return stand()
         if (session != null) return
         val node = ringing() ?: return
         // Not missed: the person is filming at that very node.
         if (world.isBusy()) return log.mark(node, null)
         open(node, CallSession.Start.Ringing)
+    }
+
+    /**
+     * Standby, in front: a node that would ring now passes in silence and is not missed, and the event whose countdown has begun
+     * is captured.
+     */
+    private fun stand() {
+        // But for one that rings on screen: the system rang it before the app came to the front.
+        ringing()?.let { if (log[it] == null && session?.node?.id != it.id) log.mark(it, null) }
+        lookAhead()
+        val shot = standby.next?.takeIf { it.counts <= world.now() } ?: return
+        if (session == null && !world.isBusy()) open(shot)
     }
 
     /** The node that rings now and that nobody took. */
@@ -172,20 +208,38 @@ class CallModel(
         if (session != null) return false
         if (node.isTest) alarms.forgetTest()
         // It rings before the system's own ringing ends: there is no gap between them.
-        begin(node, world.emoji(node), world.makeCameras()).open(start)
+        begin(node, world.emoji(node), world.makeCameras(null)).open(start)
         scope.launch { alarms.takeOver() }
         return true
     }
 
+    /** Counts down to an event's film, and films it with the front camera. */
+    fun open(shot: StandbyShot) {
+        if (session != null) return
+        begin(shot.node, world.emoji(shot.node), world.makeCameras(StoryCameras.Front)).open(CallSession.Start.Standby(shot))
+    }
+
     private fun begin(node: HelionNode, emoji: String, cameras: CallCameras): CallSession {
         val call = CallSession(node, emoji, cameras, clock, world.hands, scope)
-        call.onTaken = { log.mark(node, it) }
+        call.onTaken = { outcome ->
+            log.mark(node, outcome)
+            // Left in the countdown the system still rings it; from here on it does not.
+            if (outcome == CallOutcome.Standby && node.kind.rings) scope.launch { alarms.takeOver() }
+        }
         call.onOver = { over(node, it) }
         session = call
         return call
     }
 
     private fun over(node: HelionNode, outcome: CallOutcome?) {
+        val stood = session?.isStandby == true
+        // Left in the countdown, it is neither done with nor silent: the system rings it, and an app that comes back in time counts on.
+        if (stood && (outcome != null || alarms.isInFront)) {
+            standby.finished(node, session?.trouble)
+            // Let pass, a node is not missed.
+            if (outcome == null && node.kind.rings) log.mark(node, null)
+            lookAhead()
+        }
         session = null
         unwritable += node.id
         world.stays(null)
@@ -194,6 +248,8 @@ class CallModel(
                 world.tellMissed(node)
                 sweepMissed()
             }
+            // Written at a later launch, it goes by without a word.
+            CallOutcome.Standby -> if (stood) world.showSaver()
             null -> Unit
             else -> world.showJournal()
         }
@@ -277,6 +333,7 @@ class CallModel(
     /** What was asked to ring changed (the quiet hours): what rang before is no longer known. */
     fun beginAnew() {
         log.since = if (alarms.settings.isOn) world.now() else null
+        lookAhead()
         reschedule()
     }
 

@@ -65,7 +65,7 @@ private final class MacConnected: @unchecked Sendable {
 
     private func begin() {
         guard cameras == nil else { return }
-        let cameras = AVCaptureDevice.DiscoverySession(deviceTypes: [.builtInWideAngleCamera, .external], mediaType: .video, position: .unspecified)
+        let cameras = AVCaptureDevice.DiscoverySession(deviceTypes: MacCameras.kinds, mediaType: .video, position: .unspecified)
         self.cameras = cameras
         list = cameras.observe(\.devices) { [weak self] _, _ in self?.changed() }
         var input = AudioObjectPropertyAddress(
@@ -85,16 +85,9 @@ private final class MacConnected: @unchecked Sendable {
     }
 
     private func count() {
-        // An iPhone beside the Mac shows up as its camera too. It lends its
-        // own from its own app, by its own switch.
-        let devices = (cameras?.devices ?? []).filter { !$0.isContinuityCamera }
+        let devices = MacCameras.offered(cameras?.devices ?? [])
         lids = devices.map { $0.observe(\.isSuspended) { [weak self] _, _ in self?.changed() } }
-        let all = devices.map { (camera: LiveCamera(id: $0.uniqueID, name: $0.localizedName, isShut: $0.isSuspended), isBuiltIn: $0.deviceType == .builtInWideAngleCamera) }
-        // First the one to begin with: one that sees something, the Mac's own before others.
-        let ordered = [(false, true), (false, false), (true, true), (true, false)].flatMap { isShut, isBuiltIn in
-            all.filter { $0.camera.isShut == isShut && $0.isBuiltIn == isBuiltIn }.map(\.camera)
-        }
-        let now = LiveEquipment(cameras: ordered, microphone: AVCaptureDevice.default(for: .audio)?.localizedName)
+        let now = LiveEquipment(cameras: MacCameras.ordered(devices), microphone: AVCaptureDevice.default(for: .audio)?.localizedName)
         guard now != told else { return }
         told = now
         tell(now)
@@ -155,7 +148,10 @@ final class MacCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @
         guard let session else { return }
         // A size that shrinks is left to the encoder: a new format shows as a gap.
         let lines = max(wish.shortSide > 720 ? 1080 : 720, height)
-        if lines != height { fit(lines, session) }
+        if lines != height {
+            MacCameras.fit(lines, session)
+            height = lines
+        }
         if !session.isRunning { session.startRunning() }
     }
 
@@ -167,10 +163,7 @@ final class MacCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @
         session.addInput(input)
         guard session.canAddOutput(output) else { return session.commitConfiguration() }
         session.addOutput(output)
-        let kinds = output.availableVideoPixelFormatTypes
-        if let kind = [kCVPixelFormatType_420YpCbCr8BiPlanarFullRange, kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange, kCVPixelFormatType_32BGRA].first(where: kinds.contains) {
-            output.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: kind]
-        }
+        if let settings = MacCameras.settings(for: output) { output.videoSettings = settings }
         output.alwaysDiscardsLateVideoFrames = true
         // Whoever watches sees what stands before the camera, not a mirror.
         if let connection = output.connection(with: .video), connection.isVideoMirroringSupported {
@@ -206,24 +199,6 @@ final class MacCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @
         self.session = nil
         filmed = nil
         height = 0
-    }
-
-    /// Asks the camera for so many lines, or for what it has nearest to them.
-    private func fit(_ lines: Int, _ session: AVCaptureSession) {
-        let sizes: [AVCaptureSession.Preset] = lines > 720 ? [.hd1920x1080, .hd1280x720, .high] : [.hd1280x720, .high]
-        session.beginConfiguration()
-        if let size = sizes.first(where: session.canSetSessionPreset) { session.sessionPreset = size }
-        session.commitConfiguration()
-        if let device = (session.inputs.first as? AVCaptureDeviceInput)?.device { MacCamera.slow(device) }
-        height = lines
-    }
-
-    /// Thirty pictures a second are plenty: a camera that makes more is asked for those.
-    private static func slow(_ device: AVCaptureDevice) {
-        let paces = device.activeFormat.videoSupportedFrameRateRanges.map { Pace(least: $0.minFrameRate, most: $0.maxFrameRate, shortest: $0.minFrameDuration) }
-        guard let step = Pace.step(of: paces), (try? device.lockForConfiguration()) != nil else { return }
-        device.activeVideoMinFrameDuration = step
-        device.unlockForConfiguration()
     }
 
     /// What a camera offers at one size.

@@ -19,7 +19,7 @@ data class StoryStart(val id: UUID = UUID.randomUUID())
 
 /**
  * What the journal needs to know of filming; the camera itself is [StoryCamera] and `StoryScreen`. A story runs until the person
- * stops it (the owner, 2026-12-23).
+ * stops it, and for a Preon at the longest (the owner, 2026-12-26).
  */
 object StoryFilming {
     /** Whether a story can be filmed here: there is a camera, or a movie stands in for one (`--story-film`). */
@@ -31,6 +31,12 @@ object StoryFilming {
     fun flavon(clock: Catalogue, from: Instant): Double {
         val end = attempt { clock.instant(byStepping = Unit.Flavon, by = 1, from = from) }
         return if (end == null || end <= from) 20.0 else end.microseconds(since = from) / 1_000_000.0
+    }
+
+    /** How many seconds a story that begins at `from` may run: a Preon, by the core (some eight minutes). */
+    fun longest(clock: Catalogue, from: Instant): Double {
+        val end = attempt { clock.instant(byStepping = Unit.Preon, by = 1, from = from) }
+        return if (end == null || end <= from) 500.0 else end.microseconds(since = from) / 1_000_000.0
     }
 
     /** How long a story that began at `from` runs already, in the core's words (`1λ 12ν`); empty where the catalogue ends. */

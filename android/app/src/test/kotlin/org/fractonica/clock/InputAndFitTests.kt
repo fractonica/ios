@@ -186,6 +186,16 @@ class InputAndFitTests {
     }
 
     @Test
+    fun theFirstKeyEndsTheScreenSaverAndDoesNothingElse() {
+        val model = launched("--t", VECTOR_A, "--saver", "on")
+        assertFalse("the volume's", Keys.press(model, KeyEvent.KEYCODE_VOLUME_UP, isSystems = true))
+        assertTrue(model.saver.isUp)
+        assertTrue(model.press(KeyEvent.KEYCODE_5, isCtrl = true))
+        assertFalse(model.saver.isUp)
+        assertEquals(Screen.Now, model.screen)
+    }
+
+    @Test
     fun theKeysOnTheWaveAndInAText() {
         val model = launched("--t", VECTOR_A, "--screen", "wave")
         assertTrue(model.press(KeyEvent.KEYCODE_DPAD_LEFT, isAlt = true))

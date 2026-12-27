@@ -70,7 +70,7 @@ final class PhoneDevices: LiveDevices {
 
     func ask(for instrument: LiveInstrument) async -> Bool {
         guard let medium = PhoneDevices.medium(instrument) else { return await sensors.ask(for: instrument) }
-        return await PhoneCamera.allowed(medium)
+        return await CaptureAccess.allowed(medium)
     }
 
     func film(_ wishes: [LiveInstrument: CameraWish], light: Int) { cameras.film(wishes, light: light) }

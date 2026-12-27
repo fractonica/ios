@@ -12,13 +12,17 @@ import org.fractonica.look.Ink
 import org.fractonica.look.PhoneMark
 import org.fractonica.look.polar
 import org.fractonica.look.radians
+import kotlin.math.atan2
+import kotlin.math.hypot
+import kotlin.math.min
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 /**
  * The sigils of the navigation (DESIGN.md §8), drawn with the same 1 pt line as everything else: ring-with-planet (NOW),
  * rungs (LADDER), reticle (LENS), two half-arcs (WAVE), a ring of seven arcs (SEQUENCE: the seven ζ of a Nuclide, eleven
  * names each), a small flower with its anchor's bead (NUCLIDE), a written leaf (JOURNAL), a hub with three spokes (HUB), a
- * pentagon (CLOCK: the five it holds), a board with its pins (BOARDS), a small toothed wheel (SETTINGS, the small tab). No
+ * pentagon (CLOCK: the five it holds), a crescent (STANDBY), a board with its pins (BOARDS), a small toothed wheel (SETTINGS, the small tab). No
  * bar, no background, no badge.
  */
 object SigilRenderer {
@@ -80,6 +84,7 @@ object SigilRenderer {
             // A pentagon, a corner at the top, set a little low so that it sits level with the round sigils beside it.
             Screen.Clock -> ink.stroke(ClockMark.outline(Offset(x, y + 0.7f), 8.2f), color, width)
             Screen.Alarms -> NodeMark.draw(center, 7.5f, color, ink)
+            Screen.Standby -> StandbyMark.draw(center, 7.5f, color, ink)
             Screen.Device -> PhoneMark.draw(center, 7.5f, color, ink)
             Screen.Boards, Screen.Board, Screen.Instrument -> BoardMark.draw(center, 7.5f, color, ink)
             Screen.Settings -> {
@@ -109,6 +114,28 @@ object NodeMark {
         ink.stroke(polyline(wave), color, ink.theme.line.sigil)
         ink.circle(Offset(center.x - radius, center.y), radius * 0.2f, fill = color)
         ink.circle(center, radius * 0.2f, fill = color)
+    }
+}
+
+/** The mark of standby: a crescent. */
+object StandbyMark {
+    /** Where the crescent's tips are, in degrees from its middle's right. */
+    private const val TIP = 65f
+
+    fun draw(center: Offset, radius: Float, color: Color, ink: Ink) {
+        // Two arcs through the same two points: the disc's own, and the one that takes the rest of it.
+        val inner = radius * 0.82f
+        val tip = center.polar(radius, TIP.radians)
+        val half = min(tip.y - center.y, inner)
+        val other = Offset(tip.x + sqrt(inner * inner - half * half), center.y)
+        val reach = hypot(tip.x - other.x, tip.y - other.y)
+        val angle = atan2(tip.y - other.y, tip.x - other.x) * 180 / PI_F
+        val crescent = Path().apply {
+            arcTo(Rect(center, radius), TIP, 360 - 2 * TIP, forceMoveTo = true)
+            arcTo(Rect(other, reach), -angle, 2 * angle - 360, forceMoveTo = false)
+            close()
+        }
+        ink.stroke(crescent, color, ink.theme.line.sigil)
     }
 }
 

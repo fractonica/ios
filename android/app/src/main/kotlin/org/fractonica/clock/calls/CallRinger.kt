@@ -106,7 +106,13 @@ class CallRinger private constructor(private val context: Context) {
 
     private fun vibrate() {
         isVibrating = true
-        val beats = VibrationEffect.createWaveform(longArrayOf(0, BUZZ, BEAT - BUZZ), 0)
+        val pattern = longArrayOf(0, BUZZ, BEAT - BUZZ)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+            @Suppress("DEPRECATION")
+            vibrator?.vibrate(pattern, 0, attributes)
+            return
+        }
+        val beats = VibrationEffect.createWaveform(pattern, 0)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             vibrator?.vibrate(beats, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_ALARM))
         } else {

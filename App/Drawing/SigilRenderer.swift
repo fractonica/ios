@@ -5,7 +5,7 @@ import SwiftUI
 /// (LENS), two half-arcs (WAVE), a ring of seven arcs (SEQUENCE: the seven
 /// ζ of a Nuclide, eleven names each), a small flower with its anchor's bead
 /// (NUCLIDE), a written leaf (JOURNAL), a hub with three spokes (HUB), a
-/// pentagon (CLOCK: the five it holds), a board with its pins (BOARDS), a
+/// pentagon (CLOCK: the five it holds), a crescent (STANDBY), a board with its pins (BOARDS), a
 /// small toothed wheel (SETTINGS, the small tab). No bar, no background, no badge.
 enum SigilRenderer {
     static func draw(_ screen: Screen, center: CGPoint, color: Color, in ink: inout Ink) {
@@ -75,6 +75,8 @@ enum SigilRenderer {
             ink.stroke(ClockMark.outline(center: CGPoint(x: x, y: y + 0.7), radius: 8.2), color, width: width)
         case .alarms:
             NodeMark.draw(center: center, radius: 7.5, color: color, in: &ink)
+        case .standby:
+            StandbyMark.draw(center: center, radius: 7.5, color: color, in: &ink)
         case .device:
             PhoneMark.draw(center: center, radius: 7.5, color: color, in: &ink)
         case .boards, .board, .instrument:
@@ -106,6 +108,23 @@ enum NodeMark {
         ink.stroke(wave, color, width: width)
         ink.circle(CGPoint(x: center.x - radius, y: center.y), radius: radius * 0.2, fill: color)
         ink.circle(center, radius: radius * 0.2, fill: color)
+    }
+}
+
+/// The mark of standby: a crescent.
+enum StandbyMark {
+    static func draw(center: CGPoint, radius: CGFloat, color: Color, in ink: inout Ink) {
+        // Two arcs through the same two points: the disc's own, and the one that takes the rest of it.
+        let crescent = CGMutablePath(), from = CGFloat(-65).radians, inner = radius * 0.82
+        let tips = (center.polar(radius, from), center.polar(radius, -from))
+        crescent.addArc(center: center, radius: radius, startAngle: from, endAngle: -from, clockwise: true)
+        let half = abs(tips.1.y - tips.0.y) / 2, reach = (inner * inner - min(half, inner) * min(half, inner)).squareRoot()
+        let other = CGPoint(x: tips.0.x + reach, y: center.y)
+        crescent.addArc(
+            center: other, radius: hypot(tips.1.x - other.x, tips.1.y - other.y), startAngle: atan2(tips.1.y - other.y, tips.1.x - other.x),
+            endAngle: atan2(tips.0.y - other.y, tips.0.x - other.x), clockwise: false)
+        crescent.closeSubpath()
+        ink.stroke(crescent, color, width: ink.theme.line.sigil)
     }
 }
 

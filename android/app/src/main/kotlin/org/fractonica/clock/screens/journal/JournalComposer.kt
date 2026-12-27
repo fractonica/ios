@@ -58,6 +58,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import kotlin.math.max
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -202,8 +203,14 @@ fun JournalComposer(opened: EntryDraft, close: () -> Unit) {
 internal fun lastSign(text: String): String {
     val signs = BreakIterator.getCharacterInstance().apply { setText(text) }
     val end = signs.last()
-    return text.substring(signs.previous().takeIf { it != BreakIterator.DONE } ?: 0, end)
+    var start = signs.previous()
+    // Android 7 parts what was joined to one sign since: a family at its joiners, a hand from its skin tone.
+    while (start > 0 && (text[start - 1] == JOINER || text.codePointAt(start).let { it == JOINER.code || it in SKIN_TONES })) start = signs.previous()
+    return text.substring(max(start, 0), end)
 }
+
+private const val JOINER = '\u200D'
+private val SKIN_TONES = 0x1F3FB..0x1F3FF
 
 /** The moment the entry bears: its own when it is corrected, now when it is new. */
 @Composable

@@ -23,7 +23,7 @@ final class TabsTests: XCTestCase {
         XCTAssertEqual(Screen.settings.word, "SETTINGS")
         let tabs: [Screen: Screen] = [
             .now: .now, .journal: .journal, .clock: .clock, .ladder: .clock, .lens: .clock, .wave: .clock,
-            .sequence: .clock, .nuclide: .clock, .settings: .settings, .hub: .settings, .alarms: .settings, .device: .settings,
+            .sequence: .clock, .nuclide: .clock, .settings: .settings, .hub: .settings, .alarms: .settings, .standby: .settings, .device: .settings,
             .boards: .boards, .board: .boards, .instrument: .boards,
         ]
         XCTAssertEqual(tabs.count, Screen.allCases.count)
@@ -43,10 +43,11 @@ final class TabsTests: XCTestCase {
 
     func testEveryScreenButWhatSettingsAndBoardsHoldHasAKeyOfItsOwn() {
         let keys = Screen.allCases.compactMap(\.key)
-        XCTAssertEqual(keys.count, Screen.allCases.count - 5)
+        XCTAssertEqual(keys.count, Screen.allCases.count - 6)
         XCTAssertEqual(Set(keys).count, keys.count)
         XCTAssertNil(Screen.hub.key)
         XCTAssertNil(Screen.alarms.key)
+        XCTAssertNil(Screen.standby.key)
         XCTAssertNil(Screen.device.key)
         XCTAssertEqual([Screen.now, .journal, .clock].compactMap(\.key), ["1", "2", "3"])
         XCTAssertEqual(Screen.pentagon.compactMap(\.key), ["4", "5", "6", "7", "8"])

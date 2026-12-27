@@ -38,7 +38,7 @@ public final class CodeCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDel
     /// Asks for the camera where it must, and starts it.
     public func start() async -> State {
         guard AVCaptureDevice.default(for: .video) != nil else { return .none }
-        guard await PhoneCamera.allowed(.video) else { return .refused }
+        guard await CaptureAccess.allowed(.video) else { return .refused }
         return await withCheckedContinuation { continuation in
             queue.async {
                 guard self.isSetUp || self.setUp() else { return continuation.resume(returning: .none) }

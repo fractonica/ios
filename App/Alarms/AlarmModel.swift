@@ -52,6 +52,8 @@ final class AlarmModel {
     private(set) var tried: HelionNode?
     /// Whether the app is in front: it then rings a call itself.
     @ObservationIgnored var isInFront = false
+    /// Whether nothing is to ring while the app is in front (standby).
+    @ObservationIgnored var isHushed: @MainActor () -> Bool = { false }
     /// Asks for what a call films with, where the person was not asked yet.
     @ObservationIgnored var askToFilm: (@MainActor () async -> Void)?
 
@@ -69,6 +71,10 @@ final class AlarmModel {
     /// In front, a call's alarm is taken back this long before it rings: the
     /// app rings it itself. Seconds.
     static let handover = 20.0
+    /// The same in standby on a Mac, longer than a countdown and half a film
+    /// together: what is told of in the middle of the film is still queued
+    /// when the countdown begins. Seconds.
+    static let hush = 60.0
     /// The line the last alarm of a queue ends with.
     static let lastLine = "The last one queued: open Fractonica to keep the nodes ringing."
 
@@ -204,6 +210,12 @@ final class AlarmModel {
             QueuedAlarm(
                 id: event.id, title: event.title, subtitle: event.subtitle, body: event.stamp,
                 delay: AlarmModel.seconds(from: now, to: event.instant), node: event.instant.microseconds, kind: "")
+        }
+        // A Mac's notifications sound by themselves while another app is the
+        // active one, though the window is seen: nobody asks this app first.
+        if !asCalls, isInFront, isHushed() {
+            alarms.removeAll { !$0.isEvent && $0.delay < AlarmModel.hush }
+            for index in alarms.indices where alarms[index].delay < AlarmModel.hush { alarms[index].isQuiet = true }
         }
         let marks = Dictionary(uniqueKeysWithValues: alarms.map { ($0.id, $0.mark) })
         await centre.remove(waiting.filter { marks[$0.key] != $0.value }.map(\.key))

@@ -117,6 +117,9 @@ data class NuclideGeometry(
             glyphTop = Offset(1080f, 296f), glyphUnit = 13f, captionY = 400f,
         )
 
+        /** The figure alone, centred on (0, 0): the screen saver's. */
+        fun figure(layout: LayoutClass): NuclideGeometry = standard(layout).copy(center = Offset.Zero)
+
         fun standard(layout: LayoutClass): NuclideGeometry = if (layout == LayoutClass.Desktop) desktop else phone
     }
 }

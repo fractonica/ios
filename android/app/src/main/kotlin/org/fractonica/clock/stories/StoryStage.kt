@@ -7,6 +7,7 @@ import android.opengl.GLES20
 import android.os.Handler
 import android.os.HandlerThread
 import android.view.Surface
+import androidx.core.os.HandlerCompat
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -267,7 +268,7 @@ class StoryStage(
     /** Were the cameras to fall silent, a film that nobody stops still ends. */
     private fun endLater(than: Double) {
         queue.removeCallbacksAndMessages(this)
-        queue.postDelayed({ finish() }, this, ((than + 1) * 1000).toLong())
+        HandlerCompat.postDelayed(queue, { finish() }, this, ((than + 1) * 1000).toLong())
     }
 
     private fun finish(after: Double? = null) {

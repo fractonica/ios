@@ -4,7 +4,9 @@ import android.app.KeyguardManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
+import android.view.WindowManager.LayoutParams
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -42,6 +44,9 @@ class CallActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // From Android 8.1 on the manifest says it.
+        @Suppress("DEPRECATION")
+        if (Build.VERSION.SDK_INT < 27) window.addFlags(LayoutParams.FLAG_SHOW_WHEN_LOCKED or LayoutParams.FLAG_TURN_SCREEN_ON)
         // The app's own window, if it stands behind this one, asks again when this one is gone.
         before = Permissions.shared
         permissions = ActivityPermissions(this)

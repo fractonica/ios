@@ -2,7 +2,8 @@
 
 > **Status (2026-12-23): built, and tried by the owner on a real Mac: "it works great" (§4).** The owner's words: "for mac
 > build lets add mic and camera capabilities". Read as: the Mac app lends them to the hub as the phone does since PHONE-1
-> stage A. Filming stories on a Mac is not part of it. The rules are those of `phone-p1-stage-a.md`; this note says only
+> stage A. Filming stories on a Mac is not part of it (since 2026-12-25 the events of standby film themselves there:
+> `standby.md` §5; that takes the camera and the microphone from the hub for as long). The rules are those of `phone-p1-stage-a.md`; this note says only
 > what is different on a Mac.
 
 ## 1. What works afterwards

@@ -106,6 +106,7 @@ private struct VanillaPage: View {
         case .settings: VanillaSettings()
         case .hub: VanillaHub()
         case .alarms: VanillaAlarms()
+        case .standby: VanillaStandby()
         case .device: VanillaDevice()
         case .boards: VanillaBoards()
         case .board: VanillaBoard()
@@ -131,6 +132,7 @@ extension Screen {
         case .nuclide: return "atom"
         case .hub: return "point.3.connected.trianglepath.dotted"
         case .alarms: return "alarm.fill"
+        case .standby: return "moon.stars.fill"
         case .device: return "iphone"
         case .boards, .board, .instrument: return "cpu.fill"
         }

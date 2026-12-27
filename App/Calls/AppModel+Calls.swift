@@ -9,6 +9,7 @@ import UIKit
 /// What the calls are given of the app (`CallModel.World`).
 extension AppModel {
     func makeCalls(keeps: Bool, ringsItself: Bool) -> CallModel {
+        let clicks = BlinkClicks(clock: clock)
         #if os(iOS)
         let ringer = CallRinger()
         #endif
@@ -25,12 +26,18 @@ extension AppModel {
             drop: { [weak self] in self?.journal.forgetFiles($0) },
             keep: { [weak self] entry in
                 guard let self else { return false }
-                return await journal.keep(entry, at: callNow, zone: timeZone)
+                // What standby filmed bears the device's name: nobody answered.
+                return await journal.keep(entry, title: entry.outcome == .standby ? deviceName : nil, at: callNow, zone: timeZone)
             })
         // In the journal's folder, where it has one.
         let shelf = CallShelf(folder: journal.home?.appendingPathComponent("calls", isDirectory: true))
         hands.shelve = { shelf.put($0) }
         hands.unshelve = { shelf.clear($0) }
+        hands.count = { [weak self] shot in
+            // A pinned launch is silent.
+            guard ringsItself, let self else { return }
+            if let shot { clicks.click(shot, from: callNow) } else { clicks.stop() }
+        }
         #if os(iOS)
         // A pinned launch never rings.
         if ringsItself {
@@ -46,11 +53,10 @@ extension AppModel {
             now: { [weak self] in self?.callNow ?? .now },
             zone: { [weak self] in self?.timeZone ?? .current },
             hands: hands,
-            makeCameras: { [weak self] in
-                #if os(iOS)
-                if let self { return PhoneCallCameras(live: live, film: storyFilm, usesDevice: ringsItself, cameras: storyCameras) }
-                #endif
-                return NoCallCameras()
+            makeCameras: { [weak self] cameras in
+                guard let self else { return NoCallCameras() }
+                return DeviceCallCameras(
+                    live: live, film: storyFilm, usesDevice: ringsItself, cameras: cameras ?? storyCameras, chosen: standby.camera?.id)
             },
             isBusy: { [weak self] in self?.live.isFilming == true },
             captured: { [weak self] start in
@@ -60,7 +66,8 @@ extension AppModel {
                 return await self?.journal.captured(since: start) ?? []
             },
             writesMissed: AppModel.isPhone,
-            showJournal: { [weak self] in self?.screen = .journal })
+            showJournal: { [weak self] in self?.screen = .journal },
+            showSaver: { [weak self] in self?.saver.start() })
         if ringsItself { world.unwritten = { [clock] in shelf.waiting(clock) } }
         #if os(iOS)
         if ringsItself { world.preview = { ringer.preview($0) } }
@@ -69,7 +76,7 @@ extension AppModel {
             if stays { time.begin() } else { time.end() }
         }
         #endif
-        return CallModel(clock: clock, alarms: alarms, log: CallLog(keeps: keeps), ringsItself: ringsItself, world: world)
+        return CallModel(clock: clock, alarms: alarms, standby: standby, log: CallLog(keeps: keeps), ringsItself: ringsItself, world: world)
     }
 
     /// One of a person's devices writes the missed calls: the phone.
@@ -82,20 +89,28 @@ extension AppModel {
     }
 
     /// The calls' own time: the device's, or, on a launch pinned with
-    /// `--call ring`, that of the next node's ring at the launch.
-    var callNow: Instant { isTimeFrozen && pinnedCall == nil ? now : callMoment(.now) }
+    /// `--call`, that of the next node's ring at the launch, or of its countdown.
+    /// Drawn for a picture, it stands still there.
+    var callNow: Instant { isTimeFrozen && pinnedStart == nil ? now : callMoment(drawsStill ? launched : .now) }
 
     func callMoment(_ moment: Instant) -> Instant {
-        guard let pinnedCall else { return moment }
-        return StoryFrame.moment(pinnedCall.rings, after: Double(moment.microseconds - launched.microseconds) / 1_000_000)
+        guard let pinnedStart else { return moment }
+        return StoryFrame.moment(pinnedStart, after: Double(moment.microseconds - launched.microseconds) / 1_000_000)
     }
 
-    /// Rings the call a launch is pinned to (`--call ring`), once.
+    private var pinnedStart: Instant? { pinnedShot?.counts ?? pinnedCall?.rings }
+
+    /// Rings the call a launch is pinned to (`--call ring`), or counts down to
+    /// the capture it is pinned to (`--call count`), once.
     func openPinnedCall() {
-        guard let pinnedCall, !hasOpenedPinnedCall else { return }
+        guard !hasOpenedPinnedCall else { return }
         hasOpenedPinnedCall = true
-        calls.open(pinnedCall, .ringing)
+        if let pinnedShot { calls.open(pinnedShot) } else if let pinnedCall { calls.open(pinnedCall, .ringing) }
     }
+
+    /// What this device is called: by its hub, or by itself. A pinned launch
+    /// has a made-up name, so that no picture of it carries a person's.
+    var deviceName: String { fleet.standing?.alias ?? (keepsCalls ? ThisDevice.name : FleetDemo.thisDevice) }
 }
 
 /// Where nothing films.

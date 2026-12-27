@@ -3,8 +3,10 @@ package org.fractonica.instruments
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import androidx.annotation.RequiresApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -68,7 +70,7 @@ enum class SoundUse {
  */
 class SoundSession private constructor() {
     private val uses = LinkedHashSet<SoundUse>()
-    private var request: AudioFocusRequest? = null
+    private var request: Focus? = null
     private val interrupted = MutableStateFlow(false)
 
     /**
@@ -104,27 +106,48 @@ class SoundSession private constructor() {
         val gain = when (kind) {
             SoundUse.Kind.None, SoundUse.Kind.RecordsBesideOthers -> {
                 // Others take up again what this app interrupted.
-                before?.let(audio::abandonAudioFocusRequest)
+                before?.leave(audio)
                 return true
             }
             SoundUse.Kind.Plays -> AudioManager.AUDIOFOCUS_GAIN_TRANSIENT
             // Not even a notification sounds meanwhile.
             SoundUse.Kind.RecordsAVoice, SoundUse.Kind.RecordsAlone -> AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE
         }
-        val attributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MOVIE).build()
-        val now = AudioFocusRequest.Builder(gain)
-            .setAudioAttributes(attributes)
-            .setWillPauseWhenDucked(true)
-            .setOnAudioFocusChangeListener({ interrupted.value = it < 0 }, Handler(Looper.getMainLooper()))
-            .build()
-        val isOurs = audio.requestAudioFocus(now) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+        val now = Focus(gain) { interrupted.value = it < 0 }
+        val isOurs = now.ask(audio)
         if (isOurs) request = now
         // Only now: let go first, others would sound between the two.
-        before?.let(audio::abandonAudioFocusRequest)
+        before?.leave(audio)
         return isOurs
     }
 
     companion object {
         val shared = SoundSession()
+    }
+}
+
+/** The sound, asked for and let go. Android 7 asks for it without a request of its own to hold. */
+private class Focus(private val gain: Int, private val changed: AudioManager.OnAudioFocusChangeListener) {
+    private val request = if (Build.VERSION.SDK_INT >= 26) request() else null
+
+    @RequiresApi(26)
+    private fun request(): AudioFocusRequest {
+        val attributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MOVIE).build()
+        return AudioFocusRequest.Builder(gain)
+            .setAudioAttributes(attributes)
+            .setWillPauseWhenDucked(true)
+            .setOnAudioFocusChangeListener(changed, Handler(Looper.getMainLooper()))
+            .build()
+    }
+
+    /** Answers whether it was given. */
+    @Suppress("DEPRECATION")
+    fun ask(audio: AudioManager): Boolean = AudioManager.AUDIOFOCUS_REQUEST_GRANTED ==
+        if (Build.VERSION.SDK_INT >= 26 && request != null) audio.requestAudioFocus(request)
+        else audio.requestAudioFocus(changed, AudioManager.STREAM_MUSIC, gain)
+
+    @Suppress("DEPRECATION")
+    fun leave(audio: AudioManager) {
+        if (Build.VERSION.SDK_INT >= 26 && request != null) audio.abandonAudioFocusRequest(request) else audio.abandonAudioFocus(changed)
     }
 }

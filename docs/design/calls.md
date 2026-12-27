@@ -179,7 +179,7 @@ broke off our films (§2.2). Switch Moments off there.
 `PeriodEvents.swift` (which are told of), `RingingAlarms.swift` (AlarmKit behind a protocol, the presses);
 `App/Calls/`: `EmojiCatalog`, `CallSession` (one call, without a camera in it, so it is tested on the Mac), `CallModel`
 (which call is on, what rings next, what was missed), `CallLog`, `CallShelf`, `CallReading`, `CallRinger`,
-`PhoneCallCameras`, `AppModel+Calls`; `App/Screens/Calls/`: `CallScreen`, `CallWindow`; `App/Resources/emoji.txt` (the
+`DeviceCallCameras`, `AppModel+Calls`; `App/Screens/Calls/`: `CallScreen`, `CallWindow`; `App/Resources/emoji.txt` (the
 old app's table, every emoji as likely as the next) and `Rings/`; `App/Stories/StoryChime.swift` (the sound at a node). To see one: `--call ring` (AGENTS.md, section 4).
 
 ## 5. The old journal's entries

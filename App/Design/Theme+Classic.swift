@@ -126,6 +126,7 @@ enum ClassicPaint {
         case .nuclide: return stops([(0, 0xF6A46C), (1, 0xC4401C)])
         case .boards, .board, .instrument: return stops([(0, 0x9BDA7C), (1, 0x2F7F1E)])
         case .alarms: return stops([(0, 0xF08A8A), (1, 0xA81616)])
+        case .standby: return stops([(0, 0x8C86D9), (1, 0x2B2470)])
         case .hub: return stops([(0, 0x9FB6D6), (1, 0x3B5B8C)])
         case .device, .clock, .settings: return stops([(0, 0xC9CDD3), (1, 0x6A7079)])
         }

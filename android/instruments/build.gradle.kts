@@ -7,11 +7,15 @@ android {
     namespace = "org.fractonica.instruments"
     compileSdk = 36
     defaultConfig {
-        minSdk = 26
+        minSdk = 24
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildFeatures { compose = true }
-    compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+        isCoreLibraryDesugaringEnabled = true
+    }
     lint { warningsAsErrors = false; abortOnError = true; checkDependencies = false }
     testOptions { unitTests.isReturnDefaultValues = true }
     // The private hub of the tests, shared with the modules that need one too.
@@ -21,6 +25,7 @@ android {
 kotlin { compilerOptions { allWarningsAsErrors = true } }
 
 dependencies {
+    coreLibraryDesugaring(libs.desugar)
     api(project(":link"))
     api(project(":node"))
     api(project(":native"))

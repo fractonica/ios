@@ -25,7 +25,7 @@ struct TermMetrics {
     var desk: CGFloat { line + 6 + TermMetrics.prompt + 2 * TermMetrics.key }
     var bottom: CGFloat { desk + space.safeArea.bottom }
 
-    static func carries(_ screen: Screen) -> Bool { [.hub, .alarms, .device, .boards, .board, .instrument].contains(screen) }
+    static func carries(_ screen: Screen) -> Bool { [.hub, .alarms, .standby, .device, .boards, .board, .instrument].contains(screen) }
 }
 
 /// The terminal's page for each screen.
@@ -93,7 +93,7 @@ struct TerminalPages: View {
         case .nuclide: return TermPrograms.nuclide(context)
         case .journal: return log(columns)
         case .settings: return TermPrograms.settings(SettingsLine.read(model), mode: model.mode, visual: model.visual, columns: columns)
-        case .hub, .alarms, .device, .boards, .board, .instrument: return []
+        case .hub, .alarms, .standby, .device, .boards, .board, .instrument: return []
         }
     }
 
@@ -267,7 +267,7 @@ struct TerminalDesk: View {
         case .journal: keys = [("NEW", "new")] + (StoryFilming.isOffered(model) ? [("FILM", "film")] : []) + [("HUB", "hub")]
         case .clock, .settings, .boards: keys = [("HOME", "home")]
         case .ladder, .sequence, .nuclide: keys = [("BACK", "back"), ("|<", "prev"), (">|", "next"), ("HOME", "home")]
-        case .hub, .alarms, .device, .board, .instrument: keys = [("BACK", "back")]
+        case .hub, .alarms, .standby, .device, .board, .instrument: keys = [("BACK", "back")]
         }
         return keys.map { ($0.0, $0.1, false) }
     }

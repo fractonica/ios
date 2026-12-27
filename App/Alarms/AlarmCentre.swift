@@ -39,6 +39,8 @@ struct QueuedAlarm: Equatable, Sendable {
     let kind: String
     /// The call's sound; `nil` rings with the system's own short one.
     var tone: RingTone?
+    /// It comes without a sound: something is filmed then.
+    var isQuiet = false
 
     /// An event that is told of and does not ring (`PeriodEvents`).
     var isEvent: Bool { QueuedAlarm.isEvent(id) }
@@ -47,7 +49,7 @@ struct QueuedAlarm: Equatable, Sendable {
     /// What tells one alarm from another under the same name: its node, its
     /// words and its sound (not the delay, which is shorter every time it is
     /// asked).
-    var mark: String { "\(node)|\(title)|\(subtitle)|\(body)" + (tone.map { "|\($0.rawValue)" } ?? "") }
+    var mark: String { "\(node)|\(title)|\(subtitle)|\(body)" + (tone.map { "|\($0.rawValue)" } ?? "") + (isQuiet ? "|quiet" : "") }
 }
 
 /// The part of the system's notification centre the alarms use. The app's
@@ -94,7 +96,7 @@ struct SystemAlarmCentre: AlarmCentre {
         content.title = alarm.title
         content.subtitle = alarm.subtitle
         content.body = alarm.body
-        content.sound = alarm.tone.map { UNNotificationSound(named: UNNotificationSoundName($0.file)) } ?? .default
+        content.sound = alarm.isQuiet ? nil : alarm.tone.map { UNNotificationSound(named: UNNotificationSoundName($0.file)) } ?? .default
         content.threadIdentifier = alarm.isEvent ? "events" : "nodes"
         content.userInfo = [
             SystemAlarmCentre.nodeKey: NSNumber(value: alarm.node), SystemAlarmCentre.kindKey: alarm.kind,
@@ -143,29 +145,30 @@ actor MemoryAlarmCentre: AlarmCentre {
 
 /// Receives what the system tells about the app's notifications: one that
 /// comes while the app is in front is shown unless the app rings the call
-/// itself, and a tap on one brings its node back to the app. An event is
+/// itself or stands by, and a tap on one brings its node back to the app. An event is
 /// told of quietly while the person films; a tap on it opens the app.
 final class AlarmReceiver: NSObject, UNUserNotificationCenterDelegate, @unchecked Sendable {
     /// Called on the main actor with the node (microseconds; 0 for the test)
     /// and its kind.
     private let opened: @MainActor (Int64, NodeKind) -> Void
-    /// Whether the app rings that one itself, being in front.
-    private let ringsItself: @MainActor () -> Bool
+    /// Whether the one of this name says nothing: the app, being in front,
+    /// rings it itself, or standby lets it pass.
+    private let hushes: @MainActor (String) -> Bool
     /// Whether something is filmed, or a call is on screen: nothing sounds into it.
     private let isFilming: @MainActor () -> Bool
 
     init(
-        ringsItself: @escaping @MainActor () -> Bool, isFilming: @escaping @MainActor () -> Bool,
+        hushes: @escaping @MainActor (String) -> Bool, isFilming: @escaping @MainActor () -> Bool,
         opened: @escaping @MainActor (Int64, NodeKind) -> Void
     ) {
-        (self.ringsItself, self.isFilming, self.opened) = (ringsItself, isFilming, opened)
+        (self.hushes, self.isFilming, self.opened) = (hushes, isFilming, opened)
     }
 
     func userNotificationCenter(
         _ center: UNUserNotificationCenter, willPresent notification: UNNotification
     ) async -> UNNotificationPresentationOptions {
         if QueuedAlarm.isEvent(notification.request.identifier) { return await isFilming() ? [.list] : [.banner, .list, .sound] }
-        return await ringsItself() ? [] : [.banner, .list, .sound]
+        return await hushes(notification.request.identifier) ? [] : [.banner, .list, .sound]
     }
 
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {

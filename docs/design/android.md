@@ -6,7 +6,7 @@
 
 ## 1. What you get
 
-1. **Fractonica** (`org.fractonica.clock`, Android 9 and later): NOW, JOURNAL, CLOCK with its five views, SETTINGS, stories, node alarms and calls,
+1. **Fractonica** (`org.fractonica.clock`, Android 7 and later): NOW, JOURNAL, CLOCK with its five views, SETTINGS, stories, node alarms and calls, standby and the screen saver,
    the hub's boards with live view, and the phone as a device of the hub.
 2. **Fractonica Device** (`org.fractonica.device`, Android 8 and later): one page, a phone that is only a device.
 
@@ -87,6 +87,11 @@ lock held on when the system refused the ringing service; letter spacing, which 
 - **On a real phone, part by part.** The owner has tested it on one (2026-12-25); the phone and what was tried are not written down. So these are not known to
   be checked: real cameras (two at once, the 0.5× lens), microphone, sound, vibration, flashlight, the sensors' signs beside an iPhone's, warmth, speed, the feel
   of the gestures, the encoders of real phones.
+- **Android 7** (since 2026-12-27, tried on a Huawei MediaPad T3 10, API 24): every page, a photo turned upright and made smaller, the vault, films from made-up
+  frames, and a test call over the launcher. `java.time` and `java.nio.file` come with the build (core library desugaring); the rest are branches on `SDK_INT`. Not
+  tried there: its real cameras and microphone, a hub, a call over the lock screen. Known: a story is 480 × 1072 there, the largest its encoder takes; a film whose
+  last frames were dropped ends with the last one it has. Five of `StoryFilmTests` fail on it: for that size, that end, frames its encoder leaves out when they come
+  too fast, and twice because Android 7's `getFrameAtTime` answers with another frame than the one asked for (the files themselves are right).
 - Android 8 to 15, unless the owner's phone has one of them. The branches for them are written from the documentation; the emulator ran only Android 16.
 - A reboot and a change of clock or zone with alarms set; a node ringing at its own time after hours of sleep, and how a maker's battery saver treats it.
 - The hub's https with an installed certificate; TalkBack; a hardware keyboard on a tablet; a phone call during a film.

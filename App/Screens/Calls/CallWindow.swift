@@ -1,6 +1,7 @@
-#if os(iOS)
 import SwiftUI
 import FractonicaKit
+
+#if os(iOS)
 
 /// The window a call is shown in: over every screen, and over whatever
 /// covers one (the composer, a player), which is found as it was left when
@@ -60,6 +61,25 @@ private struct CallCover: View {
         .background(model.coverTheme.palette.void.ignoresSafeArea())
         .environment(model)
         .environment(\.theme, model.coverTheme)
+    }
+}
+#else
+extension View {
+    /// On a Mac a call, which is a capture of standby's, stands over the
+    /// window. The composer is a sheet over that one: it carries the call
+    /// itself, and the window under it (`isUnderASheet`) does not.
+    func carriesCall(_ model: AppModel, isUnderASheet: Bool = false) -> some View {
+        overlay {
+            if let call = model.calls.session, !isUnderASheet {
+                CallScreen(call: call)
+                    .id(call.id)
+                    .carriesLiveLine(model.live, model.coverTheme)
+                    .environment(model)
+                    .environment(\.theme, model.coverTheme)
+                    .transition(.opacity)
+            }
+        }
+        .animation(.easeInOut(duration: 0.24), value: model.calls.session?.id)
     }
 }
 #endif

@@ -167,4 +167,25 @@ final class VisualUITests: XCTestCase {
         press("visual.astrolabe")
         XCTAssertTrue(element("sigil.now").waitForExistence(timeout: 5))
     }
+
+    /// STANDBY is one of the things SETTINGS holds in every visual, and the
+    /// screen saver covers whichever of them is shown.
+    func testStandbyAndTheScreenSaverInEveryVisual() {
+        let lines = ["astrolabe": "settings.standby", "classic": "settings.standby", "terminal": "term.standby",
+                     "vanilla": "settings.standby", "paper": "settings.standby"]
+        for (visual, line) in lines.sorted(by: { $0.key < $1.key }) {
+            app?.terminate()
+            launch("--visual", visual, "--screen", "settings", "--standby", "on")
+            press(line)
+            XCTAssertTrue(element("standby.switch").waitForExistence(timeout: 5), visual)
+            attach("\(visual)-standby")
+            press("standby.saver")
+            let saver = element("saver")
+            XCTAssertTrue(saver.waitForExistence(timeout: 5), visual)
+            Thread.sleep(forTimeInterval: 2)
+            attach("\(visual)-saver")
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45)).tap()
+            XCTAssertTrue(saver.waitForNonExistence(timeout: 5), visual)
+        }
+    }
 }

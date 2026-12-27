@@ -44,7 +44,7 @@ are when the visual changes, and PURE stays free of Earth text in all of them.
 
 ## 2. What is not built for each
 
-- **HUB, ALARMS, DEVICE and BOARDS** (its three pages) and the journal's
+- **HUB, ALARMS, STANDBY, DEVICE and BOARDS** (its three pages) and the journal's
   composer are *carried*: the instrument's own page, set with the visual's
   tokens, between the visual's bars (`CarriedPage`). They work; they do not
   yet look as if made for that visual. `vanilla` is the exception: it has forms

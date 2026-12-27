@@ -42,6 +42,14 @@ struct NuclideGeometry: Equatable, Sendable {
         glyphTop: CGPoint(x: 1080, y: 296), glyphUnit: 13, captionY: 400
     )
 
+    /// The figure alone, centred on (0, 0): the screen saver's.
+    static func figure(_ layout: LayoutClass) -> NuclideGeometry {
+        let g = standard(layout)
+        return NuclideGeometry(
+            layout: layout, titleX: 0, titleY: 0, center: .zero, ring: g.ring, unit: g.unit, letterX: 0, placeX: 0, readingY: 0, pitch: 0,
+            rowX: 0, rowWidth: 0, glyphTop: .zero, glyphUnit: g.glyphUnit, captionY: 0)
+    }
+
     static func standard(_ layout: LayoutClass) -> NuclideGeometry {
         layout == .desktop ? .desktop : .phone
     }

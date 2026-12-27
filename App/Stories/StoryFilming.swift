@@ -1,4 +1,6 @@
+import AVFoundation
 import SwiftUI
+import FractonicaInstruments
 import FractonicaKit
 
 /// A press that opens the story camera.
@@ -22,6 +24,25 @@ enum StoryFilming {
         #else
         return false
         #endif
+    }
+
+    /// Whether an event can film itself here (standby). A Mac films nothing
+    /// else, and may be given a camera at any moment.
+    static func standsBy(film: URL?) -> Bool {
+        #if os(iOS)
+        return isOffered(film: film)
+        #else
+        return true
+        #endif
+    }
+
+    /// Asks the person for the camera and the microphone, where they were not
+    /// asked yet; whether there is a camera that may be used.
+    static func ask() async -> Bool {
+        guard StoryCamera.exists else { return true }
+        let sees = await CaptureAccess.allowed(.video)
+        _ = await CaptureAccess.allowed(.audio)
+        return sees
     }
 
     /// How long the Flavon from `start` on is, in seconds, by the core. A

@@ -34,6 +34,14 @@ enum StoryFrame {
     /// The pixels a story is filmed at: three to a point, each square 1080 a
     /// side, as a camera gives it.
     static let pixels = (width: 1080, height: 2412)
+    /// The pixels this device films at. A Mac's camera lies on its side: the
+    /// story's narrow picture is cut from the middle of it, 540 across of its
+    /// 1080 lines, and two pixels to a point hold all of that.
+    #if os(macOS)
+    static let filmed = (width: 720, height: 1608)
+    #else
+    static let filmed = pixels
+    #endif
     /// The radius of each disc of the mirrored Earth.
     static let earth: CGFloat = 32
     /// How far the two discs stand from the picture's edges.

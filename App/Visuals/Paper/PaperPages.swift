@@ -19,13 +19,13 @@ struct PaperPages: View {
         case .nuclide: PaperNuclide()
         case .journal: PaperJournal()
         case .settings: PaperSettings()
-        case .hub, .alarms, .device, .boards, .board, .instrument: carried
+        case .hub, .alarms, .standby, .device, .boards, .board, .instrument: carried
         }
     }
 
     private var carried: some View {
         let behind: Screen? = switch screen {
-        case .hub, .alarms, .device: .settings
+        case .hub, .alarms, .standby, .device: .settings
         case .board: .boards
         case .instrument: .board
         default: nil

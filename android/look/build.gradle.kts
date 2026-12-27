@@ -7,11 +7,15 @@ android {
     namespace = "org.fractonica.look"
     compileSdk = 36
     defaultConfig {
-        minSdk = 26
+        minSdk = 24
 
     }
     buildFeatures { compose = true }
-    compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+        isCoreLibraryDesugaringEnabled = true
+    }
     lint { warningsAsErrors = false; abortOnError = true; checkDependencies = false }
     testOptions { unitTests.isReturnDefaultValues = true }
 
@@ -20,6 +24,7 @@ android {
 kotlin { compilerOptions { allWarningsAsErrors = true } }
 
 dependencies {
+    coreLibraryDesugaring(libs.desugar)
     api(project(":instruments"))
     api(libs.compose.foundation)
     api(libs.compose.animation)

@@ -16,10 +16,12 @@ struct SettingsLine: Equatable {
         let alarms = AlarmsReading.read(
             settings: model.alarms.settings, permission: model.alarms.permission, next: model.alarms.next,
             queued: model.alarms.queued, testLead: nil, clock: model.clock, now: model.now, mode: model.mode)
+        let standby = StandbyReading.read(model.standby, name: "", clock: model.clock, now: model.now)
         let device = DeviceReading.read(model.live, isLent: model.fleet.standing?.mayBeDevice == true)
         return [
             SettingsLine(screen: .hub, state: hub.state, lit: !hub.isTrouble),
             SettingsLine(screen: .alarms, state: alarms.state, lit: alarms.rings),
+            SettingsLine(screen: .standby, state: standby.state, lit: standby.isOn),
             SettingsLine(screen: .device, state: device.state, lit: device.isLit),
         ]
     }
@@ -30,7 +32,8 @@ struct SettingsLine: Equatable {
 ///
 /// It holds HUB, the link to the hub that keeps the records, ALARMS, the
 /// ring before each node of a Helion (docs/design/tabs-alarms-stories.md,
-/// stage B), and DEVICE, what this phone or Mac lends its hub
+/// stage B), STANDBY, the screen saver and the events that film themselves
+/// (docs/design/standby.md), and DEVICE, what this phone or Mac lends its hub
 /// (docs/design/phone-p1-stage-a.md). Under them stand the visuals, the ways
 /// the whole app can be built on screen (docs/design/visuals.md): a press on
 /// one changes to it.

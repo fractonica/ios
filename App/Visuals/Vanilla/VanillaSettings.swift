@@ -291,6 +291,43 @@ struct VanillaAlarms: View {
     }
 }
 
+// MARK: - STANDBY
+
+struct VanillaStandby: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let reading = StandbyReading.read(model.standby, name: model.deviceName, clock: model.clock, now: model.now)
+        Form {
+            Section {
+                Button("Start") { model.saver.start() }.accessibilityIdentifier("standby.saver")
+            } header: { Text("Screen saver") } footer: { Text(StandbyReading.saverNote) }
+            if model.standby.isOffered {
+                Section {
+                    Toggle("Standby", isOn: Binding(get: { reading.isOn }, set: { isOn in Task { await model.setStandby(isOn) } }))
+                        .accessibilityIdentifier("standby.switch")
+                    if let camera = reading.camera { VanillaFact(label: "Camera", value: camera, identifier: "standby.camera") }
+                    ForEach(reading.others) { camera in
+                        Button("Use \(camera.name)") { model.standby.use(camera) }.accessibilityIdentifier("standby.camera.\(camera.id)")
+                    }
+                    if let next = reading.next { VanillaFact(label: "Next", value: next, identifier: "standby.next") }
+                    if let filmsIn = reading.filmsIn { VanillaFact(label: "Films in", value: filmsIn, identifier: "standby.in") }
+                } footer: { Text([reading.trouble, reading.what].compactMap { $0 }.joined(separator: "\n\n")) }
+                Section {
+                    ForEach(NodeKind.allCases, id: \.self) { kind in
+                        Toggle(kind.way, isOn: Binding(get: { reading.events.contains(kind) }, set: { model.standby.set(kind, $0) }))
+                            .accessibilityIdentifier("standby.event.\(kind.rawValue)")
+                    }
+                } header: { Text("Events") } footer: { Text(StandbyReading.eventsNote) }
+                Section { VanillaFact(label: "Its name", value: reading.name, identifier: "standby.name") } footer: { Text(StandbyReading.nameNote) }
+            }
+        }
+        .formStyle(.grouped)
+        .vanillaInlineTitle()
+        .looksForCameras()
+    }
+}
+
 enum VanillaSystem {
     #if os(iOS)
     @MainActor static func openSettings() {

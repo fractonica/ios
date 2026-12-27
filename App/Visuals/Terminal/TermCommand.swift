@@ -26,7 +26,7 @@ enum TermCommand: Equatable, Sendable {
 
     /// What `help` shows.
     static let list: [(name: String, what: String)] = [
-        ("now log clock boards set", "the pages"), ("ladder lens wave seq nuclide", "the clock's"), ("hub alarms device", "what set holds"),
+        ("now log clock boards set", "the pages"), ("ladder lens wave seq nuclide", "the clock's"), ("hub alarms standby device", "what set holds"),
         ("lens η", "look at a rung"), ("focus η", "turn to a level"), ("+  -", "finer, coarser"), ("next  prev", "to a threshold"),
         ("step ι 3", "move by a term"), ("go 34h 29i", "go to a moment"), ("home", "back to now"), ("pure  earth", "the mode"),
         ("turn", "the Earth's halves"), ("new  film", "write, film"), ("find words", "search the log"), ("feed all|journal|boards", "whose entries"),

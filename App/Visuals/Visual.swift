@@ -92,6 +92,7 @@ struct InstrumentPages: View {
         case .journal: JournalScreen()
         case .hub: HubScreen()
         case .alarms: AlarmsScreen()
+        case .standby: StandbyScreen()
         case .device: DeviceScreen()
         case .clock: ClockScreen()
         case .settings: SettingsScreen()
@@ -103,7 +104,7 @@ struct InstrumentPages: View {
 }
 
 /// A page of the instrument between another visual's bars: the forms of HUB,
-/// ALARMS and DEVICE and the pages of BOARDS, which the other visuals do not
+/// ALARMS, STANDBY and DEVICE and the pages of BOARDS, which the other visuals do not
 /// build themselves yet.
 ///
 /// On the phone the page keeps its scale and is moved so that the design's

@@ -1,6 +1,5 @@
 package org.fractonica.clock.alarms
 
-import android.app.NotificationManager
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -70,7 +69,7 @@ class SystemAlarmCentre(private val context: Context) : AlarmCentre {
     override suspend fun permission(): AlarmPermission {
         val manager = NotificationManagerCompat.from(context)
         // The person can also switch off the calls alone, on the app's page in the system's settings.
-        val hasCalls = manager.getNotificationChannel(Notices.CALLS)?.importance != NotificationManager.IMPORTANCE_NONE
+        val hasCalls = manager.getNotificationChannelCompat(Notices.CALLS)?.importance != NotificationManagerCompat.IMPORTANCE_NONE
         return when {
             manager.areNotificationsEnabled() -> if (hasCalls) AlarmPermission.Allowed else AlarmPermission.Refused
             Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU -> AlarmPermission.Refused
@@ -133,6 +132,8 @@ enum class AlarmsPage(private val action: String) {
 
     fun open(context: Context) {
         val page = Intent(action).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        // Android 7 has the page too, under names it does not tell of.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) page.putExtra("app_package", context.packageName).putExtra("app_uid", context.applicationInfo.uid)
         if (this != Notifications) page.data = Uri.fromParts("package", context.packageName, null)
         try {
             context.startActivity(page)

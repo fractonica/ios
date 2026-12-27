@@ -9,7 +9,7 @@ android {
     compileSdk = 36
     ndkVersion = "27.2.12479018"
     defaultConfig {
-        minSdk = 26
+        minSdk = 24
         ndk { abiFilters += abis }
         externalNativeBuild { cmake { arguments += listOf("-DANDROID_STL=c++_static") } }
     }

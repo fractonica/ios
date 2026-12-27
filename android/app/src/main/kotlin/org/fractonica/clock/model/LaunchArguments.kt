@@ -1,5 +1,6 @@
 package org.fractonica.clock.model
 
+import org.fractonica.clock.standby.SaverVariant
 import org.fractonica.kit.Instant
 import org.fractonica.kit.Level
 import org.fractonica.look.LayoutClass
@@ -15,7 +16,7 @@ import java.time.ZoneId
  *     --cursor <unix seconds> a scrubbed cursor: the moment shown, away from now (clamped to the catalogue)
  *     --mode pure|earth
  *     --screen now|journal|clock|boards|settings, one of CLOCK's five (ladder|lens|wave|sequence|nuclide), hub, alarms,
- *                            device, board or instrument
+ *                            standby, device, board or instrument
  *     --focus <level>        0...13 (level, not depth: the Helion is 6)
  *     --rung <level>         0...62: the rung the lens inspects and the ladder is turned to
  *     --figure flower|earth  what NUCLIDE's figure shows: the flower, or the Earth's path in the Moon's frame
@@ -41,6 +42,11 @@ import java.time.ZoneId
  *                            button "films" it. The file is copied first and stays where it is
  *     --call ring            the next node after the moment shown rings as the app opens, without a sound: the
  *                            cameras are the movie of `--story-film`, or none
+ *     --call count           the same, in standby: the countdown to its film begins as the app opens, the film follows, and
+ *                            then the screen saver comes
+ *     --standby on|off       STANDBY shown switched on or off, also where nothing can film; it captures nothing
+ *     --saver <variant>      the screen saver stands there as the app opens: ring, reading, earths, flower, sky, glyphs, one
+ *                            of them alone, or `on`, all in their turn
  *     --journal-home <folder> keeps the journal (records, files, the hub's token) in that folder
  *                            instead of the app's own: with it the journal is the live one
  *
@@ -75,8 +81,12 @@ data class LaunchArguments(
     val screenPage: String? = null,
     /** A movie that stands in for the camera when a story is filmed. */
     val storyFilm: String? = null,
-    /** The next node rings at launch: `ring`. */
+    /** The next node rings at launch, `ring`, or is captured, `count`. */
     val call: String? = null,
+    /** How STANDBY is shown: `on` or `off`. */
+    val standby: String? = null,
+    /** The screen saver at launch: `on`, or one variant alone. */
+    val saver: String? = null,
 ) {
     /** Whether the launch pins anything (then preferences are left alone). */
     val pinsState: Boolean get() = this != none
@@ -112,7 +122,9 @@ data class LaunchArguments(
                     "--journal-home" -> read.copy(journalHome = value)
                     "--screen-page" -> read.copy(screenPage = value)
                     "--story-film" -> read.copy(storyFilm = value)
-                    "--call" -> read.copy(call = oneOf("ring"))
+                    "--call" -> read.copy(call = oneOf("ring", "count"))
+                    "--standby" -> read.copy(standby = oneOf("on", "off"))
+                    "--saver" -> read.copy(saver = word.takeIf { it == "on" || SaverVariant.of(it) != null })
                     "--boards" -> read.copy(boards = oneOf("off", "demo"))
                     "--live" -> read.copy(live = oneOf("made", "shown"))
                     "--alarms" -> read.copy(alarms = oneOf("off", "on", "system"))

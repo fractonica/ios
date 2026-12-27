@@ -1,4 +1,3 @@
-#if os(iOS)
 import SwiftUI
 import FractonicaInstruments
 import FractonicaKit
@@ -10,13 +9,19 @@ import FractonicaKit
 /// Answered, the cameras' picture as the story will have it, and one
 /// button that hangs up. Nothing is asked after that: the story and the
 /// entry are written, and the journal shows them.
+///
+/// In standby (docs/design/standby.md) nothing rings: the Blinks to the film
+/// are counted over the darkened picture, which lights up as it begins. That
+/// is all a Mac shows of it.
 struct CallScreen: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
     let call: CallSession
     /// The cameras seen.
     @State private var cameras: StoryCameras?
+    #if os(iOS)
     @State private var dimmer = Dimmer()
+    #endif
 
     var body: some View {
         let scribe = Scribe(sheet: theme)
@@ -24,9 +29,9 @@ struct CallScreen: View {
             theme.palette.void.ignoresSafeArea()
             switch call.phase {
             case .ringing: ringing(scribe)
-            case .filming:
-                if call.isMuted { dark(scribe) } else { filming(scribe) }
-            case .writing:
+            case .counting: counting(scribe)
+            // One view for both: the last picture stays under the writing.
+            case .filming, .writing:
                 if call.isMuted { dark(scribe) } else { filming(scribe) }
             case .ended(let outcome): over(outcome, scribe)
             case .failed: failed(scribe)
@@ -38,23 +43,24 @@ struct CallScreen: View {
                 .accessibilityValue(spoken)
                 .accessibilityIdentifier("call.state")
         }
+        .onAppear { Awake.shared.set(.call, true) }
+        .onDisappear { Awake.shared.set(.call, false) }
+        #if os(iOS)
         .statusBarHidden(true)
         .persistentSystemOverlays(.hidden)
-        .onAppear { Awake.shared.set(.call, true) }
-        .onDisappear {
-            Awake.shared.set(.call, false)
-            dimmer.set(dark: false)
-        }
+        .onDisappear { dimmer.set(dark: false) }
         .onChange(of: isDark, initial: true) { _, dark in dimmer.set(dark: dark) }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.willResignActiveNotification)) { _ in dimmer.set(dark: false) }
-        // The phone taps once at the node itself.
+        // The phone taps once at the node itself; not in standby, where it
+        // stands on something and the film would shake.
         .task(id: call.phase == .filming) {
-            guard call.phase == .filming else { return }
+            guard call.phase == .filming, !call.isStandby else { return }
             let left = Double(call.node.instant.microseconds - model.callNow.microseconds) / 1_000_000
             guard left > 0 else { return }
             try? await Task.sleep(for: .seconds(left), tolerance: .milliseconds(10))
             if !Task.isCancelled { UINotificationFeedbackGenerator().notificationOccurred(.success) }
         }
+        #endif
     }
 
     /// A muted call stays dark until its entry is written.
@@ -63,6 +69,7 @@ struct CallScreen: View {
     private var spoken: String {
         switch call.phase {
         case .ringing: return "Ringing"
+        case .counting: return "Counting"
         case .filming: return call.isMuted ? "Muted" : call.isFilming ? "Filming" : "Answered"
         case .writing: return "Writing"
         case .ended(let outcome): return outcome.title
@@ -131,6 +138,49 @@ struct CallScreen: View {
         .accessibilityIdentifier("call.distance")
     }
 
+    // MARK: Standby
+
+    /// The Blinks to the film, one mark for each round the number, and the
+    /// event they lead to.
+    private func counting(_ scribe: Scribe) -> some View {
+        let palette = theme.palette, node = call.node, all = Int(FractonicaKit.Unit.flavon.blinks)
+        return ZStack {
+            StoryFinder(
+                stage: call.cameras.stage, isSeen: call.picture == .ready, isResting: true, hasBand: true, moment: { model.callNow })
+            VStack(spacing: 22) {
+                TimelineView(.periodic(from: .now, by: 0.05)) { _ in
+                    let left = call.shot.map { StandbyShots.blinks(model.clock, to: $0.films, from: model.callNow) } ?? 0
+                    ZStack {
+                        CountRing(count: all, left: left)
+                        VStack(spacing: 2) {
+                            scribe.value("\(left)", 76, weight: theme.type.readingWeight)
+                            scribe.engraved(FractonicaKit.Unit.blink.name(plural: left != 1), 8, palette.ash)
+                        }
+                    }
+                    .frame(width: 232, height: 232)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("Blinks to the film")
+                    .accessibilityValue("\(left)")
+                    .accessibilityIdentifier("call.count")
+                }
+                VStack(spacing: 9) {
+                    scribe.value(node.title, 24)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                    scribe.engraved(node.kind.way, 10, palette.lumen)
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Event")
+                .accessibilityValue("\(node.title), \(node.kind.way)")
+                .accessibilityIdentifier("call.node")
+            }
+            .padding(.horizontal, 24)
+            EngravedButton(title: "Not this one", scribe: scribe, overPicture: true, identifier: "call.pass") { call.letPass() }
+                .padding(.bottom, 40)
+                .frame(maxHeight: .infinity, alignment: .bottom)
+        }
+    }
+
     // MARK: Answered
 
     /// The picture as the story camera shows it, with what is said and done
@@ -179,7 +229,9 @@ struct CallScreen: View {
     }
 
     private func foot(_ scribe: Scribe) -> some View {
-        let palette = theme.palette, films = call.phase == .filming, offers = call.picture == .ready ? call.cameras.offers : []
+        let palette = theme.palette, films = call.phase == .filming
+        // Standby films with the front camera alone.
+        let offers = call.picture == .ready && !call.isStandby ? call.cameras.offers : []
         let seen = seen(offers)
         return VStack(spacing: 8) {
             if offers.count > 1 {
@@ -218,7 +270,7 @@ struct CallScreen: View {
 
     private func keepPhoto(upper: Bool) {
         let side: StorySide
-        switch seen(call.cameras.offers) {
+        switch call.isStandby ? .front : seen(call.cameras.offers) {
         case .back: side = .back
         case .front: side = .front
         case .both: side = upper ? .front : .back
@@ -249,7 +301,7 @@ struct CallScreen: View {
         VStack(spacing: 0) {
             Spacer(minLength: 20)
             who(scribe)
-            scribe.engraved(outcome.title, 12, theme.palette.ash)
+            scribe.engraved(outcome == .standby ? model.deviceName : outcome.title, 12, theme.palette.ash)
                 .padding(.top, 34)
             Spacer(minLength: 20)
         }
@@ -366,6 +418,34 @@ private struct HangUp: View {
     }
 }
 
+/// A mark for each Blink of the countdown, the first at the top and the
+/// others clockwise: those to come are lit, those gone engraved.
+private struct CountRing: View {
+    @Environment(\.theme) private var theme
+    let count: Int
+    let left: Int
+
+    var body: some View {
+        let palette = theme.palette
+        Canvas { context, size in
+            let center = CGPoint(x: size.width / 2, y: size.height / 2), radius = min(size.width, size.height) / 2 - 2
+            var gone = Path(), lit = Path()
+            for mark in 0 ..< count {
+                let angle = -CGFloat.pi / 2 + 2 * .pi * (CGFloat(mark) + 0.5) / CGFloat(count)
+                let line = Path { path in
+                    path.move(to: center.polar(radius - 11, angle))
+                    path.addLine(to: center.polar(radius, angle))
+                }
+                if mark < count - left { gone.addPath(line) } else { lit.addPath(line) }
+            }
+            let style = StrokeStyle(lineWidth: 2, lineCap: .round)
+            context.stroke(gone, with: .color(palette.etch3), style: style)
+            context.stroke(lit, with: .color(palette.lumen), style: style)
+        }
+        .accessibilityHidden(true)
+    }
+}
+
 /// Slide to answer: a call in a pocket is not answered by a touch.
 private struct AnswerSlide: View {
     let scribe: Scribe
@@ -415,6 +495,7 @@ private struct AnswerSlide: View {
     }
 }
 
+#if os(iOS)
 /// The screen's light while a muted call films: as dark as it goes, and as
 /// it was afterwards.
 @MainActor

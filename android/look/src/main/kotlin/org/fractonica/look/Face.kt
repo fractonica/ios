@@ -41,7 +41,9 @@ enum class Face {
         }
 
         private fun engraved(weight: Int): Typeface? = assets?.let {
-            Typeface.Builder(it, "fonts/jost.ttf").setFontVariationSettings("'wght' $weight").setWeight(weight).build()
+            // Android 7 cannot set a variable font: it draws the regular in it, and the medium has a file of its own.
+            if (Build.VERSION.SDK_INT < 26) Typeface.createFromAsset(it, if (weight < Weight.MEDIUM) "fonts/jost.ttf" else "fonts/jost-medium.ttf")
+            else Typeface.Builder(it, "fonts/jost.ttf").setFontVariationSettings("'wght' $weight").setWeight(weight).build()
         }
 
         private fun weighted(family: String, weight: Int, italic: Boolean): Typeface {

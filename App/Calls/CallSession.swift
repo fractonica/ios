@@ -4,7 +4,7 @@ import Observation
 import FractonicaKit
 import FractonicaRecords
 
-/// What a call films with. The phone's is `PhoneCallCameras`; a test has its own.
+/// What a call films with. The device's are `DeviceCallCameras`; a test has its own.
 @MainActor
 protocol CallCameras: AnyObject {
     /// Where the pictures come together, for the live picture.
@@ -54,6 +54,8 @@ struct CallHands {
     var now: @MainActor () -> Instant
     /// Rings with a sound; `nil` ends the ringing.
     var ring: @MainActor (RingTone?) -> Void = { _ in }
+    /// Clicks softly at each Blink of a countdown from now on; `nil` ends it.
+    var count: @MainActor (StandbyShot?) -> Void = { _ in }
     /// Makes a story of what was filmed: the video and its still, as an
     /// entry lists them, with a sound at the node; `nil` when it could not
     /// be written.
@@ -83,16 +85,25 @@ struct CallHands {
 ///   film ends by itself a Flavon after the node, as the first app's did.
 /// - **Declined**: a photo from each camera.
 /// - **Rung out**: an entry that says it was missed.
+///
+/// In standby (docs/design/standby.md) nothing rings and nobody answers: the
+/// Blinks to the film are counted, the front camera films from a Flavon
+/// before the event to a Flavon after it, and the entry is written.
 @MainActor
 @Observable
 final class CallSession: Identifiable {
     /// How the call comes to the app: still ringing, or taken on the alarm.
     enum Start: Equatable {
         case ringing, answered, declined
+        /// Nobody is asked: it counts down and films by itself.
+        case standby(StandbyShot)
     }
 
     enum Phase: Equatable {
-        case ringing, filming, writing
+        case ringing
+        /// Standby: the Blinks to the film are counted.
+        case counting
+        case filming, writing
         /// The entry is being kept, or is.
         case ended(CallOutcome)
         /// It could not be kept: said on the screen, and tried again there.
@@ -107,6 +118,11 @@ final class CallSession: Identifiable {
     private(set) var phase = Phase.ringing
     /// Picked up by Mute: the screen stays dark.
     private(set) var isMuted = false
+    /// The capture this is, in standby.
+    private(set) var shot: StandbyShot?
+    var isStandby: Bool { shot != nil }
+    /// Why nothing came of it, in standby.
+    private(set) var trouble: StandbyTrouble?
     private(set) var picture = CallPicture.none
     /// Whether the cameras were asked for and have answered.
     private(set) var isPictureKnown = false
@@ -167,6 +183,7 @@ final class CallSession: Identifiable {
             }
         case .answered: answer()
         case .declined: decline()
+        case .standby(let shot): count(down: shot)
         }
     }
 
@@ -268,6 +285,69 @@ final class CallSession: Identifiable {
         cameras.stopFilming()
     }
 
+    // MARK: Standby
+
+    /// Counts the Blinks to the film and films by itself (D3 to D5). Come too
+    /// late for the whole of it, it begins where it stands (D13).
+    private func count(down shot: StandbyShot) {
+        self.shot = shot
+        phase = .counting
+        hands.count(shot)
+        work = Task { await stand(shot) }
+    }
+
+    private func stand(_ shot: StandbyShot) async {
+        // Nobody is there to be asked: that was done when it was switched on.
+        let picture = await cameras.start(asks: false)
+        (self.picture, isPictureKnown) = (picture, true)
+        guard picture == .ready else {
+            trouble = picture == .none ? .noCamera : .refused
+            return await pass()
+        }
+        // The cameras changed the app's sound: it clicks on in the new one.
+        if !isHungUp { hands.count(shot) }
+        while !isHungUp {
+            let left = seconds(to: shot.films)
+            guard left > 0 else { break }
+            try? await Task.sleep(for: .seconds(left), tolerance: .milliseconds(5))
+        }
+        guard !isHungUp, seconds(to: shot.ends) > 1 else { return await pass() }
+        hands.count(nil)
+        phase = .filming
+        onTaken?(.standby)
+        let shift = hands.now().microseconds - Instant.now.microseconds
+        let onClock: @Sendable (Instant) -> Instant = { Instant(microseconds: $0.microseconds + shift) }
+        film = await cameras.film(
+            lasts: { max(Double(shot.ends.microseconds - onClock($0).microseconds) / 1_000_000, 1) },
+            began: { [weak self] start in Task { @MainActor in self?.filmingBegan(at: onClock(start)) } })
+        isFilming = false
+        await cameras.stop()
+        guard film != nil else {
+            trouble = .noCamera
+            onOver?(nil)
+            return
+        }
+        entry = CallEntry(node: node, outcome: .standby, emoji: emoji)
+        await finish()
+    }
+
+    private func seconds(to instant: Instant) -> Double { Double(instant.microseconds - hands.now().microseconds) / 1_000_000 }
+
+    /// This one is not filmed: pressed in the countdown, or the app was left in it.
+    func letPass() {
+        guard phase == .counting, !isHungUp else { return }
+        isHungUp = true
+        hands.count(nil)
+        // What waits for the film's time wakes, and passes.
+        work?.cancel()
+    }
+
+    private func pass() async {
+        hands.count(nil)
+        await cameras.stop()
+        onOver?(nil)
+    }
+
     // MARK: While it films
 
     func turn(to choice: StoryCameras) { cameras.turn(to: choice) }
@@ -343,7 +423,7 @@ final class CallSession: Identifiable {
             }
             if made == nil, !Task.isCancelled { made = await hands.keepFilm(film) }
             guard !Task.isCancelled else { return hands.drop(made ?? []) }
-            guard let made else { return phase = .failed }
+            guard let made else { return fail() }
             entry.blobs = made
             (self.film, footage) = (nil, film.url)
         }
@@ -355,11 +435,21 @@ final class CallSession: Identifiable {
         self.entry = entry
         isKeeping = true
         defer { isKeeping = false }
-        guard await hands.keep(entry) else { return phase = .failed }
+        guard await hands.keep(entry) else { return fail() }
         self.entry = nil
         forget()
         phase = .ended(entry.outcome)
         onOver?(entry.outcome)
+    }
+
+    /// It could not be kept. The page says so and waits for the person; in
+    /// standby nobody is there: it stays on the shelf, and is written at the
+    /// next launch.
+    private func fail() {
+        phase = .failed
+        guard isStandby else { return }
+        trouble = .notKept
+        onOver?(nil)
     }
 
     /// Lets go of the call while its story is written: the film, the photos

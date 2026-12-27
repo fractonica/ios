@@ -19,14 +19,14 @@ struct ClassicPages: View {
         case .nuclide: ClassicNuclide()
         case .journal: ClassicJournal()
         case .settings: ClassicSettings()
-        case .hub, .alarms, .device, .boards, .board, .instrument: carried
+        case .hub, .alarms, .standby, .device, .boards, .board, .instrument: carried
         }
     }
 
     private var carried: some View {
         // The page behind this one, whichever is in front (a swipe back shows both).
         let behind: Screen? = switch screen {
-        case .hub, .alarms, .device: .settings
+        case .hub, .alarms, .standby, .device: .settings
         case .board: .boards
         case .instrument: .board
         default: nil
@@ -50,7 +50,7 @@ struct ClassicSpringboard: View {
 
     var body: some View {
         let metrics = ClassicMetrics(space: space)
-        let screens = Screen.pentagon + [.now, .journal] + (model.fleet.showsTab ? [.boards] : []) + [.alarms, .hub, .device, .settings]
+        let screens = Screen.pentagon + [.now, .journal] + (model.fleet.showsTab ? [.boards] : []) + [.alarms, .standby, .hub, .device, .settings]
         // Rows of four, by hand: a still picture draws no lazy grid.
         let rows = stride(from: 0, to: screens.count, by: 4).map { Array(screens[$0 ..< min($0 + 4, screens.count)]) }
         VStack(spacing: 24) {

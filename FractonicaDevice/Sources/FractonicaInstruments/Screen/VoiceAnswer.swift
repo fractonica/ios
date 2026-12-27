@@ -157,7 +157,7 @@ final class PhoneVoice: VoiceRecorder {
     private var recorder: AVAudioRecorder?
     private var watch: (any NSObjectProtocol)?
 
-    func mayRecord() async -> Bool { await PhoneCamera.allowed(.audio) }
+    func mayRecord() async -> Bool { await CaptureAccess.allowed(.audio) }
 
     func begin() async -> Bool {
         // The session blocks for a moment.

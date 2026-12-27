@@ -279,7 +279,8 @@ final class WaveTests: XCTestCase {
     // MARK: The model
 
     func testTimeTravelIsGlobalAndClamps() throws {
-        let model = AppModel(arguments: LaunchArguments(["--t", "1791460800", "--screen", "wave", "--mode", "pure"]))
+        // The focus too: without it the one last left in the app on this Mac is read.
+        let model = AppModel(arguments: LaunchArguments(["--t", "1791460800", "--screen", "wave", "--mode", "pure", "--focus", "6"]))
         XCTAssertTrue(model.isAtNow)
         // The default tumbler is the unit just finer than the focus.
         XCTAssertEqual(model.activeStampField, .unit(.preon))

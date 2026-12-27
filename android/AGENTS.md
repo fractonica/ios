@@ -21,6 +21,7 @@ behaviour is changed in both or in neither, and what cannot be the same on Andro
    Tests and emulators start a private hub of their own on other ports (`TestHub`), and never tap a hub found under NEARBY.
 3. A pinned launch (any launch argument), a test and an emulator never open a real microphone, never ring, and keep the
    made-up journal in memory, as `../AGENTS.md` rule 11 says.
+   `--call count`, `--standby on|off` and `--saver <variant>` are here as there.
 4. Never edit `../../core`, `../../devices`, `../../design`, or the Swift. Work inside `android/`.
 5. No warnings in our own Kotlin (`allWarningsAsErrors`).
 
@@ -54,6 +55,9 @@ names its ports. Give it a network (op `network_set` `{"ssid":"test-net"}`), or 
 `node_port` and `node_http_port`, and pair at `127.0.0.1:<client_port>`. Not `10.0.2.2`: the app pairs there, but the hub then tells the node to come back to
 the address it was asked from, which is the emulator itself, and the device never comes online.
 
+`:app` runs from Android 7 (API 24) on, `:device` from Android 8. What is newer than 24 stands behind `SDK_INT`; lint (`NewApi`) finds what does not. The
+engraved face has a second file, `jost-medium.ttf` (Jost at 500), because Android 7 cannot set a variable font.
+
 `local.properties` names the SDK (`sdk.dir`). The NDK and platform 36 are needed.
 
 ## From Swift to Kotlin
@@ -72,7 +76,7 @@ other and a caller can be written from the Swift alone. The differences, always 
 | `CGFloat`, `CGPoint`, `CGRect`, `CGPath` | `Float`, `Offset`, `Rect`, Compose `Path`. Phases, times and trigonometry of the clock stay `Double` until they are drawn |
 | `UInt64`, `UInt32` | `Long`, `Int`, bits kept |
 | `Data` | `ByteArray` (compare with `contentEquals`; never in a `data class` that is compared) |
-| `Date`, `TimeInterval` | seconds as `Double`, as the records have them; `java.time` only at the edge (minimum Android 8 has it) |
+| `Date`, `TimeInterval` | seconds as `Double`, as the records have them; `java.time` only at the edge (Android 7 has none: the build brings it, `coreLibraryDesugaring`) |
 | `TimeZone` | `java.time.ZoneId` |
 | `actor` | a class whose state is touched under one `Mutex`, or on one `CoroutineDispatcher.limitedParallelism(1)`; its functions `suspend` |
 | `AsyncStream` | `Flow` / `StateFlow` |

@@ -30,10 +30,21 @@ import org.fractonica.clock.journal.JournalModel
 import org.fractonica.clock.journal.JournalSource
 import org.fractonica.clock.model.readings.NuclideReading
 import org.fractonica.clock.screens.journal.WatchedStory
+import org.fractonica.clock.standby.SaverModel
+import org.fractonica.clock.standby.SaverVariant
+import org.fractonica.clock.standby.StandbyModel
+import org.fractonica.clock.standby.StandbyShot
+import org.fractonica.clock.standby.StandbyShots
+import org.fractonica.clock.stories.StoryCamera
 import org.fractonica.clock.stories.StoryCameras
+import org.fractonica.clock.stories.StoryFilming
 import org.fractonica.clock.watch.WatchModel
+import org.fractonica.clock.watch.WatchState
 import org.fractonica.clock.watch.WatchTarget
+import org.fractonica.instruments.Awake
 import org.fractonica.instruments.LiveModel
+import org.fractonica.instruments.Permission
+import org.fractonica.instruments.Permissions
 import org.fractonica.kit.Catalogue
 import org.fractonica.kit.Instant
 import org.fractonica.kit.Level
@@ -42,6 +53,7 @@ import org.fractonica.look.Theme
 import java.io.File
 import java.time.ZoneId
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 /** The one model, for every screen. */
 val LocalAppModel = staticCompositionLocalOf<AppModel> { error("no AppModel") }
@@ -193,12 +205,21 @@ class AppModel(arguments: LaunchArguments = LaunchArguments.none, val context: C
     /** The alarms at Helion nodes (ALARMS). */
     val alarms: AlarmModel
 
+    /** Standby: the events that film themselves (STANDBY). */
+    val standby: StandbyModel
+
+    /** The screen saver, a clock whose faces come and go (STANDBY). */
+    val saver: SaverModel
+
     /** The nodes as calls: they ring, are answered and film themselves (docs/design/calls.md). Made when first asked for: it needs the whole model. */
     val calls: CallModel by lazy(LazyThreadSafetyMode.NONE) { makeCalls(keeps = keepsCalls, ringsItself = alarms.reachesSystem) }
-    private val keepsCalls: Boolean
+    internal val keepsCalls: Boolean
 
     /** The node that rings at launch (`--call ring`); `null` on every ordinary launch. */
     val pinnedCall: HelionNode?
+
+    /** The capture a launch counts down to (`--call count`). */
+    val pinnedShot: StandbyShot?
     internal var hasOpenedPinnedCall = false
 
     init {
@@ -220,7 +241,34 @@ class AppModel(arguments: LaunchArguments = LaunchArguments.none, val context: C
         pinnedCall = if (arguments.call == null) null else NodeAlarms.upcoming(
             clock, after = arguments.frozenInstant ?: Instant.now, count = 1, quiet = QuietHours(isOn = false), zone = timeZone,
         ).firstOrNull()
+        pinnedShot = if (arguments.call == "count") pinnedCall?.let { StandbyShots.of(clock, it) } else null
         alarms = AlarmModel.of(source, clock, context, storyFilm, keeps = keepsCalls, shownAt = moment to timeZone)
+        standby = StandbyModel(
+            clock, isOffered = StoryFilming.isOffered(storyFilm) || arguments.standby != null,
+            store = context?.takeIf { keepsCalls }?.getSharedPreferences(Preferences.NAME, Context.MODE_PRIVATE), shownOn = arguments.standby == "on")
+        saver = SaverModel(
+            idle = StoryFilming.flavon(clock, from = Instant.now).seconds * SaverModel.IDLE_FLAVONS, scope, isUp = arguments.saver != null,
+            only = SaverVariant.of(arguments.saver))
+        // Shown switched on, it says what comes next (`--standby on`).
+        if (arguments.standby == "on") standby.look(now, alarms.settings.quiet, timeZone)
+    }
+
+    /** What the saver does not cover by itself: something is filmed, called, written, played or watched, or the hub has the screen. */
+    private val isInUse: Boolean
+        get() = isInterrupted || live.takers.isNotEmpty() || isTyping || watched != null || watch.isFull || watch.state.phase == WatchState.Phase.Live
+
+    /** The screen saver comes back by itself while standby is on and the app is on screen. */
+    fun followStandby(isShown: Boolean) {
+        saver.mayStart = { !isInUse }
+        saver.comesBack(isShown && standby.isOn && !isTimeFrozen)
+        Awake.shared.set(Awake.Reason.Standby, standby.isOn && !isTimeFrozen)
+    }
+
+    /** Switches standby. The person is asked for the camera now: later nobody may be there to be asked. */
+    suspend fun setStandby(on: Boolean) {
+        if (on) alarms.askToFilm?.invoke()
+        standby.setOn(on)
+        if (on && alarms.askToFilm != null && StoryCamera.exists && Permissions.shared?.isAllowed(Permission.Camera) == false) standby.refused()
     }
 
     /** Something stands over whatever is shown and has the sound to itself: a node's call, or what the hub puts on the screen. */
@@ -363,12 +411,12 @@ class AppModel(arguments: LaunchArguments = LaunchArguments.none, val context: C
     }
 
     /**
-     * The screen a step back leads to; `null` on the tabs, which have nothing behind them. HUB, ALARMS and DEVICE are things
-     * SETTINGS holds, the lens leaves to where it was opened from, the others of CLOCK's five to its page.
+     * The screen a step back leads to; `null` on the tabs, which have nothing behind them. HUB, ALARMS, STANDBY and DEVICE are
+     * things SETTINGS holds, the lens leaves to where it was opened from, the others of CLOCK's five to its page.
      */
     val screenBehind: Screen?
         get() = when (screen) {
-            Screen.Hub, Screen.Alarms, Screen.Device -> Screen.Settings
+            Screen.Hub, Screen.Alarms, Screen.Standby, Screen.Device -> Screen.Settings
             Screen.Lens -> lensOrigin
             Screen.Ladder, Screen.Wave, Screen.Sequence, Screen.Nuclide -> Screen.Clock
             Screen.Board -> Screen.Boards
@@ -392,8 +440,8 @@ class AppModel(arguments: LaunchArguments = LaunchArguments.none, val context: C
             Screen.Now, Screen.Wave -> stepFocus(by)
             Screen.Sequence -> stepSequence(by)
             Screen.Nuclide -> stepNuclidePeriod(by)
-            Screen.Journal, Screen.Hub, Screen.Clock, Screen.Settings, Screen.Alarms, Screen.Device, Screen.Boards, Screen.Board,
-            Screen.Instrument -> Unit
+            Screen.Journal, Screen.Hub, Screen.Clock, Screen.Settings, Screen.Alarms, Screen.Standby, Screen.Device, Screen.Boards,
+            Screen.Board, Screen.Instrument -> Unit
         }
     }
 

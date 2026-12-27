@@ -1,18 +1,20 @@
-#if os(iOS)
 import AVFoundation
 import FractonicaInstruments
 import FractonicaKit
 
 /// A call's cameras: the story camera's own (`StoryCamera`, or the movie
-/// that stands in for it), taken from the hub while the call lasts.
+/// that stands in for it), taken from the hub while the call lasts. A Mac,
+/// which films only in standby, has one.
 @MainActor
-final class PhoneCallCameras: CallCameras {
-    let stage = StoryStage()
+final class DeviceCallCameras: CallCameras {
+    let stage = StoryStage(width: StoryFrame.filmed.width, height: StoryFrame.filmed.height)
     private(set) var offers: [StoryCameras] = []
     private let live: LiveModel
     private let film: URL?
     /// Whether the device's own cameras may run: never on a pinned launch.
     private let usesDevice: Bool
+    /// The Mac's camera that was chosen, by its name in the system.
+    private let chosen: String?
     private var cameras: StoryCameras
     private var camera: StoryCamera?
     private var standIn: StoryStandIn?
@@ -22,14 +24,14 @@ final class PhoneCallCameras: CallCameras {
     /// Seconds a camera has to find the light, before a photo of a declined call.
     private static let settles = 0.8
 
-    init(live: LiveModel, film: URL?, usesDevice: Bool, cameras: StoryCameras) {
-        (self.live, self.film, self.usesDevice, self.cameras) = (live, film, usesDevice, cameras)
+    init(live: LiveModel, film: URL?, usesDevice: Bool, cameras: StoryCameras, chosen: String? = nil) {
+        (self.live, self.film, self.usesDevice, self.cameras, self.chosen) = (live, film, usesDevice, cameras, chosen)
     }
 
     func start(asks: Bool) async -> CallPicture {
         guard !runs else { return .ready }
         guard film != nil || (usesDevice && StoryCamera.exists) else { return .none }
-        if film == nil, !asks, !PhoneCamera.wasAsked(.video) || !PhoneCamera.wasAsked(.audio) { return .notAsked }
+        if film == nil, !asks, !CaptureAccess.wasAsked(.video) || !CaptureAccess.wasAsked(.audio) { return .notAsked }
         await live.take(.story)
         if let film {
             let source = StoryStandIn(stage: stage, movie: film)
@@ -40,7 +42,11 @@ final class PhoneCallCameras: CallCameras {
             }
             offers = StoryCameras.allCases
         } else {
+            #if os(iOS)
             let source = StoryCamera(stage: stage)
+            #else
+            let source = StoryCamera(stage: stage, camera: chosen)
+            #endif
             camera = source
             switch await source.start(cameras) {
             case .ready(let offers): self.offers = offers
@@ -80,7 +86,7 @@ final class PhoneCallCameras: CallCameras {
             turn(to: wanted)
             since = .now
         }
-        let early = PhoneCallCameras.settles - Date.now.timeIntervalSince(since)
+        let early = DeviceCallCameras.settles - Date.now.timeIntervalSince(since)
         if early > 0 { try? await Task.sleep(for: .seconds(early)) }
         for _ in 0 ..< 30 {
             if let still = await stage.still(side) { return still }
@@ -97,4 +103,3 @@ final class PhoneCallCameras: CallCameras {
         live.giveBack(.story)
     }
 }
-#endif

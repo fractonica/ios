@@ -84,6 +84,7 @@ enum SystemColor {
         case .nuclide: return .pink
         case .boards, .board, .instrument: return .green
         case .alarms: return .red
+        case .standby: return .mint
         case .hub: return .indigo
         case .device, .clock, .settings: return .gray
         }

@@ -339,11 +339,11 @@ class JournalModel(val source: JournalSource, private val now: Instant, private 
     }
 
     /**
-     * Writes the entry of a call: at its node, with its emoji and how it went for a title. A call rung to try it is no node's: its entry
-     * has no `capture`.
+     * Writes the entry of a call: at its node, with its emoji and how it went for a title, or the one given. A call rung to try it is no
+     * node's: its entry has no `capture`.
      */
-    suspend fun keep(call: CallEntry, at: Instant, zone: ZoneId): Boolean = kept {
-        val record = JournalEntry(call.emoji, call.outcome.title)
+    suspend fun keep(call: CallEntry, at: Instant, zone: ZoneId, title: String? = null): Boolean = kept {
+        val record = JournalEntry(call.emoji, title ?: call.outcome.title)
             .record(time = RecordTime.seconds(call.node.instant), zone = zone.id, blobs = call.blobs, now = RecordTime.seconds(at))
         val data = if (call.node.isTest) record.data else record.data.with("capture", JSONValue.Object(capture(call.node, call.outcome)))
         store.write(record.copy(data = data))
@@ -564,8 +564,8 @@ class JournalModel(val source: JournalSource, private val now: Instant, private 
 
         /**
          * What an entry's `capture` says of the node it was written at: when the node is, in Unix seconds as every record's time
-         * is, the longest period that has it, which of the two nodes it is (`start`, `node`), how rare such a node is, and how its
-         * call went. The names are the old journal's (`fractonica/clock`, hub/API.md).
+         * is, the longest period that has it, which point it is (`start`, `peak`, `node`, `valley`), how rare such a node is,
+         * and how its call went. The names are the old journal's (`fractonica/clock`, hub/API.md).
          */
         fun capture(of: HelionNode, outcome: CallOutcome? = null): JSONObject {
             val said = jsonObjectOf(

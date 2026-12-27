@@ -90,15 +90,15 @@ private struct ScreenCover: View {
     let model: AppModel
 
     var body: some View {
-        let scribe = Scribe(sheet: model.theme)
+        let scribe = Scribe(sheet: model.coverTheme)
         GeometryReader { box in
             ScreenStage(screen: screen, live: model.live, scribe: scribe) {
                 EngravedButton(title: "Close", scribe: scribe, overPicture: true, identifier: "screen.close") { screen.putAway() }
             }
-            .showsIdentity(model, model.theme, DesignSpace(viewSize: box.size, layout: model.forcedLayout, safeArea: box.safeAreaInsets))
+            .showsIdentity(model, model.coverTheme, DesignSpace(viewSize: box.size, layout: model.forcedLayout, safeArea: box.safeAreaInsets))
         }
         .environment(model)
-        .environment(\.theme, model.theme)
+        .environment(\.theme, model.coverTheme)
     }
 }
 #endif

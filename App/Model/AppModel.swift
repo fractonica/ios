@@ -22,7 +22,16 @@ import FractonicaKit
 final class AppModel {
     /// The clock every client runs on (design/README.md ruling 8).
     let clock = Catalogue.saros141
-    let theme: Theme
+    /// How the app is built on screen.
+    private(set) var visual: Visual
+    /// The token table `--theme` asks for, whatever the visual.
+    private let pinnedTheme: Theme?
+    /// The token table of the app's pages.
+    var theme: Theme { pinnedTheme ?? visual.theme }
+    /// The token table of what covers the app and of what is written into a
+    /// film (stories, calls, a camera's picture, the hub's screen): one look,
+    /// whatever the visual.
+    var coverTheme: Theme { pinnedTheme ?? .astrolabe }
 
     /// The device clock as last sampled by the scheduler (or the frozen instant).
     private(set) var now: Instant
@@ -131,7 +140,8 @@ final class AppModel {
     init(arguments: LaunchArguments = .none) {
         let preferences: Preferences = arguments.pinsState ? .ephemeral : .standard
         self.preferences = preferences
-        theme = Theme.named(arguments.themeName)
+        visual = arguments.visual ?? preferences.visual
+        pinnedTheme = arguments.themeName.map(Theme.named)
         isTimeFrozen = arguments.frozenInstant != nil
         now = arguments.frozenInstant ?? .now
         cursor = arguments.cursor.map(clock.clamped)
@@ -258,6 +268,14 @@ final class AppModel {
             stop()
             start()
         }
+    }
+
+    /// Builds the app another way; the moment, the mode, the rung and the
+    /// screen stay as they are.
+    func setVisual(_ visual: Visual) {
+        guard visual != self.visual else { return }
+        self.visual = visual
+        preferences.save(visual: visual)
     }
 
     func toggleMode() {

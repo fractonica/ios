@@ -22,6 +22,7 @@ enum PlateRenderer {
             ]),
             center: center, startRadius: 0, endRadius: reach
         ))
+        guard ink.theme.isTurned else { return }
         // Concentric marks, spaced 19 / 26 / 33 and fading outwards.
         let limit = (size.width * size.width + size.height * size.height).squareRoot()
         var radius = firstRadius

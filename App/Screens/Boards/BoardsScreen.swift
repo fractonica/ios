@@ -281,7 +281,7 @@ struct PageBack: View {
 
     var body: some View {
         Button(action: action) {
-            scribe.engraved("‹  \(to)", 7.5, scribe.palette.ash)
+            scribe.engraved("‹  \(to)", 7.5, scribe.palette.ash).instrumentsWayBack()
                 .lineLimit(1)
                 .frame(minWidth: 64, minHeight: 44, alignment: .leading)
                 .contentShape(Rectangle())

@@ -1,8 +1,8 @@
 import Foundation
 import FractonicaKit
 
-/// What survives a relaunch: the mode, the focus level and the cameras a
-/// story was last filmed with (UserDefaults).
+/// What survives a relaunch: the mode, the focus level, the visual and the
+/// cameras a story was last filmed with (UserDefaults).
 /// A launch that pins state (``LaunchArguments/pinsState``) gets an
 /// ``ephemeral`` store that reads the defaults and writes nothing.
 struct Preferences: Sendable {
@@ -10,6 +10,7 @@ struct Preferences: Sendable {
     private static let modeKey = "mode"
     private static let focusKey = "focus"
     private static let camerasKey = "storyCameras"
+    private static let visualKey = "visual"
 
     /// Reads and writes the user's defaults.
     static let standard = Preferences(writes: true)
@@ -26,6 +27,18 @@ struct Preferences: Sendable {
               let level = Level(UserDefaults.standard.integer(forKey: Preferences.focusKey))
         else { return .helion }
         return AppModel.focusable(level)
+    }
+
+    /// How the app is built on screen. A pinned launch has the instrument
+    /// unless it asks for another (`--visual`).
+    var visual: Visual {
+        guard writes else { return .astrolabe }
+        return UserDefaults.standard.string(forKey: Preferences.visualKey).flatMap(Visual.init(rawValue:)) ?? .astrolabe
+    }
+
+    func save(visual: Visual) {
+        guard writes else { return }
+        UserDefaults.standard.set(visual.rawValue, forKey: Preferences.visualKey)
     }
 
     /// The cameras a story was last filmed with; both until the user turns.

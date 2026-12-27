@@ -4,6 +4,9 @@ import FractonicaKit
 /// The root of the app: fits the design into the window, shows the current
 /// screen, and lays the shared chrome over it.
 ///
+/// The pages and the navigation over them are the visual's (``VisualPage``,
+/// ``VisualChrome``); everything else here is the same for all of them.
+///
 /// It is the one place that measures the screen: it builds a ``DesignSpace``
 /// from its size and puts it, and the theme, in the environment. Screens are
 /// cross-faded over 240 ms (DESIGN.md §10).
@@ -13,41 +16,51 @@ struct RootView: View {
     @FocusState private var hasKeyboard: Bool
     /// The swipe from the left edge that goes a step back.
     @State private var swipe = BackSwipe()
+    /// The terminal's prompt, and what it last said.
+    @State private var terminal = TerminalShell()
 
     var body: some View {
+        // Measured out here: a view that ignores the safe area is told of none.
+        // The keyboard is no edge: the page stays where it is behind it.
+        GeometryReader { edges in root(edges.safeAreaInsets) }
+            .ignoresSafeArea(.keyboard)
+    }
+
+    private func root(_ edges: EdgeInsets) -> some View {
         GeometryReader { proxy in
-            let space = DesignSpace(viewSize: proxy.size, layout: model.forcedLayout, safeArea: proxy.safeAreaInsets)
+            let space = DesignSpace(viewSize: proxy.size, layout: model.forcedLayout, safeArea: edges)
             // While a swipe goes back, the screen behind stands under the
             // one in front. It keeps its identity when it takes its place.
             let screens = [swipe.isMoving ? model.screenBehind : nil, model.screen].compactMap { $0 }
             ZStack {
-                ForEach(screens, id: \.self) { shown in
-                    let isFront = shown == model.screen
-                    screen(shown)
-                        .background(swipe.isMoving ? model.theme.palette.void : .clear)
-                        .overlay(alignment: .leading) {
-                            if isFront, swipe.isMoving { model.theme.palette.etch2.frame(width: 1) }
-                        }
-                        .offset(x: isFront ? swipe.travel : swipe.behind(width: proxy.size.width))
-                        .zIndex(isFront ? 1 : 0)
-                        .allowsHitTesting(!swipe.isMoving)
-                        .accessibilityHidden(!isFront)
-                        .transition(.opacity)
+                if model.visual == .vanilla {
+                    // The system keeps its own tabs, stacks and way back.
+                    VanillaApp()
+                } else {
+                    ForEach(screens, id: \.self) { shown in
+                        let isFront = shown == model.screen
+                        VisualPage(screen: shown)
+                            .background(swipe.isMoving ? model.theme.palette.void : .clear)
+                            .overlay(alignment: .leading) {
+                                if isFront, swipe.isMoving { model.theme.palette.etch2.frame(width: 1) }
+                            }
+                            .offset(x: isFront ? swipe.travel : swipe.behind(width: proxy.size.width))
+                            .zIndex(isFront ? 1 : 0)
+                            .allowsHitTesting(!swipe.isMoving)
+                            .accessibilityHidden(!isFront)
+                            .transition(.opacity)
+                    }
+                    #if os(iOS)
+                    // Under the chrome, so that its marks keep the whole of their places.
+                    if model.screenBehind != nil || swipe.isMoving {
+                        BackEdge(swipe: $swipe, width: proxy.size.width) { model.goBack() }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .zIndex(2)
+                    }
+                    #endif
+                    VisualChrome(travel: swipe.travel)
+                        .zIndex(3)
                 }
-                #if os(iOS)
-                // Under the chrome, so that its marks keep the whole of their places.
-                if model.screenBehind != nil || swipe.isMoving {
-                    BackEdge(swipe: $swipe, width: proxy.size.width) { model.goBack() }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .zIndex(2)
-                }
-                #endif
-                NavigationChrome(travel: swipe.travel)
-                    .zIndex(3)
-                ReturnMark()
-                    .zIndex(3)
-                LiveMark()
-                    .zIndex(3)
                 IdentityMark()
                     .zIndex(4)
             }
@@ -55,19 +68,19 @@ struct RootView: View {
             .fullScreenCover(item: watched) { story in
                 StoryCover(story: story) { model.watched = nil }
                     .leavesBySwipe { model.watched = nil }
-                    .carriesLiveLine(model.live, model.theme)
-                    .showsIdentity(model, model.theme, space)
+                    .carriesLiveLine(model.live, model.coverTheme)
+                    .showsIdentity(model, model.coverTheme, space)
                     .environment(model)
-                    .environment(\.theme, model.theme)
+                    .environment(\.theme, model.coverTheme)
             }
             .fullScreenCover(isPresented: isFull) {
                 if let target = model.watch.target {
                     WatchCover(target: target) { model.watch.isFull = false }
                         .leavesBySwipe { model.watch.isFull = false }
-                        .carriesLiveLine(model.live, model.theme)
-                        .showsIdentity(model, model.theme, space)
+                        .carriesLiveLine(model.live, model.coverTheme)
+                        .showsIdentity(model, model.coverTheme, space)
                         .environment(model)
-                        .environment(\.theme, model.theme)
+                        .environment(\.theme, model.coverTheme)
                 }
             }
             #else
@@ -76,9 +89,11 @@ struct RootView: View {
             .overlay {
                 if let story = model.watched {
                     StoryCover(story: story) { model.watched = nil }
+                        .environment(\.theme, model.coverTheme)
                         .transition(.opacity)
                 } else if model.watch.isFull, let target = model.watch.target {
                     WatchCover(target: target) { model.watch.isFull = false }
+                        .environment(\.theme, model.coverTheme)
                         .transition(.opacity)
                 }
             }
@@ -120,6 +135,7 @@ struct RootView: View {
             }
         }
         .environment(\.theme, model.theme)
+        .environment(terminal)
         .background(model.theme.palette.void)
         .ignoresSafeArea()
         // The arrow keys turn the limb (DESIGN.md §8).
@@ -199,26 +215,5 @@ struct RootView: View {
             model.step(by: steps)
         }
         return .handled
-    }
-
-    @ViewBuilder
-    private func screen(_ shown: Screen) -> some View {
-        switch shown {
-        case .now: NowScreen()
-        case .ladder: LadderScreen()
-        case .lens: LensScreen()
-        case .wave: WaveScreen()
-        case .sequence: SequenceScreen()
-        case .nuclide: NuclideScreen()
-        case .journal: JournalScreen()
-        case .hub: HubScreen()
-        case .alarms: AlarmsScreen()
-        case .device: DeviceScreen()
-        case .clock: ClockScreen()
-        case .settings: SettingsScreen()
-        case .boards: BoardsScreen(depth: 0)
-        case .board: BoardsScreen(depth: 1)
-        case .instrument: BoardsScreen(depth: 2)
-        }
     }
 }

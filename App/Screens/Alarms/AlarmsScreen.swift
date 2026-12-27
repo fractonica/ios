@@ -43,7 +43,7 @@ struct AlarmsScreen: View {
                 .designFrame(CGRect(x: places.left, y: places.mark.y - 16, width: 240, height: 32))
             // ALARMS is one of the things SETTINGS holds, and leaves to it.
             Button { model.screen = .settings } label: {
-                scribe.engraved("‹  Settings", 7.5, palette.ash)
+                scribe.engraved("‹  Settings", 7.5, palette.ash).instrumentsWayBack()
                     .padding(.top, scribe.length(10))
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
                     .contentShape(Rectangle())

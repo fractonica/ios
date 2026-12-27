@@ -18,6 +18,8 @@ struct Theme: Sendable {
     let glow: Glow
     /// The Earth seen from the Moon at the instrument's centre (SPEC §19).
     let globe: Globe
+    /// Whether the plate shows the marks it was turned with (`PlateRenderer`).
+    var isTurned = true
     /// The smallest engraved size, in design points, that ``engraved(_:_:tracking:)``
     /// sets: 0 at the design's own scale. A canvas raises it where the phone
     /// design is drawn smaller than designed (``DesignSpace/engravedFloor``).

@@ -40,7 +40,7 @@ struct DeviceScreen: View {
                 .accessibilityIdentifier("device.state")
                 .designFrame(CGRect(x: places.left, y: places.mark.y - 16, width: 230, height: 32))
             Button { model.screen = .settings } label: {
-                scribe.engraved("‹  Settings", 7.5, palette.ash)
+                scribe.engraved("‹  Settings", 7.5, palette.ash).instrumentsWayBack()
                     .padding(.top, scribe.length(10))
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
                     .contentShape(Rectangle())

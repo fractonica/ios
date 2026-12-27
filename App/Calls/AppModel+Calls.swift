@@ -17,7 +17,7 @@ extension AppModel {
             write: { [weak self] film, node, progress in
                 guard let self else { return nil }
                 return await journal.addStory(
-                    plain: film.url, start: callMoment(film.start), clock: clock, theme: theme, node: node, name: "reel", keepsPlain: true,
+                    plain: film.url, start: callMoment(film.start), clock: clock, theme: coverTheme, node: node, name: "reel", keepsPlain: true,
                     progress: progress)
             },
             keepFilm: { [weak self] film in await self?.journal.addFilm(film.url, name: "reel") },

@@ -176,6 +176,14 @@ you where everything is and what you must not break. Read it before the code.
 - **2026-12-22: the whole screen** (`docs/design/tabs-alarms-stories.md`,
   §8.5). What is filmed, and a story that is played, fills the display;
   words and buttons lie over it. An iPhone films in its screen's own shape.
+- **2026-12-26: visuals** (`docs/design/visuals.md`; `App/Visuals/`). The app
+  is built five ways, chosen under SETTINGS: the instrument, `classic` (the
+  first iPhones), `terminal`, `vanilla` (the system's own controls, light or
+  dark) and `paper` (a dossier). Each has its own pages and navigation over
+  the same model and readings; except in `vanilla`, HUB, ALARMS, DEVICE, BOARDS and the composer
+  are the instrument's pages carried between the visual's bars, and what
+  covers the app or goes into a story uses `model.coverTheme`. A change to
+  what a screen says belongs in its reading, so that all of them say it.
 - **2026-12-23: the hub's Feed in JOURNAL** (`docs/design/feed.md`). What
   boards sent to the Feed stands among the entries; ALL, JOURNAL and
   BOARDS choose whose are shown.
@@ -556,7 +564,8 @@ the launch "pinned": nothing is written to the preferences.
 | `--focus <level>` | the focus, 0…13 (a level, not a depth: the Helion is 6) |
 | `--rung <level>` | the rung of interest, 0…62: what the lens inspects and the ladder is turned to (default: the focus) |
 | `--figure flower\|earth` | what NUCLIDE's figure shows: the flower, or the Earth's path in the Moon's frame |
-| `--theme astrolabe\|basalt` | the token table |
+| `--visual astrolabe\|classic\|terminal\|vanilla\|paper` | the visual (default on a pinned launch: astrolabe) |
+| `--theme astrolabe\|basalt` | the instrument's token table |
 | `--layout phone\|desktop` | forces the arrangement |
 | `--zone <identifier>` | Earth mode's time zone (`UTC`, `Europe/Paris`); default: the device's |
 | `--size <W>x<H>` | a view size in points: the Mac window opens at it; with `--snapshot`, every screen in both modes are rendered at that size instead of the usual set |
@@ -769,10 +778,17 @@ AppModel ──instant, focus, mode──▶ Reading (kit calls) ──▶ Rende
 | `ShimCoreGaps.swift` | THE SHIM (rule 9), what the core still lacks: `spanIsLegible`, `placeInBand`, `timerTicks` / `oscillatorStep`, `civilHours`, `step(_:field:by:zone:)` (an Earth tumbler), `helionMeaning` (what each of the 77 names means; pure-safe), `isClosing` (the last of the core's names, 77), `closingName` and `closingMeaning` (`YHWH`, `he who is`, shown in place of that name on NOW and in SEQUENCE), `shownMeaning` (the meaning of the name shown); for NUCLIDE `anchorStop(stop:step:of:)` (two stops on per ζ, round the core's 13), `isClearing` (odd ζ clear), `runningBin`, `glyphState(phase:states:)`; the balanced quinary glyphs (`QuinaryState`, `quinaryState`, `quinaryDigits`, `QuinaryMeasure`, `quinaryOutline`: one- and two-stroke, the owner's settled defaults); the 48-state glyph that replaced every pair of ternary glyphs: `QuinaryGlyph` and `quinaryGlyph(_:_:at:strokes:)` (state floor(48 × phase) in integers from the core's phase, the next change at the core's first microsecond of the next state's phase or the cycle's end: `frc_glyph5_at` requested), `quinaryState(at:strokes:)` (M 2M 3M 0 from the thresholds on); the Sun's two: `QuinaryOdometer` and `quinarySyncOdometer(_:at:digits:)` (floor(48² × the sync's phase) in base 48, the next change at the core's first microsecond of its phase or the sync's end: `frc_sync_glyph5_odometer` requested); the Octant on NOW (SPEC §18): `octalGlyph` (an octal digit as a one-stroke state), `octantOrdinal` (`414`), `octalLeading` (the first digits of a 45-bit value), `octantNextChange` (when they next change), `octantGlyphs` 4 and `octantDigitsWritten` 6; all pure-safe; Earth only `octantSlipMicroseconds` (the slip as a length of time) |
 | **Design/** | |
 | `Theme.swift`, `Theme+Astrolabe.swift`, `Theme+Basalt.swift` | the token table: `Palette`, `Typography`, `LineWeights`, `Glow`, `Globe` (the Earth's colours: sea and land, by night, the shadow's two depths, limb, mirror line, marks); `\.theme` |
+| `Theme+Classic.swift`, `Theme+Terminal.swift`, `Theme+Vanilla.swift`, `Theme+Paper.swift` | the token tables of the other visuals, with what they are painted with beyond it: `ClassicPaint` (gradients, cells, faces), `TermFace` (the character cell), `SystemColor` (the system's own colours), `PaperInk` (folder, inks, faces) |
 | `SystemFace.swift` | the system font at the display optical size, tabular figures, cached |
 | `Motion.swift` | the durations of DESIGN.md §10; `nil` with Reduce Motion |
 | `DesignSpace.swift` | `LayoutClass` (design sizes, safe bands, `fitting(_:)`: an iPad or a view 700 pt wide is the desktop on iOS; a Mac window wider than tall the desktop, a narrow one the phone arrangement); design ↔ view coordinates; `\.designSpace`; `.designFrame(rect)`; the phone design gives back its safe bands on a phone that has none (an SE), and `engravedFloor` keeps engraved words at 6.2 view points or more on a phone |
 | `InstrumentMetrics.swift` | `.phone`, `.desktop`, `.inspector(center:radius:)`: R, gaps, limb, glyph unit …; `showsOrrery` (the counter rings, the Sun's ring, the alidade), `showsWords` (the name above the centre), `heroFillsOrrery` (the hero grows into the rings' room): NOW's two have the first two off and the third on since 2026-12-15; `withOrrery` is the design's instrument (tests) |
+| **Visuals/** | |
+| `Visual.swift` | `Visual`; `VisualPage` and `VisualChrome` (which pages and navigation are shown), `InstrumentPages` (the instrument's), `CarriedPage` (one of them between another visual's bars) |
+| `Classic/` | `ClassicKit.swift` (bars, tables, cells, switch, buttons, `ClassicTabBar`), `ClassicPages.swift` (CLOCK's springboard, LADDER, LENS, SEQUENCE, NUCLIDE, SETTINGS), `ClassicNow.swift`, `ClassicWave.swift`, `ClassicJournal.swift` |
+| `Terminal/` | `TermText.swift` (`TermLine`, `TermSpan`, characters laid out in columns, pictures made of them), `TermPrograms.swift` (each page as lines, pure; `TermGlobe`), `TermCommand.swift` (the language, `TerminalShell`), `TerminalPages.swift` (the pages, `TerminalDesk`: status line, prompt, keys) |
+| `Vanilla/` | `VanillaApp.swift` (`VanillaPlace`: tab and stack of a screen; tabs, stacks, rows, slider), `VanillaClock.swift` (NOW, CLOCK's five), `VanillaJournal.swift`, `VanillaSettings.swift` (SETTINGS, HUB, ALARMS, DEVICE, BOARDS as forms). Not drawn by `--snapshot` |
+| `Paper/` | `PaperKit.swift` (`PaperSheet`, `PaperTabs`, lines, boxes, ticks, and what is done by hand: ring, marker, stamp, clip, `PaperNote`), `PaperPages.swift`, `PaperJournal.swift` |
 | **Drawing/** (renderers: `static func draw(…, in ink: inout Ink)`) | |
 | `Ink.swift`, `InkText.swift` | the pen: `stroke`, `fill`, `line`, `circle`, `layer`, `image`, `text` (baseline-anchored), `line` of `TextPiece`s; text styles `theme.engraved / value / letter / earthText`; `ink.fitting(wordings, style, width:)` (the longest wording that fits) |
 | `DesignCanvas.swift` | `DesignCanvas { ink in }`, `MotionCanvas(value:) { ink, value in }` |
@@ -964,6 +980,8 @@ AppModel ──instant, focus, mode──▶ Reading (kit calls) ──▶ Rende
 | text in a list or a form | `Scribe(theme, space)`: `.engraved`, `.value`, `.letter`, `.earth`, `.prose` (inline Markdown), `.font` for a field; a button `EngravedButton`, a field `RuledField`, a scrolling column `Scroll { … }` |
 | a picture that must not be drawn lazily or scrolled | `model.drawsStill` (snapshot mode): `Scroll` and `RuledField` already follow it |
 | a new theme | another `Theme` value; `Theme.named(_:)` |
+| a new visual | a case of `Visual` with its pages and chrome (docs/design/visuals.md, §7) |
+| what is open over the journal | a `JournalDesk` and `.journalDesk(desk)` on the visual's page |
 
 ### Conventions of the app
 

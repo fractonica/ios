@@ -54,12 +54,12 @@ private struct CallCover: View {
     var body: some View {
         GeometryReader { box in
             CallScreen(call: call)
-                .carriesLiveLine(model.live, model.theme)
-                .showsIdentity(model, model.theme, DesignSpace(viewSize: box.size, layout: model.forcedLayout, safeArea: box.safeAreaInsets))
+                .carriesLiveLine(model.live, model.coverTheme)
+                .showsIdentity(model, model.coverTheme, DesignSpace(viewSize: box.size, layout: model.forcedLayout, safeArea: box.safeAreaInsets))
         }
-        .background(model.theme.palette.void.ignoresSafeArea())
+        .background(model.coverTheme.palette.void.ignoresSafeArea())
         .environment(model)
-        .environment(\.theme, model.theme)
+        .environment(\.theme, model.coverTheme)
     }
 }
 #endif

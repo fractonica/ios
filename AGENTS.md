@@ -230,7 +230,7 @@ you where everything is and what you must not break. Read it before the code.
    signature and reason) and, only if you cannot proceed, isolate a clearly
    marked temporary shim in ONE file named `Shim*.swift`.
 2. **Never edit** anything under `../core`, `../design`, `../reference`,
-   `../web`, `../esp32` or `../SPEC.md`. Work only inside `ios/`.
+   `../web`, `../devices`, `../android` or `../SPEC.md`. Work only inside `ios/`.
 3. **Pure mode shows only Fractonica:** no Gregorian date, weekday, month,
    year, hour / minute / second, time zone, Hz, metre, SI prefix or per cent
    anywhere, including accessibility labels and values, tooltips, window
@@ -353,7 +353,7 @@ you where everything is and what you must not break. Read it before the code.
 ```
 ios/
   AGENTS.md  README.md (the GitHub front page)  LICENSE  .gitignore
-  android/                    the same two apps for Android, in Kotlin: a Gradle project with its own AGENTS.md (docs/design/android.md)
+  ../android/                 independent Gradle project (github.com/fractonica/android), with its own AGENTS.md and docs/design/android.md
   project.yml                 XcodeGen: the source of truth. Fractonica.xcodeproj is generated, git-ignored
   FractonicaKit/              Swift package: the thin Swift face of ../core            (section 3)
     Package.swift             depends on .package(path: "../../core"), product CFractonica

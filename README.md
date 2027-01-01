@@ -1,4 +1,4 @@
-# Fractonica iOS
+# Fractonica for iPhone, iPad and Mac
 
 The Fractonica clock as a native SwiftUI app for iPhone, iPad and Mac.
 
@@ -11,46 +11,36 @@ The Fractonica clock as a native SwiftUI app for iPhone, iPad and Mac.
 Fractonica is an eclipse-anchored harmonic clock. Its anchor is the solar Saros series 141.
 It counts time in nested cycles, from the Alpha (about 72 years) down through the Helion to the Blink,
 and draws them as nested alternating arcs with phase glyphs.
-This app shows that clock on Apple devices. It has six screens: NOW (the
-instrument), LADDER (all 63 rungs of the spectral catalogue), LENS (one rung
-in detail), WAVE (a timeline you can drag to travel in time), SEQUENCE
-(the 77 names of a Nuclide's Helions, Adam to YHWH, each with what it
-means in Hebrew, in a circle) and NUCLIDE (the phase of a Nuclide on a
-flower of 13 petals, with balanced quinary glyphs), and two
-modes: pure shows only Fractonica units, and Earth adds the Gregorian and SI
-translation beside them, marked ⊕. Every number and every word it shows comes
-from the C core; the Swift code only draws.
-Two more screens hold a journal: JOURNAL (entries with text, an emoji and
-photos, each under the Helion it was written in) and HUB (the link to a
-Fractonica hub on the local network, which keeps a copy and passes it to
-the person's other devices). With a hub, JOURNAL also shows what its boards
-sent to the hub's Feed. The journal is kept on the device and works
-with no hub. On an iPhone or iPad the nodes of each Helion can call: a call
-answered films a short story and writes its entry by itself.
-Paired with a hub, the app also shows the boards that hub keeps: a tab,
-BOARDS, lists them, and each value and command of a board has its control.
-While it is on screen the app is one of the hub's devices itself, and the
-person may lend the hub the phone's cameras and microphone, or a Mac's, each
-by its own switch.
-The same two apps for Android are in [`android/`](android/AGENTS.md) (`docs/design/android.md`).
+The six clock views are NOW, LADDER, LENS, WAVE, SEQUENCE and NUCLIDE.
+Explore the 63 levels, scrub through time or follow the 77 Helions of a Nuclide.
+The [core](https://github.com/fractonica/core) supplies the readings through FractonicaKit.
+
+The journal works offline and groups entries by Helion. Pair with a local hub to sync
+between devices, see the Feed, monitor boards and share the cameras or microphone.
+On iPhone and iPad, a node alarm can invite you to record a short story.
+
+The main app offers five [visual styles](docs/design/visuals.md) and a [screen saver and standby mode](docs/design/standby.md).
+Standby can record stories at selected points of a Helion while the app is in the foreground.
+The Kotlin apps and their [Android design notes](https://github.com/fractonica/android/blob/main/docs/design/android.md)
+now live in [fractonica/android](https://github.com/fractonica/android). No Android SDK is needed here.
 The same clock runs in the browser at [fractonica.com](https://fractonica.com).
 
 ## The Fractonica repositories
 
-| Repository | What it is |
+| Repository | What it contains |
 |---|---|
-| [core](https://github.com/fractonica/core) | The clock itself: a dependency-free C99 library, and the specification |
-| **[ios](https://github.com/fractonica/ios)** (this one) | A SwiftUI app for iPhone, iPad and Mac, built on the core |
-| [web](https://github.com/fractonica/web) | The core as WebAssembly and the clock as a static site, live at [fractonica.com](https://fractonica.com) |
-| [devices](https://github.com/fractonica/devices) | The hub and the firmware of the boards; the app is built with its node, the code that makes it a device |
-| [esp32](https://github.com/fractonica/esp32) | ESP-IDF firmware for a small physical clock, with a host simulator; not yet run on hardware |
+| [core](https://github.com/fractonica/core) | C99 clock library and the [clock specification](https://github.com/fractonica/core/blob/main/docs/SPEC.md) |
+| [web](https://github.com/fractonica/web) | Browser clock, WebAssembly module and JavaScript bindings for [fractonica.com](https://fractonica.com) |
+| **[ios](https://github.com/fractonica/ios)** (this repo) | SwiftUI clock and journal for iPhone, iPad and Mac, plus Fractonica Device for iOS |
+| [android](https://github.com/fractonica/android) | Fractonica and Fractonica Device for Android, built with Kotlin and Compose |
+| [devices](https://github.com/fractonica/devices) | Hub, dashboard, CLI, SDK, node runtime, ESP32 firmware and the [standalone clock](https://github.com/fractonica/devices/tree/main/clock) |
 
 ## Quick start
 
 You need Xcode with a Swift 6 toolchain and
 [XcodeGen](https://github.com/yonaskolb/XcodeGen). The app builds against
-the core and the boards' firmware as sibling checkouts, so clone `core` and
-`devices` next to `ios`:
+the core and the node runtime as sibling checkouts. Clone `core` and
+`devices` next to `ios`. The hub integration tests also need Node.js 24.12+ and pnpm 11.
 
 ```sh
 brew install xcodegen
@@ -59,7 +49,8 @@ git clone https://github.com/fractonica/devices.git
 git clone https://github.com/fractonica/ios.git
 cd ios
 
-Tools/build.sh        # generate the Xcode project, build for the iPhone simulator and the Mac
+Tools/build.sh        # generate the project and build both apps
+(cd ../devices && pnpm install --frozen-lockfile)  # test hubs
 Tools/test-kit.sh     # the Swift kit's tests (swift test)
 Tools/test-link.sh    # the records and hub-link package's tests (swift test)
 Tools/test-node.sh    # the app as a device of a hub (swift test)
@@ -105,23 +96,15 @@ Xcode if you are not on it.
   inside the catalogue (1613 to 2857) and are never extrapolated.
 - Phone and desktop layouts. A wide Mac window or an iPad shows the desktop
   layout; a narrow window, Split View or an iPhone shows the phone layout.
-- Tests: 103 kit tests that check the core's readings against the SPEC test
-  vectors, 72 tests of the records and of the link against a private hub,
-  18 of the app as a device, 261 app unit tests, and UI tests that drive the running app on the
-  iPhone and iPad simulators.
-- A snapshot mode that renders every screen, mode and layout to PNG at a
-  pinned instant (188 pictures). Most pictures in `docs/` come from it.
+- Swift package tests, app tests and simulator UI tests. The snapshot tool renders the screens
+  in both modes at a pinned instant.
 
-## Status
+## Compatibility
 
-Version 0.1.0, built on the core's unreleased 0.3.0 (SPEC 3.0.0: a Delta
-of 13 Nuclides, a Flavon of 65 Blinks). Both builds and the kit and app
-tests pass on the Mac, the UI tests pass on the iPhone 16 Pro and iPad (A16)
-simulators, and the screens were checked by eye. It has been run by hand on a
-physical iPhone, but no test has run on a device and no physical iPad has
-been tried. On the Mac, keyboard, scroll and trackpad input, menu shortcuts
-and the UI tests have not been exercised, and VoiceOver and Reduce Motion are
-untested.
+The clock follows [SPEC 3.1.0](https://github.com/fractonica/core/blob/main/docs/SPEC.md).
+Use the current main branches of the sibling repositories. The shared core still reports library version
+0.2.0 while the SPEC 3.1.0 changes await release. The [core changelog](https://github.com/fractonica/core/blob/main/CHANGELOG.md)
+explains the version difference.
 
 ## Documentation
 

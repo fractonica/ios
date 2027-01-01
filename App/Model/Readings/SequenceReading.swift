@@ -18,8 +18,7 @@ struct SequenceReading: Equatable, Sendable {
         let term: String
         /// `Jesse`: the core's name.
         let name: String
-        /// The name the entry that closes the circle is shown by, in place
-        /// of the core's (`YHWH` for `Jesus`); `nil` on every other entry.
+        /// The core's name on the final entry, used to mark the close of the circle.
         let closing: String?
         /// What the name shown means in Hebrew: `gift` (the shim's, until
         /// the core writes it).
@@ -93,10 +92,8 @@ struct SequenceReading: Equatable, Sendable {
             let (helion, zeta, group) = helions[index]
             return Entry(
                 number: dates[index].eta, term: dates[index].term(.helion), name: dates[index].helionName ?? "",
-                // The circle closes on the last Helion, shown as YHWH (the
-                // shim's, until the core writes it).
-                closing: ShimCoreGaps.isClosing(dates[index].eta) ? ShimCoreGaps.closingName : nil,
-                meaning: ShimCoreGaps.shownMeaning(dates[index].eta) ?? "",
+                closing: ShimCoreGaps.isClosing(dates[index].eta) ? dates[index].helionName : nil,
+                meaning: ShimCoreGaps.helionMeaning(dates[index].eta) ?? "",
                 place: helion.placeText, local: helion.local, siblings: helion.siblings,
                 group: group, groupPlace: zeta.placeText, start: times[index].start, end: times[index].end
             )

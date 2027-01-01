@@ -1,8 +1,8 @@
 import CFractonica
 
 // THE NAMES OF HELIONS (SPEC §15.7): each of the 77 Helions of a Nuclide
-// bears a name, the generations of Luke 3:23–38 read forward, Adam (1η) to
-// Jesus (77η). A name Luke repeats carries a Roman numeral counted from Adam
+// bears a name, from Adam (1η) through Joseph III (76η), closing on
+// YHWH (77η). A name Luke repeats carries a Roman numeral counted from Adam
 // (`Joseph I` 42, `Joseph II` 70, `Joseph III` 76), so every name is
 // different. The name goes beside the Helion's number, never instead of it:
 // no date form writes it and the parser does not read it.
@@ -13,7 +13,7 @@ import CFractonica
 extension Fractonica {
     /// The name of the Helion numbered `number` in its Nuclide
     /// (`frc_format_helion_name`): `"Adam"` (1), `"Abraham"` (21), `"Jesse"`
-    /// (34), `"David"` (35), `"Joseph III"` (76), `"Jesus"` (77). Plain
+    /// (34), `"David"` (35), `"Joseph III"` (76), `"YHWH"` (77). Plain
     /// ASCII, at most 13 characters (`"Mattathias II"`); a display may set it
     /// in capitals.
     /// - Returns: `nil` for a number outside 1...77.

@@ -285,6 +285,7 @@ final class LadderLensTests: XCTestCase {
         XCTAssertEqual(arguments.rung?.index, 29)
         XCTAssertNil(LaunchArguments(["x", "--rung", "63"]).rung)
         arguments.layout = .phone
+        arguments.focus = .helion
         let model = AppModel(arguments: arguments)
         XCTAssertEqual(model.lensLevel.index, 29)
         XCTAssertEqual(model.focus, .helion)

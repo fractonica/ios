@@ -238,6 +238,7 @@ final class NuclideTests: XCTestCase {
         var arguments = LaunchArguments(["x", "--t", "1791460800", "--screen", "nuclide"])
         XCTAssertEqual(arguments.screen, .nuclide)
         arguments.layout = .phone
+        arguments.focus = .helion
         let model = AppModel(arguments: arguments)
         XCTAssertEqual(model.screen, .nuclide)
         XCTAssertEqual(model.nuclidePeriod, 0)

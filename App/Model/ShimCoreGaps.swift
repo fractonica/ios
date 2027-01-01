@@ -16,8 +16,7 @@ import FractonicaKit
 // waits for the core function named on each:
 //
 // PURE-SAFE (may be called in either mode): `spanIsLegible`, `placeInBand`,
-// `helionMeaning(_:)`, `isClosing(_:)`, `closingName`, `closingMeaning`,
-// `shownMeaning(_:)`; the NUCLIDE figure's `anchorStop(stop:step:of:)`,
+// `helionMeaning(_:)`, `isClosing(_:)`; the NUCLIDE figure's `anchorStop(stop:step:of:)`,
 // `isClearing(step:)`, `runningBin(_:of:clearing:)`, `glyphState(phase:states:)`
 // (its 13 stops, the Nuclide's place and the Delta's phase are the core's
 // since SPEC 3.0.0: `nuclideStops`, `nuclideStop`, `stopPlace` and
@@ -44,10 +43,6 @@ import FractonicaKit
 //   frc_status_t frc_band_place(uint8_t level, frc_interval_t, frc_frac_t *place);
 //   what a Helion's name means in Hebrew (`Jesse` → `gift`), for 1...77
 //     as frc_format_helion_name: int frc_format_helion_meaning(uint8_t number, char *, size_t);
-//   the name the circle of Helion names closes on, shown in place of the
-//     last (the owner's choice: NOW in 77η and SEQUENCE's 77th entry show
-//     `YHWH`), and its meaning: int frc_format_helion_closing(char *, size_t) and
-//     int frc_format_helion_closing_meaning(char *, size_t);
 //   int frc_format_device_ticks(uint8_t level, frc_interval_t, uint64_t rate, char *, size_t);
 //   int frc_format_device_step(uint8_t level, frc_interval_t, uint64_t rate, uint8_t bits, char *, size_t);
 //   frc_status_t frc_civil_step(const frc_civil_t *, frc_civil_field_t field, int32_t n, frc_civil_t *out)
@@ -144,7 +139,7 @@ enum ShimCoreGaps {
         return helionMeanings[number - 1]
     }
 
-    /// The meanings, in the order of the core's names (Adam … Jesus).
+    /// The meanings, in the order of the core's names (Adam … YHWH).
     static let helionMeanings = [
         "man, of the ground", "appointed", "mortal man", "possession", "praise of God", // Adam … Mahalaleel
         "descent", "dedicated", "man of the spear", "powerful", "rest", // Jared … Noah
@@ -161,28 +156,12 @@ enum ShimCoreGaps {
         "he will add", "heard", "gift of YHWH", "small", "brightness", // Josech … Naggai
         "reserved by YHWH", "comfort", "carried", "gift of YHWH", "he will add", // Esli … Joseph II
         "he answers", "my king", "joined", "gift", "ascent", // Jannai … Heli
-        "he will add", "YHWH saves", // Joseph III, Jesus
+        "he will add", "he who is", // Joseph III, YHWH
     ]
 
-    /// Whether Helion `number` is the last of the core's names (77, Jesus),
-    /// the one that closes the circle of names and is shown as
-    /// `closingName`: on NOW in its Helion and as SEQUENCE's last entry.
+    /// Marks the final entry for the closing colour on SEQUENCE.
     static func isClosing(_ number: Int) -> Bool {
         Fractonica.helionName(number) != nil && Fractonica.helionName(number + 1) == nil
-    }
-
-    /// The name the circle of the Helions' names closes on, shown in place
-    /// of the last name (Jesus): the owner's choice, the Name itself, in
-    /// capitals. SPEC §15.7 names 77 Helions and no core function writes
-    /// this. Replace with the core's text.
-    static let closingName = "YHWH"
-    /// What the closing name means: `he who is` (from the verb "to be").
-    static let closingMeaning = "he who is"
-
-    /// What the name Helion `number` is shown by means: `gift` for Jesse,
-    /// `he who is` for the closing `YHWH`; `nil` outside 1...77.
-    static func shownMeaning(_ number: Int) -> String? {
-        isClosing(number) ? closingMeaning : helionMeaning(number)
     }
 
     // MARK: Pure-safe: the NUCLIDE figure

@@ -22,7 +22,7 @@ struct NowReading: Equatable, Sendable {
         let terms: [String]
         /// The running Helion's name (SPEC §15.7), set large at the top of
         /// NOW: `Jesse` in `34η`; in `77η`, which closes the circle of
-        /// names, `YHWH` in place of the core's `Jesus` (as SEQUENCE).
+        /// names, `YHWH` (as SEQUENCE).
         let helionName: String
         /// What the name means in Hebrew, under it: `gift`, `he who is` for
         /// `YHWH` (the shim's, until the core writes it).
@@ -171,8 +171,8 @@ struct NowReading: Equatable, Sendable {
 
         return Live(
             date: date, majors: majors, terms: terms,
-            helionName: ShimCoreGaps.isClosing(date.eta) ? ShimCoreGaps.closingName : date.helionName ?? "",
-            helionMeaning: ShimCoreGaps.shownMeaning(date.eta) ?? "",
+            helionName: date.helionName ?? "",
+            helionMeaning: ShimCoreGaps.helionMeaning(date.eta) ?? "",
             countdowns: countdowns, sun: sun,
             octant: (try? clock.octant(at: instant)).map(OctantFigures.init),
             upcoming: upcoming

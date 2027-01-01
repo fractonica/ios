@@ -75,7 +75,7 @@ final class SpecNotationVectorTests: XCTestCase {
         "Jesse", "David", "Nathan", "Mattatha", "Menna", "Melea", "Eliakim", "Jonam", "Joseph I", "Judah II", "Simeon",
         "Levi I", "Matthat I", "Jorim", "Eliezer", "Joshua", "Er", "Elmadam", "Cosam", "Addi", "Melchi I", "Neri",
         "Shealtiel", "Zerubbabel", "Rhesa", "Joanan", "Joda", "Josech", "Semein", "Mattathias I", "Maath", "Naggai", "Esli",
-        "Nahum", "Amos", "Mattathias II", "Joseph II", "Jannai", "Melchi II", "Levi II", "Matthat II", "Heli", "Joseph III", "Jesus",
+        "Nahum", "Amos", "Mattathias II", "Joseph II", "Jannai", "Melchi II", "Levi II", "Matthat II", "Heli", "Joseph III", "YHWH",
     ]
 
     func testSection15_7HelionNames() throws {

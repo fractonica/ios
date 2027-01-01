@@ -18,19 +18,18 @@ final class SequenceTests: XCTestCase {
         XCTAssertEqual(reading.entries.count, 77)
         XCTAssertEqual(reading.entries.map(\.number), Array(1 ... 77))
         XCTAssertEqual(reading.groupLetter, "ζ")
-        // Every name is the core's, in order: Adam first, Jesus last; every
+        // Every name is the core's, in order: Adam first, YHWH last; every
         // one has its meaning (the closing entry the meaning of the name it
         // is shown by).
         for entry in reading.entries {
             XCTAssertEqual(entry.name, Fractonica.helionName(entry.number))
             XCTAssertEqual(entry.term, "\(entry.number)η")
-            XCTAssertEqual(entry.meaning, entry.isClosing
-                           ? ShimCoreGaps.closingMeaning : ShimCoreGaps.helionMeaning(entry.number))
+            XCTAssertEqual(entry.meaning, ShimCoreGaps.helionMeaning(entry.number))
         }
         XCTAssertEqual(reading.entries[0].meaning, "man, of the ground")
         XCTAssertEqual(reading.entries[33].meaning, "gift")
         XCTAssertEqual(reading.entries.first?.name, "Adam")
-        XCTAssertEqual(reading.entries.last?.name, "Jesus")
+        XCTAssertEqual(reading.entries.last?.name, "YHWH")
 
         // The running Helion is 34η, Jesse: the first of the fourth ζ.
         let running = try XCTUnwrap(reading.running)
@@ -51,7 +50,7 @@ final class SequenceTests: XCTestCase {
             XCTAssertEqual(members.filter(\.opensGroup).count, 1)
         }
 
-        // One entry closes the circle: the 77th, Jesus, shown as YHWH.
+        // One entry closes the circle: the 77th, YHWH.
         XCTAssertEqual(reading.entries.filter(\.isClosing).count, 1)
         XCTAssertEqual(reading.entries.last?.closing, "YHWH")
         XCTAssertEqual(reading.entries.last?.meaning, "he who is")
@@ -69,10 +68,10 @@ final class SequenceTests: XCTestCase {
     func testTheTimesGoForwardRoundTheCircle() throws {
         let starts = [
             a,
-            try clock.instant(byStepping: .helion, by: 43, from: a), // 77η, Jesus
+            try clock.instant(byStepping: .helion, by: 43, from: a), // 77η, YHWH
             try clock.instant(byStepping: .helion, by: 44, from: a), // 1η, Adam
         ]
-        let names = ["Jesse", "Jesus", "Adam"]
+        let names = ["Jesse", "YHWH", "Adam"]
         for (instant, name) in zip(starts, names) {
             let reading = SequenceReading.read(clock, at: instant)
             XCTAssertEqual(reading.entries.count, 77, name)
@@ -120,13 +119,12 @@ final class SequenceTests: XCTestCase {
             XCTAssertNil(ShimCoreGaps.helionMeaning(number), "\(number)")
         }
         XCTAssertEqual(ShimCoreGaps.helionMeaning(21), "father of many") // Abraham
-        XCTAssertEqual(ShimCoreGaps.helionMeaning(77), "YHWH saves") // Jesus
         // Only the last of the core's names closes the circle; it is shown
         // as YHWH, and its meaning is that name's.
         XCTAssertEqual((-1 ... 80).filter(ShimCoreGaps.isClosing), [77])
-        XCTAssertEqual(ShimCoreGaps.shownMeaning(77), "he who is")
-        XCTAssertEqual(ShimCoreGaps.shownMeaning(34), "gift")
-        XCTAssertNil(ShimCoreGaps.shownMeaning(78))
+        XCTAssertEqual(ShimCoreGaps.helionMeaning(77), "he who is")
+        XCTAssertEqual(ShimCoreGaps.helionMeaning(34), "gift")
+        XCTAssertNil(ShimCoreGaps.helionMeaning(78))
     }
 
     // MARK: Speech
@@ -213,6 +211,7 @@ final class SequenceTests: XCTestCase {
         var arguments = LaunchArguments(["x", "--t", "1791460800", "--screen", "sequence"])
         XCTAssertEqual(arguments.screen, .sequence)
         arguments.layout = .phone
+        arguments.focus = .helion
         let model = AppModel(arguments: arguments)
         XCTAssertEqual(model.screen, .sequence)
         // Nothing to turn until the screen has placed the wheel.

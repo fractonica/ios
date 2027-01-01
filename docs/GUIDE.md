@@ -211,12 +211,10 @@ The Mac app, once built, is
 
 - **NOW** shows the instrument: the focused cycle as a ring of nested arcs,
   lit as far as it has run; its ancestors as rings around it, one planet
-  each; the Sun's ring; the cycle's phase as two glyphs in the centre.
+  each; the Sun's ring; the cycle's phase as one two-stroke quinary glyph in the centre.
   At the top stands the running Helion's name, large (`Jesse` in `34η`),
-  with what it means in Hebrew under it (`GIFT`): the 77 Helions of a
-  Nuclide are named after the generations of Luke 3, Adam to Jesus (SPEC
-  §15.7). The last, `77η`, which closes the circle of names, is shown as
-  `YHWH` (`HE WHO IS`), as on SEQUENCE.
+  with its meaning underneath. The core supplies the names from `1η Adam` through
+  `77η YHWH` (SPEC §15.7). NOW and SEQUENCE both show `HE WHO IS` at the closing Helion.
 - **Turn the limb** (the scale of Greek letters under the instrument) to
   move between the scales: drag it, tap a letter, pinch the instrument or
   twist it (a deliberate turn: a pinch is never changed by a stray twist),

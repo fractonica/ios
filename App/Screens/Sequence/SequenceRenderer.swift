@@ -5,7 +5,7 @@ import FractonicaKit
 /// every ζ, the entries in the window (term, name, place in the ζ; the one
 /// at the middle enlarged) and all of them at once: the spine on the phone,
 /// the dial on the desktop. The entry that
-/// closes the circle (`Jesus · God`) is drawn in the one red, `hAlpha`, on
+/// closes the circle (`YHWH`) is drawn in the one red, `hAlpha`, on
 /// the rim, the rail, the spine and in its words.
 ///
 /// `earth` is 0 in pure mode and 1 in Earth mode; in between the Earth

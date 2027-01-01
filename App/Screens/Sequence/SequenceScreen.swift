@@ -2,8 +2,8 @@ import SwiftUI
 import FractonicaKit
 
 /// SEQUENCE: the names of the Helions of a Nuclide (SPEC §15.7), Adam to
-/// Jesus, on the rim of the LADDER's wheel, gathered in their seven ζ of
-/// eleven. The wheel has no ends: past `Jesus · God`, the entry that closes
+/// YHWH, on the rim of the LADDER's wheel, gathered in their seven ζ of
+/// eleven. The wheel has no ends: past `YHWH`, the entry that closes
 /// the circle (drawn in red), it goes on with Adam.
 ///
 /// - **State**: the entry at the middle is `model.sequenceEntry`, a place on

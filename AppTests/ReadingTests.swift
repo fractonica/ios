@@ -185,11 +185,11 @@ final class ReadingTests: XCTestCase {
         XCTAssertEqual(at76.helionName, "Joseph III")
         XCTAssertEqual(at76.helionMeaning, "he will add")
         // The last Helion of the Nuclide, which closes the circle of names:
-        // shown as YHWH, in place of the core's Jesus (as on SEQUENCE).
+        // shown as YHWH (as on SEQUENCE).
         let last = try clock.instant(byStepping: .helion, by: 43, from: a)
         let at77 = try XCTUnwrap(NowReading.read(clock, at: last, focus: .helion).live)
         XCTAssertEqual(at77.terms[1], "77η")
-        XCTAssertEqual(at77.date.helionName, "Jesus")
+        XCTAssertEqual(at77.date.helionName, "YHWH")
         XCTAssertEqual(at77.helionName, "YHWH")
         XCTAssertEqual(at77.helionMeaning, "he who is")
         // Then the first of the next.

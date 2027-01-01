@@ -150,6 +150,7 @@ final class GeometryAndStateTests: XCTestCase {
     func testModelRules() throws {
         var arguments = LaunchArguments()
         arguments.frozenInstant = Instant(unixSeconds: 1_791_460_800)
+        arguments.focus = .helion
         let model = AppModel(arguments: arguments)
         XCTAssertTrue(model.isTimeFrozen)
         XCTAssertTrue(model.isAtNow)
